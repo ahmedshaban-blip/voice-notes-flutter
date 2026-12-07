@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voicenotesflutter/data/notes_store.dart';
+import 'package:voicenotesflutter/data/recordings_repository.dart';
 import 'package:voicenotesflutter/models/note.dart';
 import 'package:voicenotesflutter/state/notes_controller.dart';
 
@@ -10,7 +11,7 @@ void main() {
 
   setUp(() async {
     store = MemoryNotesStore();
-    controller = NotesController(store: store);
+    controller = NotesController(store: store, recordings: MemoryRecordingsRepository());
     await controller.load();
   });
 
@@ -90,7 +91,7 @@ void main() {
     controller.setThemeMode(ThemeMode.dark);
     await controller.flush();
 
-    final reloaded = NotesController(store: store);
+    final reloaded = NotesController(store: store, recordings: MemoryRecordingsRepository());
     await reloaded.load();
     expect(reloaded.settings.localeId, 'en-GB');
     expect(reloaded.themeMode, ThemeMode.dark);
@@ -102,7 +103,7 @@ void main() {
     controller.editNote(note.id, title: 'Persisted', body: 'still here');
     await controller.flush();
 
-    final reloaded = NotesController(store: store);
+    final reloaded = NotesController(store: store, recordings: MemoryRecordingsRepository());
     await reloaded.load();
     expect(reloaded.notes.single.title, 'Persisted');
     expect(reloaded.notes.single.body, 'still here');

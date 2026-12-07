@@ -34,6 +34,8 @@ out of `package:flutter/material.dart` into their own packages; the imports in
 | `speech_to_text` ^7.5.0 | Wraps Android `SpeechRecognizer`; no WebView |
 | `path_provider` ^2.1.6 | App support directory for `notes.json` |
 | `flutter_file_dialog` ^3.3.6 | Backup/restore through the system file picker (SAF) |
+| `record` ^7.2.0 | Saves the audio of a dictation (AAC-LC, mono, 32 kbps) |
+| `just_audio` ^0.10.6 | Plays a saved recording back inside the note |
 | `intl` ^0.20.3 | Date formatting on the note list |
 | `cupertino_icons` ^1.0.8 | Icons |
 | `flutter_lints` ^6.0.0 (dev) | Lint set used by `flutter analyze` |
@@ -70,18 +72,21 @@ lib/
   main.dart                 app entry, wires the store and controller
   app.dart                  MaterialApp, theme + locale selection
   theme/app_theme.dart      colours and text styles (light + dark)
-  models/                   Note, Collection, NotesDocument, RecognitionLanguage
+  models/                   Note, Collection, Recording, NotesDocument,
+                            RecognitionLanguage
   data/notes_store.dart     atomic file persistence (temp file + rename)
+  data/recordings_repository.dart  recordings.json + the audio/ folder
   state/notes_controller.dart  notes, collections, the open view, autosave,
                             search, sort, settings
   services/speech_service.dart native recogniser wrapper + error mapping
+  services/audio_service.dart  recorder (AAC-LC mono) and playback
   services/backup_service.dart JSON export/import via the system picker
   utils/                    Arabic-aware search normalisation, text direction,
                             transcript insertion at the caret
   screens/notes_page.dart   list + editor, side by side above 900 px
   widgets/                  list pane, collection bar, editor, mic button,
                             language picker, sheets
-test/                       87 unit + widget tests
+test/                       98 unit + widget tests
 tool/screenshots/           golden-based screenshots of the real UI
 assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
 ```
@@ -123,7 +128,7 @@ assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
 ## Tests
 
 ```bash
-flutter test                                   # 87 tests
+flutter test                                   # 98 tests
 flutter test tool/screenshots/screenshots_test.dart --update-goldens
 ```
 
@@ -145,6 +150,35 @@ Not covered, and worth knowing: there is no emulator or microphone in the
 environment this was built in, so the real Android speech service was never
 exercised. The dictation path is tested against a fake. Try one dictation on a
 device first, and if recognition looks wrong switch the language in the mic row.
+
+## Audio, and what it can and cannot do
+
+Every dictation tries to keep its audio: the recorder starts with the
+recogniser, and if it managed to record, the file lands in the app's `audio/`
+folder and is listed in `recordings.json`. The editor then shows a strip above
+the mic row with play/pause, the duration, **Re-transcribe**, and a delete that
+removes the audio and leaves the note alone.
+
+The honest part:
+
+- Android's `SpeechRecognizer` listens to the microphone. There is no public
+  call that says "recognise this file". `RecognizerIntent.EXTRA_AUDIO_SOURCE`
+  exists, but the platform docs say outright that a recogniser may ignore it,
+  and the Google recogniser is not documented to honour it, so a button built
+  on it can silently do nothing.
+- Re-transcribe therefore plays the saved audio out loud while the recogniser
+  listens to the room, and the words it hears are inserted at the caret. It is
+  real, it works on any phone, and the quality depends on the speaker and the
+  room. The button is labelled as what it is.
+- The microphone is exclusive on Android. When the recogniser holds it, the
+  recorder can refuse, and then that dictation has no audio behind it. The note
+  is unaffected; the strip simply says no audio was saved. Whether the two can
+  run together varies by phone and is the first thing to check on a device.
+
+The JSON backup carries notes, collections and settings. **It does not carry
+audio.** The audio stays in the app's private folder on that phone, is deleted
+with its note, and is not restored by a restore. The app says so in the backup
+confirmation and in the settings sheet.
 
 ## Stored file format
 

@@ -4,15 +4,24 @@ import 'package:flutter_localizations/flutter_localizations.dart'
     show GlobalWidgetsLocalizations;
 
 import 'screens/notes_page.dart';
+import 'services/audio_service.dart';
 import 'services/speech_service.dart';
 import 'state/notes_controller.dart';
 import 'theme/app_theme.dart';
 
 class VoiceNotesApp extends StatelessWidget {
-  const VoiceNotesApp({super.key, required this.controller, this.speechService});
+  const VoiceNotesApp({
+    super.key,
+    required this.controller,
+    this.speechService,
+    this.recorder,
+    this.player,
+  });
 
   final NotesController controller;
   final SpeechService? speechService;
+  final AudioRecorderService? recorder;
+  final AudioPlayerService? player;
 
   @override
   Widget build(BuildContext context) {
@@ -36,6 +45,8 @@ class VoiceNotesApp extends StatelessWidget {
           home: NotesPage(
             controller: controller,
             speechService: speechService,
+            recorder: recorder,
+            player: player,
           ),
         );
       },

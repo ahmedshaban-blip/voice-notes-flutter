@@ -1,7 +1,7 @@
 name: voicenotesflutter
 description: "Voice Notes — dictate, write and keep notes on this device."
 publish_to: 'none'
-version: 1.0.3+4
+version: 1.0.4+5
 
 environment:
   sdk: ^3.14.2
@@ -26,6 +26,8 @@ dependencies:
   intl: ^0.20.3
   cupertino_icons: ^1.0.8
   flutter_file_dialog: ^3.3.6
+  record: ^7.2.0
+  just_audio: ^0.10.6
 
 dev_dependencies:
   flutter_test:

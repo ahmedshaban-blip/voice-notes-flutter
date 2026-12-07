@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voicenotesflutter/data/notes_store.dart';
+import 'package:voicenotesflutter/data/recordings_repository.dart';
 import 'package:voicenotesflutter/models/collection.dart';
 import 'package:voicenotesflutter/models/note.dart';
 import 'package:voicenotesflutter/models/notes_document.dart';
@@ -138,7 +139,7 @@ void main() {
 
     setUp(() async {
       store = MemoryNotesStore();
-      controller = NotesController(store: store);
+      controller = NotesController(store: store, recordings: MemoryRecordingsRepository());
       await controller.load();
     });
 
@@ -277,7 +278,7 @@ void main() {
       controller.moveNoteToCollection(a.id, work.id);
       await controller.flush();
 
-      final reopened = NotesController(store: store);
+      final reopened = NotesController(store: store, recordings: MemoryRecordingsRepository());
       await reopened.load();
       expect(reopened.collections.single.name, 'Work');
       expect(reopened.notes.single.collectionId, work.id);
@@ -289,7 +290,7 @@ void main() {
       await controller.flush();
       final backup = controller.document;
 
-      final fresh = NotesController(store: MemoryNotesStore());
+      final fresh = NotesController(store: MemoryNotesStore(), recordings: MemoryRecordingsRepository());
       await fresh.load();
       final added = fresh.importDocument(backup);
       expect(added, 0);

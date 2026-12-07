@@ -4,6 +4,7 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
 import 'package:voicenotesflutter/app.dart';
 import 'package:voicenotesflutter/data/notes_store.dart';
+import 'package:voicenotesflutter/data/recordings_repository.dart';
 import 'package:voicenotesflutter/models/note.dart';
 import 'package:voicenotesflutter/services/speech_service.dart';
 import 'package:voicenotesflutter/state/notes_controller.dart';
@@ -185,7 +186,7 @@ Future<NotesController> pumpEditor(
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
 
-  final controller = NotesController(store: MemoryNotesStore());
+  final controller = NotesController(store: MemoryNotesStore(), recordings: MemoryRecordingsRepository());
   await controller.load();
   controller.importNotes(<Note>[
     Note(

@@ -5,6 +5,8 @@ import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 
 import '../models/note.dart';
+import '../models/recording.dart';
+import '../services/audio_service.dart';
 import '../services/speech_service.dart';
 import '../state/notes_controller.dart';
 import '../theme/app_theme.dart';
@@ -15,6 +17,7 @@ import 'collection_bar.dart';
 import 'language_chip.dart';
 import 'language_sheet.dart';
 import 'mic_button.dart';
+import 'recording_row.dart';
 import 'saved_flash.dart';
 
 /// One note open for editing. Dictation inserts at the caret, so he can speak,
@@ -28,6 +31,8 @@ class NoteEditor extends StatefulWidget {
     required this.onDeleted,
     required this.onMessage,
     this.onBack,
+    this.recorder,
+    this.player,
   });
 
   final Note note;
@@ -36,6 +41,10 @@ class NoteEditor extends StatefulWidget {
   final VoidCallback onDeleted;
   final void Function(String message) onMessage;
   final VoidCallback? onBack;
+
+  /// Injected in tests; the app lets the editor build its own.
+  final AudioRecorderService? recorder;
+  final AudioPlayerService? player;
 
   @override
   State<NoteEditor> createState() => _NoteEditorState();
@@ -48,6 +57,25 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       TextEditingController(text: widget.note.body);
   final FocusNode _bodyFocus = FocusNode();
   final ValueNotifier<double> _level = ValueNotifier<double>(0);
+
+  // Built on first use: a note with no audio must never touch the plugins,
+  // which keeps the editor harmless in tests and on a phone with no mic.
+  AudioRecorderService? _recorderInstance;
+  AudioPlayerService? _playerInstance;
+
+  AudioRecorderService get _recorder =>
+      _recorderInstance ??= widget.recorder ?? AudioRecorderService();
+  AudioPlayerService get _player =>
+      _playerInstance ??= widget.player ?? AudioPlayerService();
+
+  /// The file the current dictation is being written to, if the recorder
+  /// managed to start. The Android recogniser owns the microphone, so this can
+  /// fail; the dictation still runs, it just has no audio behind it.
+  String? _audioFileName;
+  String? _audioPath;
+  Recording? _recording;
+  bool _audioBusy = false;
+  String? _audioHint;
 
   bool _listening = false;
   bool _wantsListening = false;
@@ -71,6 +99,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
+    unawaited(_loadAudio());
   }
 
   @override
@@ -86,11 +115,135 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     _restartTimer?.cancel();
     unawaited(widget.speech.cancel());
+    unawaited(_recorderInstance?.cancel());
+    unawaited(_playerInstance?.dispose());
     _level.dispose();
     _title.dispose();
     _body.dispose();
     _bodyFocus.dispose();
     super.dispose();
+  }
+
+  // ------------------------------------------------------------------ audio
+
+  /// Loads whatever audio is already saved for this note.
+  Future<void> _loadAudio() async {
+    final latest = widget.controller.latestRecordingFor(widget.note.id);
+    if (latest == null) {
+      if (mounted) {
+        setState(() {
+          _recording = null;
+          _audioPath = null;
+        });
+      }
+      return;
+    }
+    final path = await widget.controller.pathOf(latest);
+    final loaded = await _player.load(
+      path,
+      onChange: () {
+        if (mounted) setState(() {});
+      },
+    );
+    if (!mounted) return;
+    setState(() {
+      _recording = latest;
+      _audioPath = loaded ? path : null;
+    });
+  }
+
+  Future<void> _startAudio() async {
+    final name = newRecordingFileName();
+    _audioFileName = name;
+    try {
+      final path = await widget.controller.newRecordingPath(name);
+      final started = await _recorder.start(path);
+      if (!started) _audioFileName = null;
+    } catch (_) {
+      // No recorder on this device, or no room for the file: dictate anyway.
+      _audioFileName = null;
+    }
+  }
+
+  Future<void> _finishAudio() async {
+    final name = _audioFileName;
+    _audioFileName = null;
+    if (name == null) return;
+    final int ms;
+    try {
+      ms = await _recorder.stop();
+    } catch (_) {
+      return;
+    }
+    if (ms < 500) {
+      // A tap that recorded nothing: keep the note clean and drop the file.
+      await widget.controller.recordingsRepository.deleteFiles(<String>[name]);
+      return;
+    }
+    await widget.controller.addRecording(
+      Recording(
+        id: newRecordingId(),
+        noteId: widget.note.id,
+        fileName: name,
+        durationMs: ms,
+        created: DateTime.now(),
+      ),
+    );
+    await _loadAudio();
+  }
+
+  Future<void> _togglePlayback() async {
+    if (_audioPath == null) return;
+    await _player.play();
+    if (mounted) setState(() {});
+  }
+
+  Future<void> _deleteAudio() async {
+    final recording = _recording;
+    if (recording == null) return;
+    await _player.stop();
+    await widget.controller.removeRecording(recording.id);
+    if (!mounted) return;
+    setState(() {
+      _recording = null;
+      _audioPath = null;
+    });
+    widget.onMessage('Audio deleted. The note is untouched.');
+  }
+
+  /// Re-transcribes by playing the saved audio out loud while the recogniser
+  /// listens. Android's recogniser reads the microphone, not a file, so this is
+  /// the only route that works on every phone; it is labelled as such.
+  Future<void> _reTranscribe() async {
+    final recording = _recording;
+    if (recording == null || _audioPath == null) return;
+    if (_wantsListening) await _stopDictation();
+    setState(() {
+      _audioBusy = true;
+      _status = 'Playing the saved audio so the recogniser can hear it.';
+      _statusIsError = false;
+      _interim = '';
+      _audioHint = null;
+    });
+    _closeSegment();
+    _wantsListening = true;
+    // Try to keep the audio of this dictation. On most Android phones the
+    // recogniser holds the microphone, so this may refuse; dictation carries on
+    // either way and the note simply has no audio behind it.
+    await _startAudio();
+    await _listenOnce();
+    await _player.stop();
+    await _player.play();
+    if (mounted) setState(() {});
+
+    // The recogniser hears the speaker, so stop when the audio has played out.
+    final listenFor = Duration(milliseconds: recording.durationMs + 1500);
+    _restartTimer?.cancel();
+    _restartTimer = Timer(listenFor, () {
+      if (!mounted) return;
+      setState(() => _audioBusy = false);
+      unawaited(_stopDictation(status: 'Done. Check the words it heard.'));
+    });
   }
 
   // ---------------------------------------------------------------- editing
@@ -287,6 +440,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     _restartTimer?.cancel();
     _closeSegment();
     await widget.speech.stop();
+    await _finishAudio();
     if (!mounted) return;
     setState(() {
       _listening = false;
@@ -399,6 +553,17 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
               ),
             ),
           ),
+        ),
+        RecordingRow(
+          recording: _recording,
+          playing: _recording == null ? false : _player.playing,
+          position: _recording == null ? Duration.zero : _player.position,
+          total: _recording == null ? Duration.zero : _player.total,
+          busy: _audioBusy,
+          hint: _audioHint,
+          onPlay: _recording == null ? null : _togglePlayback,
+          onReTranscribe: _reTranscribe,
+          onDelete: _deleteAudio,
         ),
         _dock(colors, bodyDirection),
       ],

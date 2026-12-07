@@ -1,9 +1,12 @@
 import 'dart:async';
 
+
 import 'package:material_ui/material_ui.dart';
 
 import '../data/notes_store.dart';
+import '../data/recordings_repository.dart';
 import '../models/collection.dart';
+import '../models/recording.dart';
 import '../models/note.dart';
 import '../models/notes_document.dart';
 import '../utils/text_utils.dart';
@@ -12,14 +15,20 @@ import '../utils/text_utils.dart';
 /// selection and the preferences, and writes the document back to the store
 /// with a short debounce.
 class NotesController extends ChangeNotifier {
-  NotesController({required this.store});
+  NotesController({required this.store, RecordingsRepository? recordings})
+      : recordingsRepository = recordings ?? FileRecordingsRepository();
 
   final NotesStore store;
+
+  /// Where the audio of a dictation lives. Separate from the notes file so an
+  /// older build can still read `notes.json` without meeting audio fields.
+  final RecordingsRepository recordingsRepository;
 
   static const Duration _saveDebounce = Duration(milliseconds: 450);
 
   List<Note> _notes = const <Note>[];
   List<Collection> _collections = const <Collection>[];
+  List<Recording> _recordings = const <Recording>[];
   CollectionView _view = const CollectionView.all();
   String _query = '';
   String? _selectedId;
@@ -37,6 +46,27 @@ class NotesController extends ChangeNotifier {
   String? get saveError => _saveError;
 
   List<Collection> get collections => List<Collection>.unmodifiable(_collections);
+
+  List<Recording> get recordings => List<Recording>.unmodifiable(_recordings);
+
+  /// Every recording kept for a note, newest first.
+  List<Recording> recordingsFor(String noteId) {
+    final mine = _recordings.where((r) => r.noteId == noteId).toList()
+      ..sort((a, b) => b.created.compareTo(a.created));
+    return mine;
+  }
+
+  Recording? latestRecordingFor(String noteId) {
+    final mine = recordingsFor(noteId);
+    return mine.isEmpty ? null : mine.first;
+  }
+
+  /// Absolute path to write a new recording to.
+  Future<String> newRecordingPath(String fileName) =>
+      recordingsRepository.pathFor(fileName);
+
+  Future<String> pathOf(Recording recording) =>
+      recordingsRepository.pathFor(recording.fileName);
   CollectionView get view => _view;
 
   Collection? get openCollection {
@@ -122,6 +152,29 @@ class NotesController extends ChangeNotifier {
     _notes = List<Note>.of(document.notes);
     _collections = List<Collection>.of(document.collections);
     _settings = document.settings;
+
+    // Recordings whose note is gone are stale; their files go too. A note is
+    // never dropped because its audio is missing, only the other way round.
+    // A broken audio index must never stop the notes from loading.
+    var index = const RecordingsIndex();
+    try {
+      index = await recordingsRepository.load();
+    } catch (error) {
+      debugPrint('Could not read the recordings index: $error');
+    }
+    final noteIds = _notes.map((n) => n.id).toSet();
+    final kept = index.recordings
+        .where((r) => noteIds.contains(r.noteId))
+        .toList(growable: false);
+    final stale = index.recordings
+        .where((r) => !noteIds.contains(r.noteId))
+        .map((r) => r.fileName)
+        .toList(growable: false);
+    _recordings = kept;
+    if (stale.isNotEmpty) {
+      await recordingsRepository.deleteFiles(stale);
+      await recordingsRepository.save(RecordingsIndex(recordings: kept));
+    }
     // A view can only point at a collection that exists.
     if (_view.scope == CollectionScope.collection &&
         collectionById(_view.collectionId) == null) {
@@ -264,8 +317,39 @@ class NotesController extends ChangeNotifier {
   void deleteNote(String id) {
     _notes = _notes.where((n) => n.id != id).toList(growable: false);
     if (_selectedId == id) _selectedId = null;
+    final mine = _recordings.where((r) => r.noteId == id).toList(growable: false);
+    if (mine.isNotEmpty) {
+      _recordings =
+          _recordings.where((r) => r.noteId != id).toList(growable: false);
+      unawaited(_dropRecordingFiles(mine));
+    }
     _scheduleSave(immediately: true);
     notifyListeners();
+  }
+
+  /// Adds a finished recording to the index and writes it down straight away:
+  /// a crash right after a dictation must not orphan the audio.
+  Future<void> addRecording(Recording recording) async {
+    _recordings = <Recording>[..._recordings, recording];
+    notifyListeners();
+    await recordingsRepository
+        .save(RecordingsIndex(recordings: _recordings));
+  }
+
+  Future<void> removeRecording(String id) async {
+    final mine = _recordings.where((r) => r.id == id).toList(growable: false);
+    if (mine.isEmpty) return;
+    _recordings = _recordings.where((r) => r.id != id).toList(growable: false);
+    notifyListeners();
+    await recordingsRepository.deleteFiles(mine.map((r) => r.fileName));
+    await recordingsRepository
+        .save(RecordingsIndex(recordings: _recordings));
+  }
+
+  Future<void> _dropRecordingFiles(List<Recording> gone) async {
+    await recordingsRepository.deleteFiles(gone.map((r) => r.fileName));
+    await recordingsRepository
+        .save(RecordingsIndex(recordings: _recordings));
   }
 
   /// Merges notes from a backup file. Notes whose id is already present are
@@ -348,6 +432,7 @@ class NotesController extends ChangeNotifier {
     _saveTimer?.cancel();
     _saveTimer = null;
     await _persist();
+    await recordingsRepository.save(RecordingsIndex(recordings: _recordings));
   }
 
   void _scheduleSave({bool immediately = false}) {

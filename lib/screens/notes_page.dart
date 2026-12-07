@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../services/audio_service.dart';
 import '../services/backup_service.dart';
 import '../services/speech_service.dart';
 import '../state/notes_controller.dart';
@@ -16,10 +17,14 @@ class NotesPage extends StatefulWidget {
     required this.controller,
     this.speechService,
     this.backupService = const BackupService(),
+    this.recorder,
+    this.player,
   });
 
   final NotesController controller;
   final SpeechService? speechService;
+  final AudioRecorderService? recorder;
+  final AudioPlayerService? player;
   final BackupService backupService;
 
   @override
@@ -55,7 +60,11 @@ class _NotesPageState extends State<NotesPage> {
         _showMessage('Backup cancelled');
         return;
       }
-      _showMessage('Backup saved as ${result.fileName}');
+      // The file carries notes and collections only; say so at the moment it
+      // is written, so nobody thinks the audio travelled with it.
+      _showMessage(
+        'Backup saved as ${result.fileName} — notes and collections. Audio stays on this phone.',
+      );
     } catch (error) {
       if (!mounted) return;
       _showMessage('Backup failed: $error');
@@ -137,6 +146,8 @@ class _NotesPageState extends State<NotesPage> {
                       }
                     },
                     onBack: wide ? null : () => widget.controller.select(null),
+                    recorder: widget.recorder,
+                    player: widget.player,
                   );
 
             return PopScope(

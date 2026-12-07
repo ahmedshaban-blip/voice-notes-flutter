@@ -4,6 +4,7 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
 import 'package:voicenotesflutter/app.dart';
 import 'package:voicenotesflutter/data/notes_store.dart';
+import 'package:voicenotesflutter/data/recordings_repository.dart';
 import 'package:voicenotesflutter/models/note.dart';
 import 'package:voicenotesflutter/services/speech_service.dart';
 import 'package:voicenotesflutter/state/notes_controller.dart';
@@ -46,7 +47,7 @@ Future<NotesController> pumpApp(
   WidgetTester tester, {
   List<Note> seed = const <Note>[],
 }) async {
-  final controller = NotesController(store: MemoryNotesStore());
+  final controller = NotesController(store: MemoryNotesStore(), recordings: MemoryRecordingsRepository());
   await controller.load();
   if (seed.isNotEmpty) {
     controller.importNotes(seed);
