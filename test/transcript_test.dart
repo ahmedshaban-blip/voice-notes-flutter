@@ -64,4 +64,40 @@ void main() {
       expect(result.text, 'start end');
     });
   });
+
+  group('TranscriptAccumulator', () {
+    test('growing interim results only add the new tail', () {
+      final acc = TranscriptAccumulator();
+      expect(acc.take('اشتري خبز'), 'اشتري خبز');
+      expect(acc.take('اشتري خبز ولبن'), 'ولبن');
+      expect(acc.take('اشتري خبز ولبن وفاكهة'), 'وفاكهة');
+    });
+
+    test('the same text twice is not inserted twice', () {
+      final acc = TranscriptAccumulator();
+      expect(acc.take('كلم محمد'), 'كلم محمد');
+      expect(acc.take('كلم محمد'), '');
+      expect(acc.take('كلم محمد '), '');
+    });
+
+    test('a new utterance after a committed one is taken whole', () {
+      final acc = TranscriptAccumulator();
+      expect(acc.take('الجزء الأول'), 'الجزء الأول');
+      expect(acc.take('الجزء التاني'), 'الجزء التاني');
+    });
+
+    test('a shortened guess keeps what was already written', () {
+      final acc = TranscriptAccumulator();
+      expect(acc.take('روح البيت بكرة'), 'روح البيت بكرة');
+      expect(acc.take('روح البيت'), '');
+      expect(acc.take('روح البيت بكرة الصبح'), 'الصبح');
+    });
+
+    test('reset starts a fresh segment', () {
+      final acc = TranscriptAccumulator();
+      acc.take('كلام');
+      acc.reset();
+      expect(acc.take('كلام'), 'كلام');
+    });
+  });
 }

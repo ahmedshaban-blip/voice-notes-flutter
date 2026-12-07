@@ -68,6 +68,57 @@ class ScriptedSpeech extends SpeechService {
   }
 }
 
+
+/// Stands in for a long dictation on Android: the recogniser reports interim
+/// text only, and ends the session on its own after each stretch without ever
+/// sending a final result. The app has to keep every stretch.
+class SessionSpeech extends SpeechService {
+  SessionSpeech(this.sessions);
+
+  /// One entry per listening session: the interim results it reports, in order.
+  final List<List<String>> sessions;
+
+  int startCount = 0;
+  int _session = 0;
+
+  @override
+  Future<bool> ensureReady() async => true;
+
+  @override
+  Future<List<LocaleName>> availableLocales() async => const <LocaleName>[];
+
+  @override
+  Future<bool> startListening({
+    required String localeId,
+    required void Function(SpeechRecognitionResult result) onResult,
+    required void Function(SpeechProblem problem) onProblem,
+    void Function(double level)? onLevel,
+    void Function(String status)? onStatus,
+  }) async {
+    startCount++;
+    onStatus?.call('listening');
+    final index = _session < sessions.length ? _session : sessions.length - 1;
+    _session++;
+    for (final words in sessions[index]) {
+      onResult(
+        SpeechRecognitionResult(
+          <SpeechRecognitionWords>[SpeechRecognitionWords(words, null, 0.9)],
+          ResultType.partial.value,
+        ),
+      );
+    }
+    // Every stretch but the last ends by itself, with no final result.
+    if (index < sessions.length - 1) onStatus?.call('done');
+    return true;
+  }
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> cancel() async {}
+}
+
 Future<NotesController> pumpEditor(
   WidgetTester tester,
   SpeechService speech, {
@@ -175,6 +226,35 @@ void main() {
     await gesture.up();
     await tester.pumpAndSettle();
     expect(find.text('Dictate'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a long dictation that never sends a final result still lands',
+      (tester) async {
+    final speech = SessionSpeech(<List<String>>[
+      <String>['واحد', 'واحد اتنين'],
+      <String>['تلاتة', 'تلاتة اربعة'],
+      <String>['خمسة'],
+    ]);
+    await pumpEditor(tester, speech, body: 'قائمة');
+
+    // First stretch: interim only, then the recogniser ends the session.
+    await tester.tap(find.byType(MicButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(bodyText(tester), 'قائمة واحد اتنين');
+
+    // The app restarts on its own; the second stretch must be kept too.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(bodyText(tester), 'قائمة واحد اتنين تلاتة اربعة');
+
+    // Third stretch is still open when he stops: it must be flushed, not lost.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 60));
+    await tester.tap(find.byType(MicButton));
+    await tester.pumpAndSettle();
+    expect(bodyText(tester), 'قائمة واحد اتنين تلاتة اربعة خمسة');
     await tester.pump(const Duration(seconds: 1));
   });
 }
