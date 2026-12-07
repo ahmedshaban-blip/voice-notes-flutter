@@ -11,6 +11,7 @@ import '../theme/app_theme.dart';
 import '../utils/text_utils.dart';
 import '../utils/transcript.dart';
 import 'app_icon_button.dart';
+import 'collection_bar.dart';
 import 'language_chip.dart';
 import 'language_sheet.dart';
 import 'mic_button.dart';
@@ -418,6 +419,18 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
           const SizedBox(width: 6),
           SavedFlash(controller: widget.controller),
           const Spacer(),
+          AppIconButton(
+            key: const ValueKey<String>('move-note'),
+            icon: widget.note.collectionId == null
+                ? Icons.folder_outlined
+                : Icons.folder_rounded,
+            tooltip: 'Move to collection  ·  ${widget.controller.collectionName(widget.note.collectionId)}',
+            onPressed: () => showMoveSheet(
+              context,
+              controller: widget.controller,
+              note: widget.note,
+            ),
+          ),
           AppIconButton(
             key: const ValueKey<String>('pin-note'),
             icon: widget.note.pinned

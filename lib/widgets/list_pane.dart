@@ -1,10 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../models/collection.dart';
 import '../models/note.dart';
 import '../state/notes_controller.dart';
 import '../theme/app_theme.dart';
 import '../utils/text_utils.dart';
 import 'app_icon_button.dart';
+import 'collection_bar.dart';
 import 'empty_states.dart';
 import 'note_search_field.dart';
 import 'note_tile.dart';
@@ -35,33 +37,64 @@ class _NotesListPaneState extends State<NotesListPane> {
     super.dispose();
   }
 
+  Future<void> _newCollection() async {
+    final name = await showCollectionNameDialog(
+      context,
+      title: 'New collection',
+      confirmLabel: 'Create',
+    );
+    if (name == null || !mounted) return;
+    final collection = widget.controller.createCollection(name);
+    widget.controller.openView(CollectionView.collection(collection.id));
+  }
+
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final controller = widget.controller;
     final notes = controller.visibleNotes;
     final searching = controller.query.trim().isNotEmpty;
+    final open = controller.openCollection;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
         Padding(
-          padding: const EdgeInsets.fromLTRB(20, 16, 10, 10),
+          padding: const EdgeInsets.fromLTRB(20, 16, 10, 6),
           child: Row(
             children: <Widget>[
               Expanded(
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
-                    Text('Voice Notes', style: AppText.brand(colors)),
+                    Text(
+                      _title(controller),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: open == null
+                          ? TextDirection.ltr
+                          : detectDirection(open.name),
+                      style: AppText.brand(colors),
+                    ),
                     const SizedBox(height: 2),
                     Text(
-                      countLabel(controller.noteCount),
+                      countLabel(controller.countFor(controller.view)),
                       style: AppText.meta(colors),
                     ),
                   ],
                 ),
               ),
+              if (open != null)
+                AppIconButton(
+                  key: const ValueKey<String>('collection-menu'),
+                  icon: Icons.more_vert_rounded,
+                  tooltip: 'Rename or delete this collection',
+                  onPressed: () => showCollectionActions(
+                    context,
+                    controller: controller,
+                    collection: open,
+                  ),
+                ),
               AppIconButton(
                 key: const ValueKey<String>('new-note'),
                 icon: Icons.add_rounded,
@@ -79,8 +112,12 @@ class _NotesListPaneState extends State<NotesListPane> {
             ],
           ),
         ),
+        CollectionBar(
+          controller: controller,
+          onCreateCollection: _newCollection,
+        ),
         Padding(
-          padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+          padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
           child: NoteSearchField(
             controller: _search,
             onChanged: controller.setQuery,
@@ -88,15 +125,7 @@ class _NotesListPaneState extends State<NotesListPane> {
         ),
         Expanded(
           child: notes.isEmpty
-              ? (searching
-                  ? NoSearchResults(
-                      query: controller.query.trim(),
-                      onClear: () {
-                        _search.clear();
-                        controller.setQuery('');
-                      },
-                    )
-                  : EmptyNotesList(onCreate: widget.onCreate))
+              ? _empty(controller, searching)
               : ListView(
                   padding: const EdgeInsets.only(bottom: 28),
                   children: _sections(notes, searching),
@@ -104,6 +133,39 @@ class _NotesListPaneState extends State<NotesListPane> {
         ),
       ],
     );
+  }
+
+  String _title(NotesController controller) {
+    switch (controller.view.scope) {
+      case CollectionScope.all:
+        return 'Voice Notes';
+      case CollectionScope.unfiled:
+        return 'No collection';
+      case CollectionScope.collection:
+        return controller.openCollection?.name ?? 'Voice Notes';
+    }
+  }
+
+  Widget _empty(NotesController controller, bool searching) {
+    if (searching) {
+      return NoSearchResults(
+        query: controller.query.trim(),
+        onClear: () {
+          _search.clear();
+          controller.setQuery('');
+        },
+      );
+    }
+    if (controller.view.scope == CollectionScope.collection) {
+      return EmptyCollection(
+        name: controller.openCollection?.name ?? 'this collection',
+        onCreate: widget.onCreate,
+      );
+    }
+    if (controller.view.scope == CollectionScope.unfiled) {
+      return EmptyUnfiled();
+    }
+    return EmptyNotesList(onCreate: widget.onCreate);
   }
 
   List<Widget> _sections(List<Note> notes, bool searching) {
@@ -126,12 +188,17 @@ class _NotesListPaneState extends State<NotesListPane> {
   }
 
   List<Widget> _tiles(List<Note> notes) {
+    final controller = widget.controller;
+    final showCollection = controller.view.isAll;
     return <Widget>[
       for (var index = 0; index < notes.length; index++)
         NoteTile(
           note: notes[index],
-          selected: widget.controller.selectedNote?.id == notes[index].id,
-          onTap: () => widget.controller.select(notes[index].id),
+          selected: controller.selectedNote?.id == notes[index].id,
+          collectionLabel: showCollection && notes[index].collectionId != null
+              ? controller.collectionName(notes[index].collectionId)
+              : null,
+          onTap: () => controller.select(notes[index].id),
           showDivider: index != notes.length - 1,
         ),
     ];

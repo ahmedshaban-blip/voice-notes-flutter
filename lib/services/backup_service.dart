@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 
 import '../models/note.dart';
+import '../models/notes_document.dart';
 
 class BackupResult {
   const BackupResult._({this.fileName, this.cancelled = false});
@@ -25,9 +26,12 @@ class BackupService {
     'text/plain',
   ];
 
-  Future<BackupResult> save(List<Note> notes) async {
-    final payload = const JsonEncoder.withIndent('  ')
-        .convert(notes.map((note) => note.toJson()).toList(growable: false));
+  /// Writes the whole document: notes, the collections they sit in, and the
+  /// preferences. The shape keeps `notes` as a plain list, so a backup taken
+  /// here still restores in the older build, which only ever reads `notes`.
+  Future<BackupResult> save(NotesDocument document) async {
+    final payload =
+        const JsonEncoder.withIndent('  ').convert(document.toJson());
     final fileName = 'voice-notes-${_dateStamp(DateTime.now())}.json';
     final path = await FlutterFileDialog.saveFile(
       params: SaveFileDialogParams(
@@ -42,7 +46,7 @@ class BackupService {
 
   /// Returns null when he cancels. Throws [FormatException] when the file is
   /// not a notes backup.
-  Future<List<Note>?> pickBackup() async {
+  Future<NotesDocument?> pickBackup() async {
     final path = await FlutterFileDialog.pickFile(
       params: const OpenFileDialogParams(
         mimeTypesFilter: _jsonMimeTypes,
@@ -51,7 +55,7 @@ class BackupService {
     );
     if (path == null) return null;
     final raw = await File(path).readAsString();
-    return decodeNotesBackup(raw);
+    return decodeBackup(raw);
   }
 
   static String _dateStamp(DateTime date) {
@@ -60,20 +64,26 @@ class BackupService {
   }
 }
 
-/// Accepts both shapes: the plain array the web version exports, and the
-/// `{ "notes": [...] }` object this app can also read.
-List<Note> decodeNotesBackup(String raw) {
+/// Reads every backup shape the app has ever written, and the web version's
+/// export:
+///   * a plain array of notes (the web app),
+///   * `{ "notes": [...] }` (this app, version 1),
+///   * `{ "version": 2, "notes": [...], "collections": [...], "settings": {} }`.
+NotesDocument decodeBackup(String raw) {
   final decoded = jsonDecode(raw);
-  final List<Object?> items;
   if (decoded is List) {
-    items = decoded;
-  } else if (decoded is Map && decoded['notes'] is List) {
-    items = decoded['notes'] as List;
-  } else {
-    throw const FormatException('Not a notes backup');
+    return NotesDocument(notes: _notesFrom(decoded));
   }
-  return items
-      .whereType<Map>()
-      .map((item) => Note.fromJson(item.cast<String, dynamic>()))
-      .toList(growable: false);
+  if (decoded is Map && decoded['notes'] is List) {
+    return NotesDocument.fromJson(decoded.cast<String, dynamic>());
+  }
+  throw const FormatException('Not a notes backup');
 }
+
+/// The notes of a backup, whatever else the file carries.
+List<Note> decodeNotesBackup(String raw) => decodeBackup(raw).notes;
+
+List<Note> _notesFrom(List<Object?> items) => items
+    .whereType<Map>()
+    .map((item) => Note.fromJson(item.cast<String, dynamic>()))
+    .toList(growable: false);

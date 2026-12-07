@@ -11,12 +11,16 @@ class NoteTile extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.showDivider = true,
+    this.collectionLabel,
   });
 
   final Note note;
   final bool selected;
   final VoidCallback onTap;
   final bool showDivider;
+
+  /// Shown after the timestamp when the list mixes several collections.
+  final String? collectionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -90,9 +94,26 @@ class NoteTile extends StatelessWidget {
                       style: AppText.preview(colors),
                     ),
                     const SizedBox(height: 6),
-                    Text(
-                      formatStamp(note.updated),
-                      style: AppText.meta(colors),
+                    Row(
+                      children: <Widget>[
+                        Text(
+                          formatStamp(note.updated),
+                          style: AppText.meta(colors),
+                        ),
+                        if (collectionLabel != null) ...<Widget>[
+                          Text('  ·  ', style: AppText.meta(colors)),
+                          Flexible(
+                            child: Text(
+                              collectionLabel!,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              textDirection: detectDirection(collectionLabel!),
+                              style: AppText.meta(colors)
+                                  .copyWith(color: colors.inkMuted),
+                            ),
+                          ),
+                        ],
+                      ],
                     ),
                   ],
                 ),

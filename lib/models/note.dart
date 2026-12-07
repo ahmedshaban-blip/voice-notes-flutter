@@ -10,6 +10,7 @@ class Note {
     this.title = '',
     this.body = '',
     this.pinned = false,
+    this.collectionId,
     required this.created,
     required this.updated,
   });
@@ -18,6 +19,9 @@ class Note {
   final String title;
   final String body;
   final bool pinned;
+
+  /// The collection this note sits in, or null for no collection.
+  final String? collectionId;
   final DateTime created;
   final DateTime updated;
 
@@ -44,12 +48,16 @@ class Note {
     String? body,
     bool? pinned,
     DateTime? updated,
+    Object? collectionId = _keepCollection,
   }) {
     return Note(
       id: id,
       title: title ?? this.title,
       body: body ?? this.body,
       pinned: pinned ?? this.pinned,
+      collectionId: identical(collectionId, _keepCollection)
+          ? this.collectionId
+          : collectionId as String?,
       created: created,
       updated: updated ?? this.updated,
     );
@@ -64,6 +72,9 @@ class Note {
         'pin': pinned ? 1 : 0,
         'created': created.millisecondsSinceEpoch,
         'updated': updated.millisecondsSinceEpoch,
+        // Only written when there is one, so older builds and the web version
+        // read the same file without seeing a field they do not know.
+        if (collectionId != null) 'collectionId': collectionId,
       };
 
   factory Note.fromJson(Map<String, dynamic> json) {
@@ -74,9 +85,15 @@ class Note {
       title: (json['title'] ?? '').toString(),
       body: (json['body'] ?? '').toString(),
       pinned: _asBool(json['pin'] ?? json['pinned']),
+      collectionId: _asCollectionId(json['collectionId']),
       created: created,
       updated: _asDate(json['updated'], fallback: created),
     );
+  }
+
+  static String? _asCollectionId(Object? value) {
+    if (value is String && value.trim().isNotEmpty) return value.trim();
+    return null;
   }
 
   static bool _asBool(Object? value) {
@@ -109,12 +126,16 @@ class Note {
       other.title == title &&
       other.body == body &&
       other.pinned == pinned &&
+      other.collectionId == collectionId &&
       other.created == created &&
       other.updated == updated;
 
   @override
-  int get hashCode => Object.hash(id, title, body, pinned, created, updated);
+  int get hashCode =>
+      Object.hash(id, title, body, pinned, collectionId, created, updated);
 }
+
+const Object _keepCollection = Object();
 
 final Random _random = Random();
 

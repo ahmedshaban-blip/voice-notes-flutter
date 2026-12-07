@@ -7,7 +7,9 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
 import 'package:voicenotesflutter/app.dart';
 import 'package:voicenotesflutter/data/notes_store.dart';
+import 'package:voicenotesflutter/models/collection.dart';
 import 'package:voicenotesflutter/models/note.dart';
+import 'package:voicenotesflutter/models/notes_document.dart';
 import 'package:voicenotesflutter/services/speech_service.dart';
 import 'package:voicenotesflutter/state/notes_controller.dart';
 
@@ -62,11 +64,18 @@ Future<void> _loadFonts() async {
   }
 }
 
-List<Note> _seed() {
+List<Collection> _collections() => <Collection>[
+      Collection(id: 'c1', name: 'شغل', created: DateTime(2026, 11, 20)),
+      Collection(id: 'c2', name: 'Personal', created: DateTime(2026, 11, 22)),
+    ];
+
+List<Note> _seed({bool grouped = false}) {
   final base = DateTime(2026, 12, 7, 9);
+  String? inCollection(String id) => grouped ? id : null;
   return <Note>[
     Note(
       id: 'a',
+      collectionId: inCollection('c1'),
       title: 'اجتماع فريق الموبايل',
       body: 'أكلم محمد عن الـ release بكرة الصبح. '
           'محتاجين نراجع الـ performance قبل ما نرفع النسخة على الـ store.',
@@ -76,6 +85,7 @@ List<Note> _seed() {
     ),
     Note(
       id: 'b',
+      collectionId: inCollection('c2'),
       title: 'Shopping list',
       body: 'milk, bread, olive oil, coffee beans\nولازم أجيب شاحن جديد',
       created: base.subtract(const Duration(days: 2)),
@@ -83,6 +93,7 @@ List<Note> _seed() {
     ),
     Note(
       id: 'c',
+      collectionId: inCollection('c2'),
       title: 'أفكار للسيرة الذاتية',
       body: 'أضيف مشروع Flutter الأخير، وأكتب عن الـ CI/CD pipeline اللي عملته.',
       created: base.subtract(const Duration(days: 4)),
@@ -90,6 +101,7 @@ List<Note> _seed() {
     ),
     Note(
       id: 'd',
+      collectionId: inCollection('c1'),
       title: 'Interview notes',
       body: 'They asked about state management, testing and how I handle '
           'offline-first data. Follow up on Thursday.',
@@ -110,7 +122,9 @@ Future<NotesController> _pump(
   WidgetTester tester, {
   Size size = const Size(411, 891),
   List<Note> seed = const <Note>[],
+  List<Collection> collections = const <Collection>[],
   String? selectedId,
+  String? openCollectionId,
   bool dark = false,
 }) async {
   tester.view.physicalSize = size * 3;
@@ -119,8 +133,13 @@ Future<NotesController> _pump(
 
   final controller = NotesController(store: MemoryNotesStore());
   await controller.load();
-  if (seed.isNotEmpty) {
-    controller.importNotes(seed);
+  if (seed.isNotEmpty || collections.isNotEmpty) {
+    controller.importDocument(
+      NotesDocument(notes: seed, collections: collections),
+    );
+  }
+  if (openCollectionId != null) {
+    controller.openView(CollectionView.collection(openCollectionId));
   }
   if (dark) controller.setThemeMode(ThemeMode.dark);
   if (selectedId != null) controller.select(selectedId);
@@ -144,11 +163,48 @@ void main() {
     );
   });
 
+  testWidgets('phone list with collections', (tester) async {
+    await _pump(tester, seed: _seed(grouped: true), collections: _collections());
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_collections_light.png'),
+    );
+  });
+
+  testWidgets('phone open collection', (tester) async {
+    await _pump(
+      tester,
+      seed: _seed(grouped: true),
+      collections: _collections(),
+      openCollectionId: 'c1',
+      dark: true,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_collection_dark.png'),
+    );
+  });
+
   testWidgets('phone editor', (tester) async {
     await _pump(tester, seed: _seed(), selectedId: 'a');
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/phone_editor_light.png'),
+    );
+  });
+
+  testWidgets('move to collection sheet', (tester) async {
+    await _pump(
+      tester,
+      seed: _seed(grouped: true),
+      collections: _collections(),
+      selectedId: 'a',
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('move-note')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_move_sheet_light.png'),
     );
   });
 

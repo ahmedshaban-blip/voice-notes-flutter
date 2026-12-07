@@ -3,12 +3,14 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import '../data/notes_store.dart';
+import '../models/collection.dart';
 import '../models/note.dart';
 import '../models/notes_document.dart';
 import '../utils/text_utils.dart';
 
-/// Holds the note list, the search query, the selection and the preferences,
-/// and writes the document back to the store with a short debounce.
+/// Holds the notes, the collections, the open collection, the search query, the
+/// selection and the preferences, and writes the document back to the store
+/// with a short debounce.
 class NotesController extends ChangeNotifier {
   NotesController({required this.store});
 
@@ -17,12 +19,15 @@ class NotesController extends ChangeNotifier {
   static const Duration _saveDebounce = Duration(milliseconds: 450);
 
   List<Note> _notes = const <Note>[];
+  List<Collection> _collections = const <Collection>[];
+  CollectionView _view = const CollectionView.all();
   String _query = '';
   String? _selectedId;
   AppSettings _settings = const AppSettings();
   DateTime? _lastSavedAt;
   String? _saveError;
   bool _ready = false;
+  bool _disposed = false;
   Timer? _saveTimer;
 
   bool get isReady => _ready;
@@ -30,6 +35,18 @@ class NotesController extends ChangeNotifier {
   AppSettings get settings => _settings;
   DateTime? get lastSavedAt => _lastSavedAt;
   String? get saveError => _saveError;
+
+  List<Collection> get collections => List<Collection>.unmodifiable(_collections);
+  CollectionView get view => _view;
+
+  Collection? get openCollection {
+    final id = _view.collectionId;
+    if (id == null) return null;
+    for (final collection in _collections) {
+      if (collection.id == id) return collection;
+    }
+    return null;
+  }
 
   Note? get selectedNote {
     final id = _selectedId;
@@ -49,15 +66,50 @@ class NotesController extends ChangeNotifier {
     return visible.isEmpty ? null : visible.first.id;
   }
 
-  /// Pinned first, then most recently edited. Filtered by the search query,
-  /// which ignores Arabic diacritics and alef/ya/ta-marbuta variants.
+  Collection? collectionById(String? id) {
+    if (id == null) return null;
+    for (final collection in _collections) {
+      if (collection.id == id) return collection;
+    }
+    return null;
+  }
+
+  String collectionName(String? id) => collectionById(id)?.name ?? 'No collection';
+
+  /// How many notes a given view holds, ignoring the search query.
+  int countFor(CollectionView view) {
+    switch (view.scope) {
+      case CollectionScope.all:
+        return _notes.length;
+      case CollectionScope.unfiled:
+        return _notes.where((n) => n.collectionId == null).length;
+      case CollectionScope.collection:
+        return _notes.where((n) => n.collectionId == view.collectionId).length;
+    }
+  }
+
+  int get unfiledCount => countFor(const CollectionView.unfiled());
+
+  bool _inView(Note note, CollectionView view) {
+    switch (view.scope) {
+      case CollectionScope.all:
+        return true;
+      case CollectionScope.unfiled:
+        return note.collectionId == null;
+      case CollectionScope.collection:
+        return note.collectionId == view.collectionId;
+    }
+  }
+
+  /// The notes the list shows: the open collection first, then the search
+  /// query, pinned first and most recently edited after that.
   List<Note> get visibleNotes {
     final needle = normalizeForSearch(_query);
-    final matched = needle.isEmpty
-        ? List<Note>.of(_notes)
-        : _notes
-            .where((n) => normalizeForSearch('${n.title} ${n.body}').contains(needle))
-            .toList();
+    final matched = _notes.where((note) {
+      if (!_inView(note, _view)) return false;
+      if (needle.isEmpty) return true;
+      return normalizeForSearch('${note.title} ${note.body}').contains(needle);
+    }).toList();
     matched.sort((a, b) {
       if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
       return b.updated.compareTo(a.updated);
@@ -68,7 +120,13 @@ class NotesController extends ChangeNotifier {
   Future<void> load() async {
     final document = await store.load();
     _notes = List<Note>.of(document.notes);
+    _collections = List<Collection>.of(document.collections);
     _settings = document.settings;
+    // A view can only point at a collection that exists.
+    if (_view.scope == CollectionScope.collection &&
+        collectionById(_view.collectionId) == null) {
+      _view = const CollectionView.all();
+    }
     _ready = true;
     notifyListeners();
   }
@@ -85,9 +143,88 @@ class NotesController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// Opens a collection (or All notes, or the notes with no collection). The
+  /// open note is kept if it still belongs to what is on screen.
+  void openView(CollectionView view) {
+    if (_view == view) return;
+    _view = view;
+    final selected = selectedNote;
+    if (selected != null && !_inView(selected, view)) {
+      _selectedId = null;
+    }
+    notifyListeners();
+  }
+
+  Collection createCollection(String name) {
+    final trimmed = name.trim();
+    final now = DateTime.now();
+    final collection = Collection(
+      id: newCollectionId(),
+      name: trimmed.isEmpty ? 'Untitled' : trimmed,
+      created: now,
+    );
+    _collections = <Collection>[..._collections, collection];
+    _scheduleSave(immediately: true);
+    notifyListeners();
+    return collection;
+  }
+
+  void renameCollection(String id, String name) {
+    final trimmed = name.trim();
+    if (trimmed.isEmpty) return;
+    final index = _collections.indexWhere((c) => c.id == id);
+    if (index < 0) return;
+    if (_collections[index].name == trimmed) return;
+    _collections = List<Collection>.of(_collections)
+      ..[index] = _collections[index].copyWith(name: trimmed);
+    _scheduleSave(immediately: true);
+    notifyListeners();
+  }
+
+  /// Removes the collection. Its notes are never deleted: they lose the
+  /// reference and show up under "No collection".
+  void deleteCollection(String id) {
+    if (collectionById(id) == null) return;
+    _collections = _collections.where((c) => c.id != id).toList(growable: false);
+    _notes = _notes
+        .map((note) => note.collectionId == id
+            ? note.copyWith(collectionId: null)
+            : note)
+        .toList(growable: false);
+    if (_view.collectionId == id) _view = const CollectionView.all();
+    _scheduleSave(immediately: true);
+    notifyListeners();
+  }
+
+  /// Moves a note into a collection, or out of every collection when [id] is
+  /// null.
+  void moveNoteToCollection(String noteId, String? id) {
+    if (id != null && collectionById(id) == null) return;
+    final index = _notes.indexWhere((n) => n.id == noteId);
+    if (index < 0) return;
+    if (_notes[index].collectionId == id) return;
+    _notes = List<Note>.of(_notes)
+      ..[index] = _notes[index].copyWith(
+        collectionId: id,
+        updated: DateTime.now(),
+      );
+    _scheduleSave(immediately: true);
+    notifyListeners();
+  }
+
+  /// Creates a note in the open collection. In All notes and in the notes with
+  /// no collection it is created without a collection.
   Note createNote() {
     final now = DateTime.now();
-    final note = Note(id: newNoteId(), created: now, updated: now);
+    final collectionId = _view.scope == CollectionScope.collection
+        ? _view.collectionId
+        : null;
+    final note = Note(
+      id: newNoteId(),
+      collectionId: collectionId,
+      created: now,
+      updated: now,
+    );
     _notes = <Note>[note, ..._notes];
     _selectedId = note.id;
     _query = '';
@@ -133,19 +270,45 @@ class NotesController extends ChangeNotifier {
 
   /// Merges notes from a backup file. Notes whose id is already present are
   /// skipped, matching how the web version restores. Returns how many landed.
-  int importNotes(Iterable<Note> incoming) {
+  int importNotes(Iterable<Note> incoming) =>
+      importDocument(NotesDocument(notes: List<Note>.of(incoming)));
+
+  /// Merges a whole document from a backup: collections first, then notes.
+  /// Anything whose id is already here is skipped, and a note pointing at a
+  /// collection the file did not bring loses the reference instead of the note.
+  int importDocument(NotesDocument incoming) {
+    final knownCollections = _collections.map((c) => c.id).toSet();
+    final addedCollections = <Collection>[];
+    for (final collection in incoming.collections) {
+      if (knownCollections.contains(collection.id)) continue;
+      knownCollections.add(collection.id);
+      addedCollections.add(collection);
+    }
+
     final existing = _notes.map((n) => n.id).toSet();
-    final added = <Note>[];
-    for (final note in incoming) {
+    final addedNotes = <Note>[];
+    for (final note in incoming.notes) {
       if (existing.contains(note.id)) continue;
       existing.add(note.id);
-      added.add(note);
+      final collectionId = note.collectionId;
+      addedNotes.add(
+        collectionId != null && knownCollections.contains(collectionId)
+            ? note
+            : note.copyWith(collectionId: null),
+      );
     }
-    if (added.isEmpty) return 0;
-    _notes = <Note>[...added, ..._notes];
+
+    if (addedCollections.isEmpty && addedNotes.isEmpty) return 0;
+
+    if (addedCollections.isNotEmpty) {
+      _collections = <Collection>[..._collections, ...addedCollections];
+    }
+    if (addedNotes.isNotEmpty) {
+      _notes = <Note>[...addedNotes, ..._notes];
+    }
     _scheduleSave(immediately: true);
     notifyListeners();
-    return added.length;
+    return addedNotes.length;
   }
 
   void setLocale(String localeId) {
@@ -173,7 +336,11 @@ class NotesController extends ChangeNotifier {
         _ => ThemeMode.system,
       };
 
-  NotesDocument get document => NotesDocument(notes: _notes, settings: _settings);
+  NotesDocument get document => NotesDocument(
+        notes: _notes,
+        collections: _collections,
+        settings: _settings,
+      );
 
   /// Writes immediately; used before the app goes to the background and by
   /// the backup flow.
@@ -200,11 +367,13 @@ class NotesController extends ChangeNotifier {
     } catch (error) {
       _saveError = 'Could not save: $error';
     }
-    notifyListeners();
+    // A save can finish after the page is gone; nothing is listening then.
+    if (!_disposed) notifyListeners();
   }
 
   @override
   void dispose() {
+    _disposed = true;
     _saveTimer?.cancel();
     // Best effort: the last edits should not be lost when the page closes.
     unawaited(store.save(document));

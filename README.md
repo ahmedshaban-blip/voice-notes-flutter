@@ -70,16 +70,18 @@ lib/
   main.dart                 app entry, wires the store and controller
   app.dart                  MaterialApp, theme + locale selection
   theme/app_theme.dart      colours and text styles (light + dark)
-  models/                   Note, NotesDocument, RecognitionLanguage
+  models/                   Note, Collection, NotesDocument, RecognitionLanguage
   data/notes_store.dart     atomic file persistence (temp file + rename)
-  state/notes_controller.dart  notes, autosave debounce, search, sort, settings
+  state/notes_controller.dart  notes, collections, the open view, autosave,
+                            search, sort, settings
   services/speech_service.dart native recogniser wrapper + error mapping
   services/backup_service.dart JSON export/import via the system picker
   utils/                    Arabic-aware search normalisation, text direction,
                             transcript insertion at the caret
   screens/notes_page.dart   list + editor, side by side above 900 px
-  widgets/                  list pane, editor, mic button, language picker, sheets
-test/                       59 unit + widget tests
+  widgets/                  list pane, collection bar, editor, mic button,
+                            language picker, sheets
+test/                       87 unit + widget tests
 tool/screenshots/           golden-based screenshots of the real UI
 assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
 ```
@@ -96,11 +98,24 @@ assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
 - Typing, autosave 450 ms after the last keystroke, plus save on note switch.
 - Notes list: new, edit, delete (with undo), pin, and search. Search ignores
   Arabic diacritics, tatweel and alef variants (أ إ آ ا), and Arabic-Indic digits.
+- Collections (folders): every note sits in at most one collection or in none.
+  The row above the list has All notes, every collection with its note count,
+  and a bucket for the notes in no collection. Create, rename and delete from
+  the row; a new note is created inside the open collection; any note can be
+  moved with the folder button in the editor. Deleting a collection never
+  deletes a note: its notes move to No collection. Search and the list stay
+  inside the open collection.
+- The collection row and its sheets follow the app's English chrome, with the
+  Arabic half of each label next to the English one (`New collection  ·
+  مجموعة جديدة`); collection names typed in Arabic render right-to-left.
 - Per-note text direction detected from the content, so a mostly-Arabic note
   reads right-to-left and an English one left-to-right, mixed text included.
 - Backup to a JSON file and restore from one, through the Android system file
   picker, so it can land in Downloads or Drive. Restore merges by note id and
-  keeps the newer copy of a note.
+  keeps the newer copy of a note, and brings collections with it (matched by
+  id). A backup written by this build still restores in the 1.0.x build: the
+  file keeps `notes` as a plain list and only adds `collections` and
+  `version`.
 - Dark mode (follows the system by default, switchable in settings).
 - Layout: list and editor side by side on wide screens, list then editor on a
   phone.
@@ -108,7 +123,7 @@ assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
 ## Tests
 
 ```bash
-flutter test                                   # 59 tests
+flutter test                                   # 87 tests
 flutter test tool/screenshots/screenshots_test.dart --update-goldens
 ```
 
@@ -117,10 +132,39 @@ insertion at the caret, autosave and pin ordering, JSON backup round trip,
 widget smoke tests, and the dictation flow against a scripted fake recogniser
 (insert at cursor, permission denied surfaced to the user, press-and-hold).
 
+Collections have their own tests, mostly about not losing notes: a version 1
+file (written before collections existed) loads with every note and no
+collections; a note pointing at a collection that is not in the file keeps the
+note and loses only the reference; a plain-array backup from the web app and an
+old `{"notes": [...]}` backup both still restore; a backup written now is still
+readable by the older build; deleting a collection moves its notes to No
+collection and deletes none of them; import merges collections by id instead of
+duplicating them.
+
 Not covered, and worth knowing: there is no emulator or microphone in the
 environment this was built in, so the real Android speech service was never
 exercised. The dictation path is tested against a fake. Try one dictation on a
 device first, and if recognition looks wrong switch the language in the mic row.
+
+## Stored file format
+
+`notes.json` in the app's support directory, written atomically.
+
+```json
+{
+  "version": 2,
+  "notes": [{"id": "n…", "title": "…", "body": "…", "pin": 0,
+             "created": 1700000000000, "updated": 1700000000000,
+             "collectionId": "c…"}],
+  "collections": [{"id": "c…", "name": "Work", "created": 1700000000000}],
+  "settings": {"localeId": "ar-EG", "themeMode": "system"}
+}
+```
+
+`collectionId` is written only when the note has a collection. A version 1 file
+(no `collections`, no `collectionId`) loads as it always did; the migration is
+in `NotesDocument.fromJson`, and it runs on every load, so an old file is
+upgraded in memory and rewritten on the next save.
 
 ## Credits
 

@@ -48,7 +48,8 @@ class _NotesPageState extends State<NotesPage> {
 
   Future<void> _backup() async {
     try {
-      final result = await widget.backupService.save(widget.controller.notes);
+      final result =
+          await widget.backupService.save(widget.controller.document);
       if (!mounted) return;
       if (result.cancelled) {
         _showMessage('Backup cancelled');
@@ -63,13 +64,13 @@ class _NotesPageState extends State<NotesPage> {
 
   Future<void> _restore() async {
     try {
-      final notes = await widget.backupService.pickBackup();
+      final backup = await widget.backupService.pickBackup();
       if (!mounted) return;
-      if (notes == null) {
+      if (backup == null) {
         _showMessage('Restore cancelled');
         return;
       }
-      final added = widget.controller.importNotes(notes);
+      final added = widget.controller.importDocument(backup);
       if (added == 0) {
         _showMessage('Nothing new in that backup');
       } else {

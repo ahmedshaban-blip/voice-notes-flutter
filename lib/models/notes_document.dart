@@ -1,29 +1,58 @@
 import 'dart:convert';
 
+import 'collection.dart';
 import 'note.dart';
 
-/// Everything the app persists: the notes plus the small set of preferences.
+/// Everything the app persists: the notes, the collections they sit in, and the
+/// small set of preferences.
 class NotesDocument {
-  const NotesDocument({this.notes = const <Note>[], this.settings = const AppSettings()});
+  const NotesDocument({
+    this.notes = const <Note>[],
+    this.collections = const <Collection>[],
+    this.settings = const AppSettings(),
+  });
+
+  /// The file format this build writes. Version 1 had no collections.
+  static const int currentVersion = 2;
 
   final List<Note> notes;
+  final List<Collection> collections;
   final AppSettings settings;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'version': 1,
+        'version': currentVersion,
         'notes': notes.map((n) => n.toJson()).toList(growable: false),
+        'collections': collections.map((c) => c.toJson()).toList(growable: false),
         'settings': settings.toJson(),
       };
 
+  /// Reads any version the app has ever written. A version 1 file has no
+  /// collections, and its notes simply have none; a note pointing at a
+  /// collection that is not in the file is kept and loses the reference rather
+  /// than disappearing.
   static NotesDocument fromJson(Map<String, dynamic> json) {
     final rawNotes = json['notes'];
+    final rawCollections = json['collections'];
+    final collections = rawCollections is List
+        ? rawCollections
+            .whereType<Map>()
+            .map((m) => Collection.fromJson(m.cast<String, dynamic>()))
+            .toList(growable: false)
+        : const <Collection>[];
+    final known = collections.map((c) => c.id).toSet();
+
+    final notes = rawNotes is List
+        ? rawNotes.whereType<Map>().map((m) {
+            final note = Note.fromJson(m.cast<String, dynamic>());
+            final id = note.collectionId;
+            if (id == null || known.contains(id)) return note;
+            return note.copyWith(collectionId: null);
+          }).toList(growable: false)
+        : const <Note>[];
+
     return NotesDocument(
-      notes: rawNotes is List
-          ? rawNotes
-              .whereType<Map>()
-              .map((m) => Note.fromJson(m.cast<String, dynamic>()))
-              .toList(growable: false)
-          : const <Note>[],
+      notes: notes,
+      collections: collections,
       settings: json['settings'] is Map
           ? AppSettings.fromJson((json['settings'] as Map).cast<String, dynamic>())
           : const AppSettings(),
