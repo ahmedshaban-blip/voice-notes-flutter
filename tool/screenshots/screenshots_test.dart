@@ -1,0 +1,193 @@
+import 'dart:io';
+
+import 'package:flutter/services.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
+import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
+import 'package:voicenotesflutter/app.dart';
+import 'package:voicenotesflutter/data/notes_store.dart';
+import 'package:voicenotesflutter/models/note.dart';
+import 'package:voicenotesflutter/services/speech_service.dart';
+import 'package:voicenotesflutter/state/notes_controller.dart';
+
+/// Renders the app to PNGs so the layout can be reviewed without a device.
+/// Lives outside test/ so `flutter test` does not run it.
+///   flutter test tool/screenshots/screenshots_test.dart --update-goldens
+class _FakeSpeech extends SpeechService {
+  @override
+  Future<bool> ensureReady() async => true;
+
+  @override
+  Future<List<LocaleName>> availableLocales() async => const <LocaleName>[];
+
+  @override
+  Future<bool> startListening({
+    required String localeId,
+    required void Function(SpeechRecognitionResult result) onResult,
+    required void Function(SpeechProblem problem) onProblem,
+    void Function(double level)? onLevel,
+    void Function(String status)? onStatus,
+  }) async =>
+      false;
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> cancel() async {}
+}
+
+Future<void> _loadFonts() async {
+  final plex = FontLoader('IBMPlexArabic');
+  for (final weight in <String>['Regular', 'Medium', 'SemiBold', 'Bold']) {
+    final bytes =
+        File('assets/fonts/IBMPlexSansArabic-$weight.ttf').readAsBytesSync();
+    plex.addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+  }
+  await plex.load();
+
+  final flutterRoot = Platform.environment['FLUTTER_ROOT'];
+  if (flutterRoot != null) {
+    final icons = File(
+      '$flutterRoot/bin/cache/artifacts/material_fonts/MaterialIcons-Regular.otf',
+    );
+    if (icons.existsSync()) {
+      final loader = FontLoader('MaterialIcons');
+      loader.addFont(
+        Future<ByteData>.value(ByteData.sublistView(icons.readAsBytesSync())),
+      );
+      await loader.load();
+    }
+  }
+}
+
+List<Note> _seed() {
+  final base = DateTime(2026, 12, 7, 9);
+  return <Note>[
+    Note(
+      id: 'a',
+      title: 'اجتماع فريق الموبايل',
+      body: 'أكلم محمد عن الـ release بكرة الصبح. '
+          'محتاجين نراجع الـ performance قبل ما نرفع النسخة على الـ store.',
+      pinned: true,
+      created: base.subtract(const Duration(days: 1)),
+      updated: base,
+    ),
+    Note(
+      id: 'b',
+      title: 'Shopping list',
+      body: 'milk, bread, olive oil, coffee beans\nولازم أجيب شاحن جديد',
+      created: base.subtract(const Duration(days: 2)),
+      updated: base.subtract(const Duration(hours: 3)),
+    ),
+    Note(
+      id: 'c',
+      title: 'أفكار للسيرة الذاتية',
+      body: 'أضيف مشروع Flutter الأخير، وأكتب عن الـ CI/CD pipeline اللي عملته.',
+      created: base.subtract(const Duration(days: 4)),
+      updated: base.subtract(const Duration(days: 1)),
+    ),
+    Note(
+      id: 'd',
+      title: 'Interview notes',
+      body: 'They asked about state management, testing and how I handle '
+          'offline-first data. Follow up on Thursday.',
+      created: base.subtract(const Duration(days: 6)),
+      updated: base.subtract(const Duration(days: 2)),
+    ),
+    Note(
+      id: 'e',
+      title: 'فاتورة النت',
+      body: 'متأخرة، أدفعها قبل يوم ١٢.',
+      created: base.subtract(const Duration(days: 8)),
+      updated: base.subtract(const Duration(days: 5)),
+    ),
+  ];
+}
+
+Future<NotesController> _pump(
+  WidgetTester tester, {
+  Size size = const Size(411, 891),
+  List<Note> seed = const <Note>[],
+  String? selectedId,
+  bool dark = false,
+}) async {
+  tester.view.physicalSize = size * 3;
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+
+  final controller = NotesController(store: MemoryNotesStore());
+  await controller.load();
+  if (seed.isNotEmpty) {
+    controller.importNotes(seed);
+  }
+  if (dark) controller.setThemeMode(ThemeMode.dark);
+  if (selectedId != null) controller.select(selectedId);
+  await controller.flush();
+
+  await tester.pumpWidget(
+    VoiceNotesApp(controller: controller, speechService: _FakeSpeech()),
+  );
+  await tester.pumpAndSettle();
+  return controller;
+}
+
+void main() {
+  setUpAll(_loadFonts);
+
+  testWidgets('phone list', (tester) async {
+    await _pump(tester, seed: _seed());
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_list_light.png'),
+    );
+  });
+
+  testWidgets('phone editor', (tester) async {
+    await _pump(tester, seed: _seed(), selectedId: 'a');
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_editor_light.png'),
+    );
+  });
+
+  testWidgets('phone editor dark', (tester) async {
+    await _pump(tester, seed: _seed(), selectedId: 'b', dark: true);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_editor_dark.png'),
+    );
+  });
+
+  testWidgets('phone empty state', (tester) async {
+    await _pump(tester);
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_empty_light.png'),
+    );
+  });
+
+  testWidgets('phone settings sheet', (tester) async {
+    await _pump(tester, seed: _seed());
+    await tester.tap(find.byKey(const ValueKey<String>('open-settings')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_settings_light.png'),
+    );
+  });
+
+  testWidgets('wide layout', (tester) async {
+    await _pump(
+      tester,
+      size: const Size(1180, 820),
+      seed: _seed(),
+      selectedId: 'a',
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/wide_light.png'),
+    );
+  });
+}

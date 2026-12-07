@@ -1,0 +1,53 @@
+name: voicenotesflutter
+description: "Voice Notes — dictate, write and keep notes on this device."
+publish_to: 'none'
+version: 1.0.0+1
+
+environment:
+  sdk: ^3.14.2
+
+dependencies:
+  flutter:
+    sdk: flutter
+
+  # Flutter 3.47+ moved Material out of the framework package; these are the
+  # current homes of the Material and Cupertino widget libraries.
+  material_ui: ^1.12.0
+  cupertino_ui: ^1.1.7
+  # Only for GlobalWidgetsLocalizations, which still lives here.
+  flutter_localizations:
+    sdk: flutter
+
+  # Native Android speech recognition (SpeechRecognizer). No WebView involved.
+  speech_to_text: ^7.5.0
+  # Notes file lives in the app's private support directory.
+  path_provider: ^2.1.6
+  # Backup / restore through the Android system file picker (SAF).
+  intl: ^0.20.3
+  cupertino_icons: ^1.0.8
+  flutter_file_dialog: ^3.3.6
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0
+
+flutter:
+  uses-material-design: true
+  fonts:
+    - family: IBMPlexArabic
+      fonts:
+        - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexSansArabic-Medium.ttf
+          weight: 500
+        - asset: assets/fonts/IBMPlexSansArabic-SemiBold.ttf
+          weight: 600
+        - asset: assets/fonts/IBMPlexSansArabic-Bold.ttf
+          weight: 700
+
+# path_provider_android 2.3.x switched to an FFI implementation that needs the
+# Android NDK and CMake (Ninja) to build. 2.2.x uses the plain platform channel,
+# so the project builds with a stock Flutter install and no NDK.
+dependency_overrides:
+  path_provider_android: 2.2.7
