@@ -127,9 +127,16 @@ Future<NotesController> _pump(
   String? selectedId,
   String? openCollectionId,
   bool dark = false,
+  double bottomInset = 0,
 }) async {
   tester.view.physicalSize = size * 3;
   tester.view.devicePixelRatio = 3;
+  if (bottomInset > 0) {
+    // Pretend the phone has a system navigation bar (gesture pill or three
+    // buttons) occupying the bottom of the screen.
+    tester.view.padding = FakeViewPadding(bottom: bottomInset * 3);
+    tester.view.viewPadding = FakeViewPadding(bottom: bottomInset * 3);
+  }
   addTearDown(tester.view.reset);
 
   final controller = NotesController(
@@ -235,6 +242,48 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/phone_settings_light.png'),
+    );
+  });
+
+  testWidgets('settings sheet clears the navigation bar', (tester) async {
+    await _pump(tester, seed: _seed(), bottomInset: 34);
+    await tester.tap(find.byKey(const ValueKey<String>('open-settings')));
+    await tester.pumpAndSettle();
+    // Scroll to the very end of the sheet, where the footer lives.
+    for (var i = 0; i < 3; i++) {
+      await tester.drag(find.byType(SingleChildScrollView).last,
+          const Offset(0, -400));
+      await tester.pumpAndSettle();
+    }
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_settings_navbar.png'),
+    );
+  });
+
+  testWidgets('move sheet clears the navigation bar', (tester) async {
+    await _pump(
+      tester,
+      seed: _seed(grouped: true),
+      collections: _collections(),
+      selectedId: 'a',
+      bottomInset: 34,
+    );
+    await tester.tap(find.byKey(const ValueKey<String>('move-note')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_move_sheet_navbar.png'),
+    );
+  });
+
+  testWidgets('language sheet clears the navigation bar', (tester) async {
+    await _pump(tester, seed: _seed(), selectedId: 'a', bottomInset: 34);
+    await tester.tap(find.text('AR-EG'));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_language_sheet_navbar.png'),
     );
   });
 

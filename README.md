@@ -123,7 +123,10 @@ assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
   `version`.
 - Dark mode (follows the system by default, switchable in settings).
 - Layout: list and editor side by side on wide screens, list then editor on a
-  phone.
+  phone. Bottom sheets keep their content above the system navigation bar
+  (gesture pill or three buttons) by adding the bottom view inset to their
+  padding, and there are golden screenshots for the settings, language and
+  move sheets with that inset simulated.
 
 ## Tests
 

@@ -39,77 +39,80 @@ class SettingsSheet extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    // The sheet's background runs to the bottom edge, but its content has to
+    // stop above the system navigation bar: the gesture pill or the three
+    // buttons sit on top of whatever is drawn underneath them.
+    final navigationInset = MediaQuery.viewPaddingOf(context).bottom;
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
         return SingleChildScrollView(
-          child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 20),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colors.line,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
+          padding: EdgeInsets.fromLTRB(20, 10, 20, 20 + navigationInset),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Center(
+                child: Container(
+                  width: 36,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: colors.line,
+                    borderRadius: BorderRadius.circular(2),
                   ),
                 ),
-                const SizedBox(height: 18),
-                Text('Settings', style: AppText.headline(colors).copyWith(fontSize: 19)),
-                const SizedBox(height: 22),
-                _SheetLabel('Appearance'),
-                _ThemeSelector(controller: controller),
-                const SizedBox(height: 24),
-                _SheetLabel('Recognition language'),
-                for (final language in RecognitionLanguage.all)
-                  _LanguageRow(
-                    language: language,
-                    selected: controller.settings.localeId == language.id,
-                    onTap: () => controller.setLocale(language.id),
-                  ),
-                const SizedBox(height: 6),
-                Text(
-                  'Uses the phone’s own speech service. If Egyptian Arabic is not installed on the device, Arabic (MSA) usually is.',
-                  style: AppText.meta(colors).copyWith(height: 1.55),
+              ),
+              const SizedBox(height: 18),
+              Text(
+                'Settings',
+                style: AppText.headline(colors).copyWith(fontSize: 19),
+              ),
+              const SizedBox(height: 22),
+              _SheetLabel('Appearance'),
+              _ThemeSelector(controller: controller),
+              const SizedBox(height: 24),
+              _SheetLabel('Recognition language'),
+              for (final language in RecognitionLanguage.all)
+                _LanguageRow(
+                  language: language,
+                  selected: controller.settings.localeId == language.id,
+                  onTap: () => controller.setLocale(language.id),
                 ),
-                const SizedBox(height: 24),
-                _SheetLabel('Notes'),
-                _ActionRow(
-                  icon: Icons.upload_file_rounded,
-                  title: 'Back up to a file',
-                  subtitle:
-                      'JSON with your notes and collections. Audio stays on this phone.',
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    onBackup();
-                  },
-                ),
-                _ActionRow(
-                  icon: Icons.file_open_rounded,
-                  title: 'Restore from a file',
-                  subtitle:
-                      'Adds notes and collections that are not here yet. Audio is not in the file.',
-                  onTap: () {
-                    Navigator.of(context).pop();
-                    onRestore();
-                  },
-                ),
-                const SizedBox(height: 20),
-                Container(height: 1, color: colors.line),
-                const SizedBox(height: 14),
-                Text('Voice Notes 1.0.4 · Flutter', style: AppText.meta(colors)),
-                const SizedBox(height: 3),
-                Text(
-                  'Notes are stored on this phone, inside the app.',
-                  style: AppText.meta(colors),
-                ),
-              ],
-            ),
+              const SizedBox(height: 6),
+              Text(
+                'Uses the phone’s own speech service. If Egyptian Arabic is not installed on the device, Arabic (MSA) usually is.',
+                style: AppText.meta(colors).copyWith(height: 1.55),
+              ),
+              const SizedBox(height: 24),
+              _SheetLabel('Notes'),
+              _ActionRow(
+                icon: Icons.upload_file_rounded,
+                title: 'Back up to a file',
+                subtitle: 'JSON with your notes and collections. Audio stays on this phone.',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onBackup();
+                },
+              ),
+              _ActionRow(
+                icon: Icons.file_open_rounded,
+                title: 'Restore from a file',
+                subtitle: 'Adds notes and collections that are not here yet. Audio is not in the file.',
+                onTap: () {
+                  Navigator.of(context).pop();
+                  onRestore();
+                },
+              ),
+              const SizedBox(height: 20),
+              Container(height: 1, color: colors.line),
+              const SizedBox(height: 14),
+              Text('Voice Notes 1.0.5 · Flutter', style: AppText.meta(colors)),
+              const SizedBox(height: 3),
+              Text(
+                'Notes are stored on this phone, inside the app.',
+                style: AppText.meta(colors),
+              ),
+            ],
           ),
         );
       },
@@ -176,14 +179,18 @@ class _ThemeSelector extends StatelessWidget {
                       Icon(
                         option.$3,
                         size: 15,
-                        color: current == option.$1 ? colors.accent : colors.inkFaint,
+                        color: current == option.$1
+                            ? colors.accent
+                            : colors.inkFaint,
                       ),
                       const SizedBox(width: 6),
                       Text(
                         option.$2,
                         style: AppText.label(colors).copyWith(
                           fontWeight: FontWeight.w600,
-                          color: current == option.$1 ? colors.ink : colors.inkMuted,
+                          color: current == option.$1
+                              ? colors.ink
+                              : colors.inkMuted,
                         ),
                       ),
                     ],
