@@ -79,7 +79,7 @@ lib/
                             transcript insertion at the caret
   screens/notes_page.dart   list + editor, side by side above 900 px
   widgets/                  list pane, editor, mic button, language picker, sheets
-test/                       49 unit + widget tests
+test/                       55 unit + widget tests
 tool/screenshots/           golden-based screenshots of the real UI
 assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
 ```
@@ -87,7 +87,10 @@ assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
 ## Features
 
 - Dictation with tap-to-start / tap-to-stop and press-and-hold modes; text is
-  inserted at the cursor and the caret is placed after it.
+  inserted at the cursor and the caret is placed after it. Whatever the
+  recogniser produced is written down when a listening session ends, whether it
+  ended with a final result, on its own after a pause, or because he stopped it,
+  so a long dictation keeps every word across the automatic restarts.
 - Recognition languages: Arabic (Egypt) `ar-EG`, Arabic (MSA) `ar-SA`,
   English (US) `en-US`, English (UK) `en-GB`. Chosen per session from the mic row.
 - Typing, autosave 450 ms after the last keystroke, plus save on note switch.
@@ -105,7 +108,7 @@ assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
 ## Tests
 
 ```bash
-flutter test                                   # 49 tests
+flutter test                                   # 55 tests
 flutter test tool/screenshots/screenshots_test.dart --update-goldens
 ```
 
