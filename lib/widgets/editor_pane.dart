@@ -50,7 +50,16 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   bool _listening = false;
   bool _wantsListening = false;
-  final TranscriptAccumulator _spoken = TranscriptAccumulator();
+
+  /// Counts listening sessions, so a late callback from a session that already
+  /// ended cannot write into the note a second time.
+  int _session = 0;
+
+  /// The dictation segment currently being written into the note: where it
+  /// starts, what text sits there, and the words it represents.
+  int? _segStart;
+  String _segText = '';
+  String _segWords = '';
   bool _statusIsError = false;
   String _interim = '';
   String? _status;
@@ -154,19 +163,20 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _interim = '';
       _silentRestarts = 0;
     });
-    _spoken.reset();
+    _closeSegment();
     _wantsListening = true;
     await _listenOnce();
   }
 
   Future<void> _listenOnce() async {
     if (!_wantsListening || !mounted) return;
+    final session = ++_session;
     final started = await widget.speech.startListening(
       localeId: widget.controller.settings.localeId,
-      onResult: _onSpeechResult,
-      onProblem: _onSpeechProblem,
+      onResult: (result) => _onSpeechResult(session, result),
+      onProblem: (problem) => _onSpeechProblem(session, problem),
       onLevel: (level) => _level.value = level,
-      onStatus: _onSpeechStatus,
+      onStatus: (status) => _onSpeechStatus(session, status),
     );
     if (!mounted) return;
     setState(() {
@@ -178,15 +188,20 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     });
   }
 
-  void _onSpeechResult(SpeechRecognitionResult result) {
-    if (!mounted) return;
+  void _onSpeechResult(int session, SpeechRecognitionResult result) {
+    if (!mounted || session != _session) return;
+    final words = result.recognizedWords;
     if (!result.finalResult) {
-      // Interim text is only a preview until the recogniser confirms it.
-      setState(() => _interim = result.recognizedWords);
+      // The recogniser is still thinking, but these are the words it believes,
+      // and the user can already see them. Put them in the note straight away:
+      // waiting for a final result that may never come is how text was lost.
+      setState(() => _interim = words.trim());
+      _writeSegment(words);
       return;
     }
     _silentRestarts = 0;
-    _commitSpeech(result.recognizedWords);
+    if (words.trim().isNotEmpty) _writeSegment(words);
+    _closeSegment();
     setState(() {
       _interim = '';
       _status = 'Listening. Speak now.';
@@ -194,35 +209,42 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     });
   }
 
-  /// Writes whatever of [text] is not in the note yet. Safe to call twice with
-  /// the same text, and safe to call with an interim result.
-  void _commitSpeech(String text) {
-    final piece = _spoken.take(text);
-    if (piece.isEmpty) return;
-    _insertSpeech(piece);
+  /// Writes the current guess into the note. A guess that continues the last
+  /// one replaces it in place, so nothing is duplicated; a guess that starts a
+  /// new phrase is inserted after it, so nothing is lost.
+  void _writeSegment(String words) {
+    final spoken = words.trim();
+    if (spoken.isEmpty) return;
+    final same = _segStart != null &&
+        _segText.isNotEmpty &&
+        isSameSegment(spoken, _segWords);
+    final write = writeSegment(
+      _body.value,
+      words: spoken,
+      start: _segStart,
+      previous: _segText,
+      replace: same,
+    );
+    _segStart = write.start;
+    _segText = write.inserted;
+    _segWords = spoken;
+    if (write.value.text == _body.text) return;
+    _body.value = write.value;
+    widget.controller.editNote(widget.note.id, body: write.value.text);
   }
 
-  /// Saves the interim words before the session goes away. The recogniser can
-  /// end a session, or the app can stop it, without ever sending a final
-  /// result, and everything it showed as interim would otherwise be lost.
-  void _flushInterim() {
-    final pending = _interim;
-    if (pending.trim().isEmpty) return;
-    if (mounted) setState(() => _interim = '');
-    _commitSpeech(pending);
+  /// Ends the current segment. Its words stay in the note; the next ones start
+  /// a new segment instead of overwriting them.
+  void _closeSegment() {
+    _segStart = null;
+    _segText = '';
+    _segWords = '';
   }
 
-  void _insertSpeech(String spoken) {
-    final next = insertTranscript(_body.value, spoken);
-    if (next.text == _body.text) return;
-    _body.value = next;
-    widget.controller.editNote(widget.note.id, body: next.text);
-  }
-
-  void _onSpeechProblem(SpeechProblem problem) {
-    if (!mounted) return;
+  void _onSpeechProblem(int session, SpeechProblem problem) {
+    if (!mounted || session != _session) return;
     if (problem.isSilence) {
-      _flushInterim();
+      _closeSegment();
       _silentRestarts++;
       if (_wantsListening && _silentRestarts <= 3) {
         _scheduleRestart();
@@ -234,15 +256,17 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     unawaited(_stopDictation(status: problem.message, isError: true));
   }
 
-  void _onSpeechStatus(String status) {
-    if (!mounted) return;
+  void _onSpeechStatus(int session, String status) {
+    if (!mounted || session != _session) return;
     if (status == 'listening') {
       if (!_listening) setState(() => _listening = true);
       return;
     }
     if (status == 'done' || status == 'notListening') {
-      // The session ended on its own: keep what it heard, then open a new one.
-      _flushInterim();
+      // The session ended on its own: its words are already in the note, so
+      // close the segment and open a new one.
+      _closeSegment();
+      setState(() => _interim = '');
       if (_listening) setState(() => _listening = false);
       // The Android recogniser ends a session after a pause; keep the session
       // open across pauses until he stops it.
@@ -260,7 +284,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   Future<void> _stopDictation({String? status, bool isError = false}) async {
     _wantsListening = false;
     _restartTimer?.cancel();
-    _flushInterim();
+    _closeSegment();
     await widget.speech.stop();
     if (!mounted) return;
     setState(() {

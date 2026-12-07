@@ -79,7 +79,7 @@ lib/
                             transcript insertion at the caret
   screens/notes_page.dart   list + editor, side by side above 900 px
   widgets/                  list pane, editor, mic button, language picker, sheets
-test/                       55 unit + widget tests
+test/                       59 unit + widget tests
 tool/screenshots/           golden-based screenshots of the real UI
 assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
 ```
@@ -108,7 +108,7 @@ assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
 ## Tests
 
 ```bash
-flutter test                                   # 55 tests
+flutter test                                   # 59 tests
 flutter test tool/screenshots/screenshots_test.dart --update-goldens
 ```
 

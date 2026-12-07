@@ -119,6 +119,63 @@ class SessionSpeech extends SpeechService {
   Future<void> cancel() async {}
 }
 
+
+/// Plays a scripted sequence of recogniser callbacks, one list per listening
+/// session, so a test can reproduce exactly what Android does: guesses that
+/// grow, guesses that start over, sessions that end on their own with no final
+/// result at all.
+class CueSpeech extends SpeechService {
+  CueSpeech(this.sessions);
+
+  /// Each entry is one listening session: (kind, words) pairs where kind is
+  /// 'partial', 'final' or 'done'.
+  final List<List<(String, String)>> sessions;
+
+  int startCount = 0;
+  int _index = 0;
+
+  @override
+  Future<bool> ensureReady() async => true;
+
+  @override
+  Future<List<LocaleName>> availableLocales() async => const <LocaleName>[];
+
+  @override
+  Future<bool> startListening({
+    required String localeId,
+    required void Function(SpeechRecognitionResult result) onResult,
+    required void Function(SpeechProblem problem) onProblem,
+    void Function(double level)? onLevel,
+    void Function(String status)? onStatus,
+  }) async {
+    startCount++;
+    onStatus?.call('listening');
+    final index = _index < sessions.length ? _index : sessions.length - 1;
+    _index++;
+    for (final (kind, words) in sessions[index]) {
+      if (kind == 'done') {
+        onStatus?.call('done');
+        continue;
+      }
+      onResult(
+        SpeechRecognitionResult(
+          <SpeechRecognitionWords>[SpeechRecognitionWords(words, null, 0.9)],
+          kind == 'final'
+              ? ResultType.finalResult.value
+              : ResultType.partial.value,
+        ),
+      );
+    }
+    return true;
+  }
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> cancel() async {}
+}
+
 Future<NotesController> pumpEditor(
   WidgetTester tester,
   SpeechService speech, {
@@ -255,6 +312,59 @@ void main() {
     await tester.tap(find.byType(MicButton));
     await tester.pumpAndSettle();
     expect(bodyText(tester), 'قائمة واحد اتنين تلاتة اربعة خمسة');
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('a guess that starts over keeps the words before it',
+      (tester) async {
+    final speech = CueSpeech(<List<(String, String)>>[
+      <(String, String)>[
+        ('partial', 'الجزء الأول'),
+        // The recogniser drops its first guess and starts again: this is what
+        // happens after a pause, and the first part must not be lost.
+        ('partial', 'الجزء التاني'),
+        ('partial', 'الجزء التاني كمان'),
+        ('done', ''),
+      ],
+    ]);
+    await pumpEditor(tester, speech, body: 'قائمة');
+
+    await tester.tap(find.byType(MicButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+
+    expect(bodyText(tester), 'قائمة الجزء الأول الجزء التاني كمان');
+    await tester.tap(find.byType(MicButton));
+    await tester.pumpAndSettle();
+    await tester.pump(const Duration(seconds: 1));
+  });
+
+  testWidgets('speak, pause, speak, pause, speak, then stop keeps everything',
+      (tester) async {
+    final speech = CueSpeech(<List<(String, String)>>[
+      <(String, String)>[('partial', 'أول حاجة'), ('done', '')],
+      <(String, String)>[('partial', 'تاني حاجة'), ('done', '')],
+      <(String, String)>[('partial', 'تالت حاجة')],
+    ]);
+    await pumpEditor(tester, speech, body: 'قائمة');
+
+    await tester.tap(find.byType(MicButton));
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(bodyText(tester), 'قائمة أول حاجة');
+
+    // The recogniser ends the session after each pause; the app reopens it.
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(bodyText(tester), 'قائمة أول حاجة تاني حاجة');
+
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pump(const Duration(milliseconds: 60));
+    expect(bodyText(tester), 'قائمة أول حاجة تاني حاجة تالت حاجة');
+
+    await tester.tap(find.byType(MicButton));
+    await tester.pumpAndSettle();
+    expect(bodyText(tester), 'قائمة أول حاجة تاني حاجة تالت حاجة');
     await tester.pump(const Duration(seconds: 1));
   });
 }

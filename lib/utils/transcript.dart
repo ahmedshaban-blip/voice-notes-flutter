@@ -3,50 +3,100 @@ import 'package:flutter/services.dart';
 final RegExp _endsWithSpace = RegExp(r'[\s\n]$');
 final RegExp _startsWithSpace = RegExp(r'^[\s\n]');
 
-/// Tracks how much of the current dictation has already been written into the
-/// note.
+/// One dictation segment as it currently sits in the note.
+class SegmentWrite {
+  const SegmentWrite(this.value, this.start, this.inserted);
+
+  /// The note after the words were written into it.
+  final TextEditingValue value;
+
+  /// Where the segment begins in [value].
+  final int start;
+
+  /// Exactly what occupies the note from [start] onwards. The next hypothesis
+  /// replaces this text instead of appending a second copy.
+  final String inserted;
+}
+
+/// Whether [words] continues the segment [previous] rather than starting a new
+/// one. The recogniser both grows its guess and revises it, and both are the
+/// same segment; a phrase it starts over is not.
+bool isSameSegment(String words, String previous) {
+  if (words.isEmpty || previous.isEmpty) return true;
+  return words.startsWith(previous) || previous.startsWith(words);
+}
+
+/// Writes the words the recogniser currently believes into [value].
 ///
-/// The Android recogniser reports the same utterance twice: first as interim
-/// results that keep growing, then as a final result. It also ends a session on
-/// its own after a pause, sometimes without ever sending a final result, so the
-/// app has to be able to write down an interim segment and then carry on.
-/// [take] returns only the words that are not in the note yet, which keeps a
-/// long dictation complete without writing the same sentence twice.
-class TranscriptAccumulator {
-  String _committed = '';
-
-  /// What has been handed to the note for the current segment.
-  String get committed => _committed;
-
-  void reset() => _committed = '';
-
-  /// The part of [text] that still has to be inserted. Empty when the note
-  /// already holds everything in it.
-  String take(String text) {
-    final spoken = text.trim();
-    if (spoken.isEmpty) return '';
-
-    if (_committed.isEmpty) {
-      _committed = spoken;
-      return spoken;
-    }
-    if (spoken == _committed) return '';
-
-    // The usual case: interim results grow, so the new tail is what to insert.
-    if (spoken.startsWith(_committed)) {
-      final tail = spoken.substring(_committed.length).trim();
-      _committed = spoken;
-      return tail;
-    }
-
-    // The recogniser shortened its guess after we already wrote it down.
-    // Keeping what is in the note beats retracting text the user has seen.
-    if (_committed.startsWith(spoken)) return '';
-
-    // A different utterance: treat it as a fresh segment.
-    _committed = spoken;
-    return spoken;
+/// When [replace] is true and the text at [start] is still exactly [previous],
+/// that text is swapped for [words], so a growing or corrected guess updates in
+/// place. Otherwise [words] is inserted at the caret as a new segment, which is
+/// what happens when the recogniser starts a phrase over. Either way the words
+/// the user has already seen end up in the note.
+SegmentWrite writeSegment(
+  TextEditingValue value, {
+  required String words,
+  int? start,
+  String previous = '',
+  required bool replace,
+}) {
+  final spoken = words.trim();
+  if (spoken.isEmpty) {
+    return SegmentWrite(value, start ?? value.text.length, previous);
   }
+
+  final canReplace = replace &&
+      start != null &&
+      previous.isNotEmpty &&
+      start >= 0 &&
+      start + previous.length <= value.text.length &&
+      value.text.substring(start, start + previous.length) == previous;
+
+  if (!canReplace) {
+    final next = insertTranscript(value, spoken);
+    if (next.text == value.text) {
+      return SegmentWrite(value, start ?? value.text.length, previous);
+    }
+    final begin = _commonPrefixLength(value.text, next.text);
+    final inserted =
+        next.text.substring(begin, next.text.length - _commonSuffixLength(value.text, next.text, begin));
+    return SegmentWrite(next, begin, inserted);
+  }
+
+  final base = value.text.replaceRange(start, start + previous.length, '');
+  final before = base.substring(0, start);
+  final after = base.substring(start);
+  final needsLeadingSpace = before.isNotEmpty && !_endsWithSpace.hasMatch(before);
+  final needsTrailingSpace = after.isNotEmpty && !_startsWithSpace.hasMatch(after);
+  final inserted = '${needsLeadingSpace ? ' ' : ''}$spoken${needsTrailingSpace ? ' ' : ''}';
+
+  return SegmentWrite(
+    TextEditingValue(
+      text: '$before$inserted$after',
+      selection: TextSelection.collapsed(offset: before.length + inserted.length),
+    ),
+    start,
+    inserted,
+  );
+}
+
+int _commonPrefixLength(String a, String b) {
+  final limit = a.length < b.length ? a.length : b.length;
+  var index = 0;
+  while (index < limit && a[index] == b[index]) {
+    index++;
+  }
+  return index;
+}
+
+int _commonSuffixLength(String a, String b, int fromStart) {
+  var suffix = 0;
+  while (suffix < a.length - fromStart &&
+      suffix < b.length - fromStart &&
+      a[a.length - 1 - suffix] == b[b.length - 1 - suffix]) {
+    suffix++;
+  }
+  return suffix;
 }
 
 /// Inserts recognised speech at the caret, keeping words separated from the

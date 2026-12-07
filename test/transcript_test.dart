@@ -65,39 +65,89 @@ void main() {
     });
   });
 
-  group('TranscriptAccumulator', () {
-    test('growing interim results only add the new tail', () {
-      final acc = TranscriptAccumulator();
-      expect(acc.take('اشتري خبز'), 'اشتري خبز');
-      expect(acc.take('اشتري خبز ولبن'), 'ولبن');
-      expect(acc.take('اشتري خبز ولبن وفاكهة'), 'وفاكهة');
+  group('isSameSegment', () {
+    test('a growing guess is the same segment', () {
+      expect(isSameSegment('اشتري خبز ولبن', 'اشتري خبز'), isTrue);
     });
 
-    test('the same text twice is not inserted twice', () {
-      final acc = TranscriptAccumulator();
-      expect(acc.take('كلم محمد'), 'كلم محمد');
-      expect(acc.take('كلم محمد'), '');
-      expect(acc.take('كلم محمد '), '');
+    test('a shortened guess is the same segment', () {
+      expect(isSameSegment('اشتري', 'اشتري خبز'), isTrue);
     });
 
-    test('a new utterance after a committed one is taken whole', () {
-      final acc = TranscriptAccumulator();
-      expect(acc.take('الجزء الأول'), 'الجزء الأول');
-      expect(acc.take('الجزء التاني'), 'الجزء التاني');
+    test('a phrase started over is a new segment', () {
+      expect(isSameSegment('الجزء التاني', 'الجزء الأول'), isFalse);
+    });
+  });
+
+  group('writeSegment', () {
+    test('a growing guess replaces the previous words instead of repeating them',
+        () {
+      const empty = TextEditingValue(
+        text: 'قائمة',
+        selection: TextSelection.collapsed(offset: 5),
+      );
+      final first = writeSegment(
+        empty,
+        words: 'واحد',
+        replace: false,
+      );
+      expect(first.value.text, 'قائمة واحد');
+
+      final second = writeSegment(
+        first.value,
+        words: 'واحد اتنين',
+        start: first.start,
+        previous: first.inserted,
+        replace: true,
+      );
+      expect(second.value.text, 'قائمة واحد اتنين');
     });
 
-    test('a shortened guess keeps what was already written', () {
-      final acc = TranscriptAccumulator();
-      expect(acc.take('روح البيت بكرة'), 'روح البيت بكرة');
-      expect(acc.take('روح البيت'), '');
-      expect(acc.take('روح البيت بكرة الصبح'), 'الصبح');
+    test('a new phrase is inserted after the previous one', () {
+      const empty = TextEditingValue(
+        text: '',
+        selection: TextSelection.collapsed(offset: 0),
+      );
+      final first = writeSegment(empty, words: 'الجزء الأول', replace: false);
+      final second = writeSegment(
+        first.value,
+        words: 'الجزء التاني',
+        start: first.start,
+        previous: first.inserted,
+        replace: false,
+      );
+      expect(second.value.text, 'الجزء الأول الجزء التاني');
     });
 
-    test('reset starts a fresh segment', () {
-      final acc = TranscriptAccumulator();
-      acc.take('كلام');
-      acc.reset();
-      expect(acc.take('كلام'), 'كلام');
+    test('replacing keeps the words after the segment in place', () {
+      const value = TextEditingValue(
+        text: 'قبل كلام بعد',
+        selection: TextSelection.collapsed(offset: 8),
+      );
+      final write = writeSegment(
+        value,
+        words: 'كلام جديد',
+        start: 4,
+        previous: 'كلام',
+        replace: true,
+      );
+      expect(write.value.text, 'قبل كلام جديد بعد');
+    });
+
+    test('replacement is skipped when the note changed under it', () {
+      const value = TextEditingValue(
+        text: 'كتبت حاجة بنفسي',
+        selection: TextSelection.collapsed(offset: 16),
+      );
+      final write = writeSegment(
+        value,
+        words: 'كلام',
+        start: 0,
+        previous: 'قديم',
+        replace: true,
+      );
+      expect(write.value.text, contains('كلام'));
+      expect(write.value.text, contains('كتبت حاجة بنفسي'));
     });
   });
 }
