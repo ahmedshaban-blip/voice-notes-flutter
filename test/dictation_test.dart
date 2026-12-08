@@ -6,6 +6,7 @@ import 'package:voicenotesflutter/app.dart';
 import 'package:voicenotesflutter/data/notes_store.dart';
 import 'package:voicenotesflutter/data/recordings_repository.dart';
 import 'package:voicenotesflutter/models/note.dart';
+import 'package:voicenotesflutter/services/audio_service.dart';
 import 'package:voicenotesflutter/services/speech_service.dart';
 import 'package:voicenotesflutter/state/notes_controller.dart';
 import 'package:voicenotesflutter/widgets/mic_button.dart';
@@ -177,6 +178,25 @@ class CueSpeech extends SpeechService {
   Future<void> cancel() async {}
 }
 
+/// The dictation audio recorder refuses in these tests: they are about the
+/// words landing in the note, and the real plugin has no platform side here.
+class RefusingRecorder extends AudioRecorderService {
+  @override
+  Future<bool> hasPermission() async => false;
+
+  @override
+  Future<bool> start(String path) async => false;
+
+  @override
+  Future<int> stop() async => 0;
+
+  @override
+  Future<void> cancel() async {}
+
+  @override
+  Future<void> dispose() async {}
+}
+
 Future<NotesController> pumpEditor(
   WidgetTester tester,
   SpeechService speech, {
@@ -199,7 +219,11 @@ Future<NotesController> pumpEditor(
   ]);
   controller.select('n1');
   await tester.pumpWidget(
-    VoiceNotesApp(controller: controller, speechService: speech),
+    VoiceNotesApp(
+      controller: controller,
+      speechService: speech,
+      recorder: RefusingRecorder(),
+    ),
   );
   await tester.pumpAndSettle();
   return controller;
