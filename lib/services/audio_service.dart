@@ -29,6 +29,17 @@ class AudioRecorderService {
 
   bool get isRecording => _startedAt != null;
 
+  /// When the current recording began, so the editor can show how long it has
+  /// been running. Null while nothing is being recorded.
+  DateTime? get startedAt => _startedAt;
+
+  /// How long the current recording has been running.
+  Duration get elapsed {
+    final started = _startedAt;
+    if (started == null) return Duration.zero;
+    return DateTime.now().difference(started);
+  }
+
   /// Starts writing to [path]. Returns false when the recorder refused.
   Future<bool> start(String path) async {
     try {
@@ -71,6 +82,7 @@ class AudioRecorderService {
 class AudioPlayerService {
   AudioPlayer? _player;
   StreamSubscription<PlayerState>? _stateSub;
+  StreamSubscription<Duration>? _positionSub;
 
   AudioPlayer get _instance => _player ??= AudioPlayer();
 
@@ -89,7 +101,10 @@ class AudioPlayerService {
         playing = state.playing && state.processingState != ProcessingState.completed;
         onChange?.call();
       });
-      player.positionStream.listen((value) {
+      // One listener per loaded file: without this every load left another
+      // position stream reporting into the same field.
+      await _positionSub?.cancel();
+      _positionSub = player.positionStream.listen((value) {
         position = value;
         onChange?.call();
       });
@@ -123,6 +138,7 @@ class AudioPlayerService {
 
   Future<void> dispose() async {
     await _stateSub?.cancel();
+    await _positionSub?.cancel();
     try {
       await _instance.dispose();
     } catch (_) {}
