@@ -2,7 +2,9 @@
 
 A small, offline notes app for Android: hold or tap the mic to dictate, and the
 transcript lands in the note at the cursor so you can fix it before saving.
-Notes are stored locally and survive a restart.
+A note can also hold voice clips recorded on their own with the Record button,
+each with play/pause, its length, an optional Transcribe, and a delete that
+keeps the note. Notes are stored locally and survive a restart.
 
 This is the Flutter rewrite of the earlier web/Capacitor app. Same idea, same
 clean look, native Android speech recognition instead of the browser's.
@@ -34,8 +36,9 @@ out of `package:flutter/material.dart` into their own packages; the imports in
 | `speech_to_text` ^7.5.0 | Wraps Android `SpeechRecognizer`; no WebView |
 | `path_provider` ^2.1.6 | App support directory for `notes.json` |
 | `flutter_file_dialog` ^3.3.6 | Backup/restore through the system file picker (SAF) |
-| `record` ^7.2.0 | Saves the audio of a dictation (AAC-LC, mono, 32 kbps) |
+| `record` ^7.2.0 | Saves the audio of a dictation and of a voice clip (AAC-LC, mono, 32 kbps) |
 | `just_audio` ^0.10.6 | Plays a saved recording back inside the note |
+| `file_transcriber.dart` + `FileTranscriber.kt` | Tries `RecognizerIntent.EXTRA_AUDIO_SOURCE` (API 33+) on a saved file; falls back to playing it aloud |
 | `intl` ^0.20.3 | Date formatting on the note list |
 | `cupertino_icons` ^1.0.8 | Icons |
 | `flutter_lints` ^6.0.0 (dev) | Lint set used by `flutter analyze` |
