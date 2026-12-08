@@ -106,7 +106,7 @@ class SettingsSheet extends StatelessWidget {
               const SizedBox(height: 20),
               Container(height: 1, color: colors.line),
               const SizedBox(height: 14),
-              Text('Voice Notes 1.0.5 · Flutter', style: AppText.meta(colors)),
+              Text('Voice Notes 1.0.6 · Flutter', style: AppText.meta(colors)),
               const SizedBox(height: 3),
               Text(
                 'Notes are stored on this phone, inside the app.',
