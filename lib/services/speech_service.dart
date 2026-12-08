@@ -12,6 +12,7 @@ enum SpeechProblemKind {
   audio,
   busy,
   language,
+  server,
   silence,
   other,
 }
@@ -185,9 +186,11 @@ class SpeechService {
           'This phone has no speech support for that language. Try Arabic (MSA) or English (US).',
         );
       case 'error_server':
+      case 'error_server_disconnected':
+      case 'error_server_timeout':
         return const SpeechProblem(
-          SpeechProblemKind.network,
-          'The speech service did not answer. Try again in a moment.',
+          SpeechProblemKind.server,
+          'The speech service dropped its connection',
         );
       default:
         return SpeechProblem(
