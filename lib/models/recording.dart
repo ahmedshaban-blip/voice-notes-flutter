@@ -3,8 +3,17 @@ import 'dart:math';
 
 import 'package:flutter/foundation.dart';
 
-/// One saved dictation: the audio file behind a note, kept so a misheard word
-/// can be listened to again or run through the recogniser a second time.
+/// Where a recording came from.
+///
+/// [dictation] is the audio the app captures while the recogniser is writing
+/// the words into the note. [standalone] is a voice clip he recorded on its
+/// own, with no recogniser running: the sound is kept first and the words come
+/// later, only if he asks for them.
+enum RecordingSource { dictation, standalone }
+
+/// One saved recording: the audio file behind a note, kept so a misheard word
+/// can be listened to again, a voice clip can be replayed, or the words can be
+/// asked for a second time.
 @immutable
 class Recording {
   const Recording({
@@ -13,6 +22,7 @@ class Recording {
     required this.fileName,
     required this.durationMs,
     required this.created,
+    this.source = RecordingSource.dictation,
   });
 
   final String id;
@@ -24,6 +34,12 @@ class Recording {
 
   final int durationMs;
   final DateTime created;
+  final RecordingSource source;
+
+  bool get isStandalone => source == RecordingSource.standalone;
+
+  /// What the row calls this recording.
+  String get label => isStandalone ? 'Voice clip' : 'Dictation audio';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'id': id,
@@ -31,10 +47,14 @@ class Recording {
         'file': fileName,
         'ms': durationMs,
         'created': created.millisecondsSinceEpoch,
+        // Older builds read this file too; they ignore a field they do not
+        // know, and a missing one here means dictation audio.
+        'source': isStandalone ? 'standalone' : 'dictation',
       };
 
   factory Recording.fromJson(Map<String, dynamic> json) {
     final fileName = (json['file'] ?? '').toString();
+    final source = (json['source'] ?? '').toString().trim().toLowerCase();
     return Recording(
       id: (json['id'] ?? '').toString().isEmpty
           ? newRecordingId()
@@ -45,6 +65,9 @@ class Recording {
       created: json['created'] is num
           ? DateTime.fromMillisecondsSinceEpoch((json['created'] as num).toInt())
           : DateTime.now(),
+      source: source == 'standalone'
+          ? RecordingSource.standalone
+          : RecordingSource.dictation,
     );
   }
 
@@ -55,10 +78,12 @@ class Recording {
       other.noteId == noteId &&
       other.fileName == fileName &&
       other.durationMs == durationMs &&
-      other.created == created;
+      other.created == created &&
+      other.source == source;
 
   @override
-  int get hashCode => Object.hash(id, noteId, fileName, durationMs, created);
+  int get hashCode =>
+      Object.hash(id, noteId, fileName, durationMs, created, source);
 }
 
 /// The index of every saved recording. Kept in its own file so `notes.json`
@@ -67,7 +92,8 @@ class Recording {
 class RecordingsIndex {
   const RecordingsIndex({this.recordings = const <Recording>[]});
 
-  static const int currentVersion = 1;
+  /// 2 added [Recording.source]; a version 1 index reads back unchanged.
+  static const int currentVersion = 2;
 
   final List<Recording> recordings;
 
