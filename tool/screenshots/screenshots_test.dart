@@ -11,6 +11,8 @@ import 'package:voicenotesflutter/data/recordings_repository.dart';
 import 'package:voicenotesflutter/models/collection.dart';
 import 'package:voicenotesflutter/models/note.dart';
 import 'package:voicenotesflutter/models/notes_document.dart';
+import 'package:voicenotesflutter/models/recording.dart';
+import 'package:voicenotesflutter/services/audio_service.dart';
 import 'package:voicenotesflutter/services/speech_service.dart';
 import 'package:voicenotesflutter/state/notes_controller.dart';
 
@@ -39,6 +41,22 @@ class _FakeSpeech extends SpeechService {
 
   @override
   Future<void> cancel() async {}
+}
+
+/// No audio plugin in a screenshot run: the panel draws its rows from the
+/// stored lengths, and nothing is played.
+class _SilentPlayer extends AudioPlayerService {
+  @override
+  Future<bool> load(String path, {void Function()? onChange}) async => false;
+
+  @override
+  Future<void> play() async {}
+
+  @override
+  Future<void> stop() async {}
+
+  @override
+  Future<void> dispose() async {}
 }
 
 Future<void> _loadFonts() async {
@@ -126,6 +144,7 @@ Future<NotesController> _pump(
   List<Collection> collections = const <Collection>[],
   String? selectedId,
   String? openCollectionId,
+  List<Recording> recordings = const <Recording>[],
   bool dark = false,
   double bottomInset = 0,
 }) async {
@@ -149,6 +168,9 @@ Future<NotesController> _pump(
       NotesDocument(notes: seed, collections: collections),
     );
   }
+  for (final recording in recordings) {
+    await controller.addRecording(recording);
+  }
   if (openCollectionId != null) {
     controller.openView(CollectionView.collection(openCollectionId));
   }
@@ -157,7 +179,11 @@ Future<NotesController> _pump(
   await controller.flush();
 
   await tester.pumpWidget(
-    VoiceNotesApp(controller: controller, speechService: _FakeSpeech()),
+    VoiceNotesApp(
+      controller: controller,
+      speechService: _FakeSpeech(),
+      player: _SilentPlayer(),
+    ),
   );
   await tester.pumpAndSettle();
   return controller;
@@ -201,6 +227,35 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/phone_editor_light.png'),
+    );
+  });
+
+  testWidgets('phone editor with recordings', (tester) async {
+    await _pump(
+      tester,
+      seed: _seed(),
+      selectedId: 'a',
+      recordings: <Recording>[
+        Recording(
+          id: 'r1',
+          noteId: 'a',
+          fileName: 'r1.m4a',
+          durationMs: 7400,
+          created: DateTime(2026, 12, 7, 20, 14),
+          source: RecordingSource.standalone,
+        ),
+        Recording(
+          id: 'r2',
+          noteId: 'a',
+          fileName: 'r2.m4a',
+          durationMs: 15400,
+          created: DateTime(2026, 12, 7, 21, 3),
+        ),
+      ],
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_editor_recordings_light.png'),
     );
   });
 
