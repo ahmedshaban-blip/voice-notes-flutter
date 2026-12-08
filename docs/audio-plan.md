@@ -78,3 +78,46 @@ Still to do: controller wiring (recordings index in `NotesController`, add on di
 stop, delete with the note, prune files with no entry), editor UI (record/play/re-transcribe
 row), honest re-transcribe via speaker playback, backup honesty (JSON carries notes +
 collections only), tests, version 1.0.4, build, commit, report.
+
+## Second increment: the standalone recorder (1.0.6, Dec 8)
+
+Ahmed asked for a voice clip he records on its own: a separate record button,
+no recogniser involved, played back inside the note, transcribed only if he
+wants the words, and the audio stays after it is transcribed. A note can hold
+more than one recording, each on its own row.
+
+What was built:
+
+- `Recording.source` (`dictation` / `standalone`), written to `recordings.json`
+  as `source`; index version 2. A version 1 index reads back as dictation, so
+  nothing already saved changes meaning.
+- `RecordingsPanel` replaces the single `RecordingRow`: a Record button, then
+  one row per recording with play/pause, position and length, Transcribe and
+  Delete. Newest first. The old `recording_row.dart` is gone.
+- The clip recorder is the same `record` plugin, run alone. Nothing shares the
+  microphone with the recogniser, which is the conflict the dictation audio has.
+  Starting a clip stops dictation first, and starting dictation stops a clip.
+- Dictation audio is now actually captured: `_startDictation` calls
+  `_startAudio()`. In 1.0.5 that call only existed inside the old
+  re-transcribe, so a plain dictation never wrote a file even though the app
+  said it did. It still refuses gracefully when Android will not give the
+  recorder the microphone while the recogniser holds it.
+- Transcribe tries the file first: `FileTranscriber` (Dart) → MethodChannel
+  `com.ahmedshaban.voicenotesflutter/file_transcriber` → `FileTranscriber.kt`,
+  which builds a `RecognizerIntent` with `EXTRA_AUDIO_SOURCE` (API 33+), the
+  AAC-LC/mono/44.1 kHz format hints the app records, and a timeout. Any refusal
+  (`unsupported`, `empty`, `error`, `timeout`) falls back to playing the clip
+  out loud while the recogniser listens, which is what 1.0.5 shipped for
+  re-transcribe. The app says which route it used, in the status line.
+- Audio still stays out of the JSON backup: `notes.json` carries notes,
+  collections and settings only, exactly as before.
+
+Not verified: no Android device here, so the `EXTRA_AUDIO_SOURCE` route has
+never been exercised against a real recogniser. The Android docs warn a
+recogniser may ignore the extra, which is why the fallback is automatic and the
+status line names the route. Whether the A15's service decodes AAC through that
+route is the one thing to test on the phone.
+
+Tests: 104 green, `flutter analyze` clean, 13 goldens (one new:
+`phone_editor_recordings_light.png`, a note with a dictation recording and a
+voice clip).
