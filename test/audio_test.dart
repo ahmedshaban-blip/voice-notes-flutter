@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
@@ -8,7 +10,6 @@ import 'package:voicenotesflutter/data/recordings_repository.dart';
 import 'package:voicenotesflutter/models/note.dart';
 import 'package:voicenotesflutter/models/recording.dart';
 import 'package:voicenotesflutter/services/audio_service.dart';
-import 'package:voicenotesflutter/services/file_transcriber.dart';
 import 'package:voicenotesflutter/services/backup_service.dart';
 import 'package:voicenotesflutter/services/speech_service.dart';
 import 'package:voicenotesflutter/state/notes_controller.dart';
@@ -47,23 +48,37 @@ class FakeRecorder extends AudioRecorderService {
 
 class FakePlayer extends AudioPlayerService {
   String? loaded;
-  bool loadOk = true;
+  PlaybackResult loadResult = const PlaybackResult.ready();
+  String? playProblem;
   int plays = 0;
 
   @override
-  Future<bool> load(String path, {void Function()? onChange}) async {
+  Future<PlaybackResult> load(String path, {void Function()? onChange}) async {
     loaded = path;
     // Real playback would fill this in; the panel falls back to the length
     // stored with the recording until it does.
     total = Duration.zero;
     onChange?.call();
-    return loadOk;
+    return loadResult;
   }
 
   @override
-  Future<void> play() async {
+  Future<String?> play() async {
     plays++;
+    if (loaded == null) {
+      return 'Nothing is loaded in the player for this recording.';
+    }
     playing = !playing;
+    return playProblem;
+  }
+
+  @override
+  bool get hasSource => loaded != null;
+
+  @override
+  Future<void> rewind() async {
+    playing = false;
+    position = Duration.zero;
   }
 
   @override
@@ -76,28 +91,27 @@ class FakePlayer extends AudioPlayerService {
   Future<void> dispose() async {}
 }
 
-class FakeTranscriber extends FileTranscriber {
-  FakeTranscriber(this.result);
-
-  final FileTranscription result;
-  int calls = 0;
-  String? askedPath;
-
+/// A player whose play() never answers: the transcribe must still end.
+class HangingPlayer extends FakePlayer {
   @override
-  Future<FileTranscription> transcribe(
-    String path, {
-    String? localeId,
-    Duration timeout = const Duration(seconds: 90),
-  }) async {
-    calls++;
-    askedPath = path;
-    return result;
+  Future<String?> play() {
+    plays++;
+    return Completer<String?>().future;
   }
+}
+
+/// A repository whose audio files have gone missing from the phone.
+class LossyRecordings extends MemoryRecordingsRepository {
+  @override
+  Future<String?> fileProblem(String fileName) async =>
+      'The audio file is missing from this phone.';
 }
 
 class ScriptedSpeech extends SpeechService {
   void Function(SpeechRecognitionResult result)? _onResult;
   void Function(String status)? _onStatus;
+  void Function(SpeechProblem problem)? _onProblem;
+  int starts = 0;
 
   @override
   Future<bool> ensureReady() async => true;
@@ -113,11 +127,16 @@ class ScriptedSpeech extends SpeechService {
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
   }) async {
+    starts++;
     _onResult = onResult;
     _onStatus = onStatus;
+    _onProblem = onProblem;
     onStatus?.call('listening');
     return true;
   }
+
+  /// The recogniser gives up, exactly as the service reported it on his phone.
+  void fail(SpeechProblem problem) => _onProblem?.call(problem);
 
   void say(String words, {bool finalResult = true}) {
     _onResult?.call(
@@ -320,7 +339,7 @@ void main() {
       FakePlayer? player,
       FakeRecorder? recorder,
       ScriptedSpeech? speech,
-      FileTranscriber? transcriber,
+      MemoryRecordingsRepository? repository,
       String body = '',
     }) async {
       final binding = TestWidgetsFlutterBinding.ensureInitialized();
@@ -330,7 +349,7 @@ void main() {
 
       final controller = NotesController(
         store: MemoryNotesStore(),
-        recordings: MemoryRecordingsRepository(),
+        recordings: repository ?? MemoryRecordingsRepository(),
       );
       await controller.load();
       final note = controller.createNote();
@@ -354,7 +373,6 @@ void main() {
           speechService: speech ?? ScriptedSpeech(),
           recorder: recorder ?? FakeRecorder(),
           player: player ?? FakePlayer(),
-          transcriber: transcriber ?? FakeTranscriber(FileTranscription.unsupported),
         ),
       );
       await tester.pumpAndSettle();
@@ -443,42 +461,7 @@ void main() {
       controller.dispose();
     });
 
-    testWidgets('transcribe reads the file directly when the phone can',
-        (tester) async {
-      final player = FakePlayer();
-      final transcriber = FakeTranscriber(
-        const FileTranscription(
-          FileTranscriptionStatus.ok,
-          text: 'words read from the file',
-        ),
-      );
-      final controller = await openNote(
-        tester,
-        recordings: <Recording>[clip('r1', 'seed')],
-        player: player,
-        transcriber: transcriber,
-        body: 'keep this',
-      );
-      final noteId = controller.notes.single.id;
-      // The recording belongs to the open note, not to a seed id.
-      await controller.addRecording(clip('r2', noteId));
-      await tester.pumpAndSettle();
-
-      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r2')));
-      await tester.pumpAndSettle();
-
-      expect(transcriber.calls, 1);
-      expect(transcriber.askedPath, contains('r2.m4a'));
-      final body = controller.notes.single.body;
-      expect(body, contains('keep this'));
-      expect(body, contains('words read from the file'));
-      // The audio stayed exactly where it was, and nothing played out loud.
-      expect(controller.recordings.map((r) => r.id), contains('r2'));
-      expect(player.plays, 0);
-      controller.dispose();
-    });
-
-    testWidgets('transcribe falls back to playing the clip aloud',
+    testWidgets('transcribe plays the clip out loud and keeps the words',
         (tester) async {
       final player = FakePlayer();
       final speech = ScriptedSpeech();
@@ -487,12 +470,6 @@ void main() {
         recordings: <Recording>[clip('r1', 'seed', ms: 400)],
         player: player,
         speech: speech,
-        transcriber: FakeTranscriber(
-          const FileTranscription(
-            FileTranscriptionStatus.unsupported,
-            detail: 'Android 12 has no EXTRA_AUDIO_SOURCE',
-          ),
-        ),
         body: 'keep this',
       );
       final noteId = controller.notes.single.id;
@@ -503,16 +480,94 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      expect(player.plays, greaterThanOrEqualTo(1));
+      // One recogniser, the phone's own: the clip plays out loud beside it.
+      expect(speech.starts, 1);
+      expect(player.plays, 1);
       expect(find.textContaining('Playing the recording out loud'), findsOneWidget);
 
       speech.say('words it heard from the speaker');
+      await tester.pump();
+      // The clip plays out, then the session closes.
+      await tester.pump(const Duration(seconds: 6));
       await tester.pump();
 
       final body = controller.notes.single.body;
       expect(body, contains('keep this'));
       expect(body, contains('words it heard from the speaker'));
+      // The audio stayed exactly where it was.
       expect(controller.recordings.map((r) => r.id), contains('r2'));
+      expect(find.text('Working…'), findsNothing);
+      controller.dispose();
+    });
+
+    testWidgets('a dropped connection is retried once', (tester) async {
+      final player = FakePlayer();
+      final speech = ScriptedSpeech();
+      final controller = await openNote(
+        tester,
+        recordings: <Recording>[clip('r1', 'seed', ms: 400)],
+        player: player,
+        speech: speech,
+        body: 'keep this',
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(speech.starts, 1);
+
+      // Exactly what his phone showed: the service drops the session.
+      speech.fail(const SpeechProblem(
+        SpeechProblemKind.server,
+        'The speech service dropped its connection',
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(speech.starts, 2);
+
+      speech.say('words from the second try');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump();
+
+      expect(controller.notes.single.body, contains('words from the second try'));
+      expect(controller.recordings.map((r) => r.id), contains('r1'));
+      controller.dispose();
+    });
+
+    testWidgets('a recogniser that keeps dropping says so on the row',
+        (tester) async {
+      final player = FakePlayer();
+      final speech = ScriptedSpeech();
+      final controller = await openNote(
+        tester,
+        recordings: <Recording>[clip('r1', 'seed', ms: 400)],
+        player: player,
+        speech: speech,
+        body: 'keep this',
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      speech.fail(const SpeechProblem(
+        SpeechProblemKind.server,
+        'The speech service dropped its connection',
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      speech.fail(const SpeechProblem(
+        SpeechProblemKind.server,
+        'The speech service dropped its connection',
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(find.textContaining('dropped its connection'), findsWidgets);
+      expect(find.text('Working…'), findsNothing);
+      // The audio is still there, and the row can still play it.
+      expect(controller.recordings.map((r) => r.id), contains('r1'));
+      expect(find.byKey(const ValueKey<String>('clip-play-r1')), findsOneWidget);
       controller.dispose();
     });
 
@@ -534,6 +589,98 @@ void main() {
       expect(controller.recordings.map((r) => r.id), <String>['r1']);
       expect(controller.notes.single.body, 'the words stay');
       expect(find.byKey(const ValueKey<String>('clip-play-r2')), findsNothing);
+      controller.dispose();
+    });
+
+    testWidgets('a play failure is written on the row, not swallowed',
+        (tester) async {
+      final player = FakePlayer()
+        ..playProblem =
+            'Playback did not start. Another app may be holding the audio output.';
+      final controller = await openNote(
+        tester,
+        recordings: <Recording>[clip('r1', 'seed')],
+        player: player,
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('clip-play-r1')));
+      await tester.pumpAndSettle();
+
+      expect(find.byKey(const ValueKey<String>('clip-note-r1')), findsOneWidget);
+      expect(find.textContaining('Playback did not start'), findsOneWidget);
+      controller.dispose();
+    });
+
+    testWidgets('a transcribe that never answers ends with a reason',
+        (tester) async {
+      final controller = await openNote(
+        tester,
+        recordings: <Recording>[clip('r1', 'seed')],
+        player: HangingPlayer(),
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Working…'), findsOneWidget);
+
+      // The watchdog is armed before the first await, so the row cannot stay
+      // on Working for ever even though the phone never answers.
+      await tester.pump(const Duration(seconds: 40));
+      await tester.pump();
+
+      expect(find.text('Working…'), findsNothing);
+      expect(find.textContaining('did not answer in time'), findsWidgets);
+      controller.dispose();
+    });
+
+    testWidgets('a recording whose file is gone says so on its row',        (tester) async {
+      final player = FakePlayer();
+      final controller = await openNote(
+        tester,
+        recordings: <Recording>[clip('r1', 'seed')],
+        player: player,
+        repository: LossyRecordings(),
+      );
+
+      expect(find.textContaining('missing from this phone'), findsOneWidget);
+
+      // The play button is dead on purpose: nothing is played, and the row
+      // already says why.
+      await tester.tap(find.byKey(const ValueKey<String>('clip-play-r1')));
+      await tester.pumpAndSettle();
+      expect(player.plays, 0);
+      controller.dispose();
+    });
+
+    testWidgets('a failed transcribe leaves the row able to play',
+        (tester) async {
+      final player = FakePlayer();
+      final speech = ScriptedSpeech();
+      final controller = await openNote(
+        tester,
+        recordings: <Recording>[clip('r1', 'seed')],
+        player: player,
+        speech: speech,
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      speech.fail(const SpeechProblem(
+        SpeechProblemKind.audio,
+        'The microphone is not available',
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(player.plays, greaterThanOrEqualTo(1));
+      expect(find.textContaining('The microphone is not available'), findsWidgets);
+
+      // Stopping the player at the end of the transcribe must not unload the
+      // file: the play button has to work on the next tap.
+      await tester.tap(find.byKey(const ValueKey<String>('clip-play-r1')));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Nothing is loaded'), findsNothing);
       controller.dispose();
     });
   });
