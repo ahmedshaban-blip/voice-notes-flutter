@@ -7,7 +7,6 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import '../models/note.dart';
 import '../models/recording.dart';
 import '../services/audio_service.dart';
-import '../services/file_transcriber.dart';
 import '../services/speech_service.dart';
 import '../state/notes_controller.dart';
 import '../theme/app_theme.dart';
@@ -34,7 +33,6 @@ class NoteEditor extends StatefulWidget {
     this.onBack,
     this.recorder,
     this.player,
-    this.transcriber,
   });
 
   final Note note;
@@ -47,9 +45,6 @@ class NoteEditor extends StatefulWidget {
   /// Injected in tests; the app lets the editor build its own.
   final AudioRecorderService? recorder;
   final AudioPlayerService? player;
-
-  /// Asks the phone's recogniser to read a saved file. Injected in tests.
-  final FileTranscriber? transcriber;
 
   @override
   State<NoteEditor> createState() => _NoteEditorState();
@@ -67,14 +62,11 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   // which keeps the editor harmless in tests and on a phone with no mic.
   AudioRecorderService? _recorderInstance;
   AudioPlayerService? _playerInstance;
-  FileTranscriber? _transcriberInstance;
 
   AudioRecorderService get _recorder =>
       _recorderInstance ??= widget.recorder ?? AudioRecorderService();
   AudioPlayerService get _player =>
       _playerInstance ??= widget.player ?? AudioPlayerService();
-  FileTranscriber get _transcriber =>
-      _transcriberInstance ??= widget.transcriber ?? FileTranscriber();
 
   /// The file the current dictation is being written to, if the recorder
   /// managed to start. The Android recogniser owns the microphone, so this can
@@ -88,6 +80,40 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   String? _playingId;
   bool _audioBusy = false;
   String? _audioHint;
+
+  /// The row whose action is running right now, so only that row shows
+  /// "Working…" and the rest of the panel stays usable.
+  String? _busyId;
+
+  /// What a row should say about itself: why it could not play, what it is
+  /// doing, why it stopped. Keyed by recording id.
+  final Map<String, String> _rowNotes = <String, String>{};
+
+  /// Recordings whose audio is no longer on this phone.
+  Set<String> _missing = <String>{};
+
+  /// The hard deadline for one transcribe, armed before the first await, so no
+  /// stalled plugin call can leave a row on "Working…" for ever.
+  Timer? _transcribeWatchdog;
+
+  /// True while a transcribe owns the recogniser, so a dropped session is
+  /// reported on the row by the transcribe instead of ending dictation.
+  bool _transcribing = false;
+
+  /// The reason the recogniser gave up during the current transcribe.
+  SpeechProblem? _transcribeProblem;
+
+  /// The window the recogniser listens while a clip plays out loud, and the
+  /// await that ends it. Fields, not locals, so closing the editor ends it.
+  Timer? _listenWindow;
+  Completer<void>? _listenWindowDone;
+
+  /// One clip load wins: an older, slower answer never blanks a newer one.
+  int _clipLoads = 0;
+
+  /// One transcribe wins: a call that was ended by its watchdog must not clear
+  /// the deadline of the run that replaced it.
+  int _transcribeRuns = 0;
 
   /// The voice clip the standalone recorder is capturing right now.
   bool _clipRecording = false;
@@ -154,8 +180,10 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     widget.controller.removeListener(_onRecordingsChanged);
     _restartTimer?.cancel();
     _clipTicker?.cancel();
+    _transcribeWatchdog?.cancel();
+    _closeListenWindow();
     unawaited(widget.speech.cancel());
-    unawaited(_recorderInstance?.cancel());
+    unawaited(_recorderInstance?.release());
     unawaited(_playerInstance?.dispose());
     _level.dispose();
     _title.dispose();
@@ -168,7 +196,12 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   /// Loads the recordings of this note and puts the newest into the player, so
   /// its row shows a length straight away.
+  ///
+  /// One load wins. The controller notifies listeners before it saves, so a
+  /// clip can arrive while an earlier load is still in flight; the stale answer
+  /// is dropped instead of blanking the row the newer one filled.
   Future<void> _loadClips() async {
+    final generation = ++_clipLoads;
     final clips = widget.controller.recordingsFor(widget.note.id);
     if (!mounted) return;
     // The rows go up first: a phone whose player is slow, or refuses the file,
@@ -181,13 +214,40 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       }
     });
     if (clips.isEmpty) return;
+
+    // Which of them still have audio on disk, so a row never offers a play
+    // button over a file that is not there.
+    final missing = <String>{};
+    for (final clip in clips) {
+      final problem = await widget.controller.fileProblem(clip);
+      if (problem != null) {
+        missing.add(clip.id);
+        _rowNotes[clip.id] = problem;
+      }
+    }
+    if (!mounted || generation != _clipLoads) return;
+    setState(() => _missing = missing);
+
     final first = clips.first;
+    if (missing.contains(first.id)) {
+      setState(() {
+        _loadedId = null;
+        _playingId = null;
+      });
+      return;
+    }
     final path = await widget.controller.pathOf(first);
-    final loaded = await _player.load(path, onChange: _onPlayerChanged);
-    if (!mounted) return;
+    final result = await _player.load(path, onChange: _onPlayerChanged);
+    if (!mounted || generation != _clipLoads) return;
     setState(() {
-      _loadedId = loaded ? first.id : null;
-      if (!loaded) _playingId = null;
+      if (result.ok) {
+        _loadedId = first.id;
+      } else {
+        _loadedId = null;
+        _playingId = null;
+        final error = result.error;
+        if (error != null) _rowNotes[first.id] = error;
+      }
     });
   }
 
@@ -199,25 +259,46 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   }
 
   /// Plays or pauses one recording. Only one plays at a time: a row that is
-  /// not the loaded one replaces whatever the player held.
+  /// not the loaded one replaces whatever the player held. A failure is
+  /// written on the row instead of being swallowed.
   Future<void> _togglePlayback(Recording recording) async {
-    if (_loadedId != recording.id) {
+    if (_audioBusy) return;
+    final id = recording.id;
+    if (_missing.contains(id)) {
+      setState(() => _rowNotes[id] =
+          'The audio file is missing from this phone, so there is nothing to play.');
+      return;
+    }
+    setState(() => _rowNotes.remove(id));
+    // Reload when the player no longer holds this file, not only when another
+    // row was the last one loaded.
+    if (_loadedId != id || !_player.hasSource) {
       final path = await widget.controller.pathOf(recording);
-      final loaded = await _player.load(path, onChange: _onPlayerChanged);
+      final result = await _player.load(path, onChange: _onPlayerChanged);
       if (!mounted) return;
-      if (!loaded) {
-        setState(() => _audioHint = 'That recording could not be opened.');
+      if (!result.ok) {
+        if (result.superseded) return;
+        setState(() {
+          _loadedId = null;
+          _playingId = null;
+          _rowNotes[id] = result.error ?? 'That recording could not be opened.';
+        });
         return;
       }
       setState(() {
-        _loadedId = recording.id;
+        _loadedId = id;
         _audioHint = null;
       });
     }
-    await _player.play();
+    final problem = await _player.play();
     if (!mounted) return;
     setState(() {
-      _playingId = _player.playing ? recording.id : null;
+      _playingId = _player.playing ? id : null;
+      if (problem == null) {
+        _rowNotes.remove(id);
+      } else {
+        _rowNotes[id] = problem;
+      }
     });
   }
 
@@ -226,6 +307,8 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   Future<void> _deleteClip(Recording recording) async {
     await _player.stop();
     await widget.controller.removeRecording(recording.id);
+    _rowNotes.remove(recording.id);
+    _missing = <String>{..._missing}..remove(recording.id);
     if (!mounted) return;
     setState(() => _playingId = null);
     await _loadClips();
@@ -322,7 +405,6 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         source: RecordingSource.standalone,
       ),
     );
-    await _loadClips();
     if (!mounted) return;
     setState(() {
       _status = 'Saved in this note. Play it, or transcribe it if you want the words.';
@@ -333,115 +415,257 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   /// Adds the words of a recording to the note and keeps the audio where it is.
   ///
-  /// Two routes, in this order: ask the phone's recogniser to read the file
-  /// itself (`RecognizerIntent.EXTRA_AUDIO_SOURCE`, API 33+), and when this
-  /// phone will not do that, play the clip out loud and let the recogniser
-  /// listen. Neither route deletes the recording.
+  /// One route: the clip plays out loud and the phone's recogniser listens to
+  /// the speaker through `speech_to_text`, the same stack dictation uses. There
+  /// used to be a second route through a recogniser of the app's own, and on
+  /// his phone that one recogniser broke the app's binding to the recognition
+  /// service for the rest of the session: dictation then failed with
+  /// ERROR_SERVER until the app was force-closed. One stack, nothing to poison.
+  ///
+  /// Nothing here deletes the recording, and nothing can leave the row
+  /// waiting: a watchdog armed before the first await always ends it with a
+  /// reason.
   Future<void> _transcribeClip(Recording recording) async {
     if (_audioBusy) return;
+    final id = recording.id;
+    final path = await widget.controller.pathOf(recording);
+    final problem = await widget.controller.fileProblem(recording);
+    if (!mounted) return;
+    if (problem != null) {
+      setState(() {
+        _missing = <String>{..._missing, id};
+        _rowNotes[id] = problem;
+        _status = problem;
+        _statusIsError = true;
+      });
+      return;
+    }
     if (_clipRecording) await _stopClip();
     if (_wantsListening) await _stopDictation();
+    if (!mounted) return;
+
+    final run = ++_transcribeRuns;
+    _transcribing = true;
+    _transcribeProblem = null;
     setState(() {
       _audioBusy = true;
+      _busyId = id;
       _audioHint = null;
+      _rowNotes.remove(id);
       _status = 'Transcribing this recording.';
       _statusIsError = false;
       _interim = '';
     });
-    final path = await widget.controller.pathOf(recording);
-    final direct = await _transcriber.transcribe(
-      path,
-      localeId: widget.controller.settings.localeId,
-      timeout: Duration(milliseconds: recording.durationMs + 25000),
+
+    // Armed before anything is awaited, so a recogniser that never answers
+    // still ends with a reason on the row.
+    _transcribeWatchdog?.cancel();
+    _transcribeWatchdog = Timer(
+      _listenBudget(recording) * 2 + const Duration(seconds: 12),
+      () => _endTranscribe(
+        run,
+        id,
+        'Stopped: the phone did not answer in time. Nothing was changed and '
+        'the recording is still here.',
+        isError: true,
+      ),
     );
-    if (!mounted) return;
-    if (direct.ok) {
-      _insertWords(direct.text);
-      if (!mounted) return;
+
+    try {
+      await _transcribeByPlaying(recording, path, run);
+    } catch (error) {
+      if (!mounted || run != _transcribeRuns) return;
       setState(() {
-        _audioBusy = false;
-        _status = 'Transcribed from the file. The recording is still here.';
-        _statusIsError = false;
+        _rowNotes[id] = 'Transcribing failed. The recording is still here.';
+        _status = 'Transcribing failed: $error';
+        _statusIsError = true;
       });
-      widget.onMessage('Transcribed. The recording is still in the note.');
-      return;
+    } finally {
+      // Only the run that still owns the row may clear its deadline and its
+      // busy state; a watchdog-ended run finishing late must not cancel the
+      // deadline of the one that replaced it.
+      if (run == _transcribeRuns) {
+        _transcribing = false;
+        _transcribeWatchdog?.cancel();
+        _transcribeWatchdog = null;
+        if (mounted) {
+          setState(() {
+            _audioBusy = false;
+            _busyId = null;
+            _listening = false;
+          });
+        }
+      }
     }
-    await _transcribeByPlaying(recording, direct);
   }
 
-  /// The route that works on every phone: the recogniser hears the speaker.
+  /// Ends a transcribe that could not finish, and says why on the row.
+  void _endTranscribe(int run, String id, String message, {bool isError = false}) {
+    if (run != _transcribeRuns) return;
+    _transcribing = false;
+    _transcribeWatchdog?.cancel();
+    _transcribeWatchdog = null;
+    _closeListenWindow();
+    _wantsListening = false;
+    _restartTimer?.cancel();
+    unawaited(widget.speech.cancel());
+    unawaited(_player.stop());
+    if (!mounted) return;
+    setState(() {
+      _audioBusy = false;
+      _busyId = null;
+      _listening = false;
+      _status = message;
+      _statusIsError = isError;
+      _rowNotes[id] = message;
+      _playingId = null;
+    });
+  }
+
+  /// How long the recogniser listens while the clip plays out loud.
+  static Duration _listenBudget(Recording recording) =>
+      Duration(milliseconds: (recording.durationMs + 4000).clamp(5000, 120000));
+
+  /// Opens the listening window and returns the future that ends it.
+  Future<void> _waitForListenWindow(Duration window) {
+    _closeListenWindow();
+    final done = Completer<void>();
+    _listenWindowDone = done;
+    _listenWindow = Timer(window, () {
+      if (!done.isCompleted) done.complete();
+    });
+    return done.future;
+  }
+
+  /// Ends the listening window now, whatever stage it reached.
+  void _closeListenWindow() {
+    _listenWindow?.cancel();
+    _listenWindow = null;
+    final done = _listenWindowDone;
+    _listenWindowDone = null;
+    if (done != null && !done.isCompleted) done.complete();
+  }
+
+  /// Plays the clip out loud and lets the one recogniser listen to it.
+  ///
+  /// A dropped connection is retried once, a moment later: that failure is
+  /// what his phone showed, and a fresh session usually clears it.
   Future<void> _transcribeByPlaying(
     Recording recording,
-    FileTranscription direct,
+    String path,
+    int run,
   ) async {
-    setState(() {
-      _status = 'This phone will not hand the file to the recogniser, so the '
-          'recording will play out loud and the recogniser will listen.';
-      _audioHint = 'Keep the phone near you and the room quiet. It takes as '
-          'long as the recording. (${_whyNoFileInput(direct)})';
-      _statusIsError = false;
-      _interim = '';
-    });
     if (_loadedId != recording.id) {
-      final path = await widget.controller.pathOf(recording);
-      final loaded = await _player.load(path, onChange: _onPlayerChanged);
+      final result = await _player.load(path, onChange: _onPlayerChanged);
       if (!mounted) return;
-      if (!loaded) {
-        setState(() {
-          _audioBusy = false;
-          _status = 'That recording could not be played.';
-          _statusIsError = true;
-        });
+      if (!result.ok) {
+        if (result.superseded) return;
+        _endTranscribe(
+          run,
+          recording.id,
+          result.error ?? 'That recording could not be played.',
+          isError: true,
+        );
         return;
       }
       setState(() => _loadedId = recording.id);
     }
     _closeSegment();
-    _wantsListening = true;
-    await _player.stop();
-    await _listenOnce();
-    await _player.play();
-    if (!mounted) return;
-    setState(() {
-      _playingId = recording.id;
-      // Starting the recogniser writes its own "Listening" line; put the
-      // explanation back, so the sound he hears makes sense.
-      _status = 'Playing the recording out loud so the recogniser can hear it. '
-          'Keep the phone near you and the room quiet.';
-      _statusIsError = false;
-    });
 
-    // The recogniser hears the speaker, so stop when the clip has played out.
-    final listenFor = Duration(milliseconds: recording.durationMs + 2500);
-    _restartTimer?.cancel();
-    _restartTimer = Timer(listenFor, () {
+    final before = _body.text;
+    SpeechProblem? failure;
+    for (var attempt = 1; attempt <= 2; attempt++) {
+      if (!mounted || run != _transcribeRuns) return;
+      await _player.rewind();
       if (!mounted) return;
-      setState(() => _audioBusy = false);
-      unawaited(_stopDictation(
-        status: 'Done. Check the words it heard. The recording is still here.',
-      ));
-    });
-  }
+      _transcribeProblem = null;
+      _wantsListening = true;
+      // Armed before the recogniser is asked, so a session that never answers
+      // cannot hold the row open.
+      final done = _waitForListenWindow(_listenBudget(recording));
+      var started = false;
+      try {
+        await _listenOnce().timeout(const Duration(seconds: 5));
+        started = _listening;
+      } on TimeoutException {
+        started = false;
+      }
+      if (!mounted || run != _transcribeRuns) {
+        _closeListenWindow();
+        return;
+      }
+      if (!started) {
+        _closeListenWindow();
+        _wantsListening = false;
+        failure = _transcribeProblem ??
+            const SpeechProblem(
+              SpeechProblemKind.unavailable,
+              'The recogniser would not start',
+            );
+        break;
+      }
+      final problem = await _player.play();
+      if (!mounted) return;
+      if (problem != null) {
+        _closeListenWindow();
+        _endTranscribe(run, recording.id, problem, isError: true);
+        return;
+      }
+      setState(() {
+        _playingId = _player.playing ? recording.id : null;
+        _status = attempt == 1
+            ? 'Playing the recording out loud so the recogniser can hear it. '
+                'Keep the phone near you and the room quiet.'
+            : 'Playing it out loud again: the speech service dropped its '
+                'connection on the first try.';
+        _statusIsError = false;
+      });
+      // The recogniser hears the speaker, so stop once the clip has played out.
+      await done;
+      _closeListenWindow();
+      _wantsListening = false;
+      await _stopDictation();
+      if (!mounted || run != _transcribeRuns) return;
+      if (_body.text != before) {
+        failure = null;
+        break;
+      }
+      failure = _transcribeProblem;
+      if (failure == null) {
+        failure = const SpeechProblem(
+          SpeechProblemKind.silence,
+          'The recogniser heard no words',
+        );
+        break;
+      }
+      if (failure.kind != SpeechProblemKind.server || attempt == 2) break;
+      setState(() {
+        _status = 'The speech service dropped its connection. Trying once more.';
+        _statusIsError = false;
+      });
+      await Future<void>.delayed(const Duration(milliseconds: 700));
+    }
 
-  static String _whyNoFileInput(FileTranscription result) {
-    if (result.detail.isNotEmpty) return result.detail;
-    return switch (result.status) {
-      FileTranscriptionStatus.unsupported => 'no file input on this Android version',
-      FileTranscriptionStatus.empty => 'it heard nothing in the file',
-      FileTranscriptionStatus.timeout => 'it never answered',
-      _ => 'the recogniser refused the file',
-    };
-  }
-
-  /// Writes words into the note at the caret, exactly as a dictation segment
-  /// lands, so nothing already written is lost.
-  void _insertWords(String words) {
-    final value = _body.value;
-    final next = insertTranscript(value, words);
-    if (next.text == value.text) return;
-    _body.value = next;
-    widget.controller.editNote(widget.note.id, body: next.text);
-    _closeSegment();
+    if (!mounted || run != _transcribeRuns) return;
+    if (failure == null) {
+      setState(() {
+        _playingId = null;
+        _status = 'Transcribed from what the phone heard. The recording is '
+            'still here.';
+        _statusIsError = false;
+      });
+      widget.onMessage('Transcribed. The recording is still in the note.');
+      return;
+    }
+    final reason = failure.isSilence
+        ? failure.message
+        : failure.message.replaceFirst(RegExp(r'\.$'), '');
+    _endTranscribe(
+      run,
+      recording.id,
+      '$reason. The recording is still here.',
+      isError: true,
+    );
   }
 
   /// Keeps the audio of the dictation that is starting. The recogniser owns the
@@ -482,7 +706,6 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         source: RecordingSource.dictation,
       ),
     );
-    await _loadClips();
   }
 
   // ---------------------------------------------------------------- editing
@@ -645,12 +868,23 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     if (!mounted || session != _session) return;
     if (problem.isSilence) {
       _closeSegment();
+      // A pause inside the clip is not a failure: keep listening until the
+      // listening window closes.
+      if (_transcribing) return;
       _silentRestarts++;
       if (_wantsListening && _silentRestarts <= 3) {
         _scheduleRestart();
       } else if (_wantsListening) {
         unawaited(_stopDictation(status: 'Stopped — nothing was heard.'));
       }
+      return;
+    }
+    // A transcribe decides for itself what to say and whether to try once
+    // more, so record the reason and let its flow report it.
+    if (_transcribing) {
+      _transcribeProblem = problem;
+      _closeSegment();
+      _closeListenWindow();
       return;
     }
     unawaited(_stopDictation(status: problem.message, isError: true));
@@ -808,7 +1042,9 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
           loadedId: _loadedId,
           position: _player.position,
           total: _player.total,
-          busy: _audioBusy,
+          busyId: _busyId,
+          notes: _rowNotes,
+          missing: _missing,
           hint: _audioHint,
           onRecord: () => unawaited(_startClip()),
           onStopRecording: () => unawaited(_stopClip()),
