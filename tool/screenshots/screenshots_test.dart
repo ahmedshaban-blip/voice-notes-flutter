@@ -47,10 +47,13 @@ class _FakeSpeech extends SpeechService {
 /// stored lengths, and nothing is played.
 class _SilentPlayer extends AudioPlayerService {
   @override
-  Future<bool> load(String path, {void Function()? onChange}) async => false;
+  Future<PlaybackResult> load(String path, {void Function()? onChange}) async {
+    onChange?.call();
+    return const PlaybackResult.ready();
+  }
 
   @override
-  Future<void> play() async {}
+  Future<String?> play() async => null;
 
   @override
   Future<void> stop() async {}
