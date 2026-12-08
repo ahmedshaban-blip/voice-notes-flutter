@@ -18,6 +18,11 @@ abstract interface class RecordingsRepository {
 
   /// File names present on disk, used to clean up after a crash.
   Future<List<String>> listFiles();
+
+  /// Whether the audio behind a recording is still usable, and if not, the
+  /// short line the row should show instead of a play button that does
+  /// nothing.
+  Future<String?> fileProblem(String fileName);
 }
 
 /// `recordings.json` next to `notes.json`, audio in an `audio/` folder beside
@@ -91,6 +96,22 @@ class FileRecordingsRepository implements RecordingsRepository {
   }
 
   @override
+  Future<String?> fileProblem(String fileName) async {
+    try {
+      final file = File(await pathFor(fileName));
+      if (!await file.exists()) {
+        return 'The audio file is missing from this phone.';
+      }
+      if (await file.length() == 0) {
+        return 'The audio file is empty, so there is nothing to play.';
+      }
+      return null;
+    } catch (error) {
+      return 'The audio file could not be read: $error';
+    }
+  }
+
+  @override
   Future<List<String>> listFiles() async {
     final audio = await _audioDir();
     final names = <String>[];
@@ -137,4 +158,7 @@ class MemoryRecordingsRepository implements RecordingsRepository {
 
   @override
   Future<List<String>> listFiles() async => files.toList(growable: false);
+
+  @override
+  Future<String?> fileProblem(String fileName) async => null;
 }
