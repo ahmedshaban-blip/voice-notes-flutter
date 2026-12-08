@@ -10,6 +10,10 @@ import '../theme/app_theme.dart';
 /// unless he asks for it. Under it sits one row per recording kept for this
 /// note, dictation audio and voice clips alike, each with play/pause, its
 /// position and length, transcribe and delete.
+///
+/// A row never fails silently: when its audio is gone, or the player refused
+/// it, the reason is written under the row, and only the row that is working
+/// shows "Working…".
 class RecordingsPanel extends StatelessWidget {
   const RecordingsPanel({
     super.key,
@@ -20,12 +24,14 @@ class RecordingsPanel extends StatelessWidget {
     required this.loadedId,
     required this.position,
     required this.total,
-    required this.busy,
+    required this.busyId,
     required this.onRecord,
     required this.onStopRecording,
     required this.onPlay,
     required this.onTranscribe,
     required this.onDelete,
+    this.notes = const <String, String>{},
+    this.missing = const <String>{},
     this.hint,
     this.maxListHeight = 184,
   });
@@ -43,8 +49,16 @@ class RecordingsPanel extends StatelessWidget {
   final Duration position;
   final Duration total;
 
-  /// True while a transcription is running: the row actions wait for it.
-  final bool busy;
+  /// The row whose action is running: only that row waits, and only while its
+  /// own action is running.
+  final String? busyId;
+
+  /// What a row should say about itself: why it could not play, what it is
+  /// doing, why it stopped.
+  final Map<String, String> notes;
+
+  /// Recordings whose audio is no longer on this phone.
+  final Set<String> missing;
 
   final VoidCallback? onRecord;
   final VoidCallback? onStopRecording;
@@ -60,6 +74,7 @@ class RecordingsPanel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final count = recordings.length;
+    final busy = busyId != null;
 
     return Container(
       decoration: BoxDecoration(
@@ -135,7 +150,9 @@ class RecordingsPanel extends StatelessWidget {
                     total: loaded && total > Duration.zero
                         ? total
                         : Duration(milliseconds: recording.durationMs),
-                    busy: busy,
+                    busy: busyId == recording.id,
+                    missing: missing.contains(recording.id),
+                    note: notes[recording.id],
                     onPlay: () => onPlay(recording),
                     onTranscribe: () => onTranscribe(recording),
                     onDelete: () => onDelete(recording),
@@ -169,6 +186,8 @@ class _ClipRow extends StatelessWidget {
     required this.position,
     required this.total,
     required this.busy,
+    required this.missing,
+    required this.note,
     required this.onPlay,
     required this.onTranscribe,
     required this.onDelete,
@@ -179,6 +198,8 @@ class _ClipRow extends StatelessWidget {
   final Duration position;
   final Duration total;
   final bool busy;
+  final bool missing;
+  final String? note;
   final VoidCallback onPlay;
   final VoidCallback onTranscribe;
   final VoidCallback onDelete;
@@ -190,59 +211,78 @@ class _ClipRow extends StatelessWidget {
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: <Widget>[
-          _RoundAction(
-            key: ValueKey<String>('clip-play-$id'),
-            icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
-            tooltip: playing ? 'Pause' : 'Play this recording',
-            onPressed: onPlay,
-          ),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  '${recording.label}  ·  ${_stamp(recording.created)}',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.label(colors).copyWith(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: colors.ink,
-                  ),
+          Row(
+            children: <Widget>[
+              _RoundAction(
+                key: ValueKey<String>('clip-play-$id'),
+                icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                tooltip: missing
+                    ? 'The audio file is missing from this phone'
+                    : (playing ? 'Pause' : 'Play this recording'),
+                onPressed: missing ? null : onPlay,
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: <Widget>[
+                    Text(
+                      '${recording.label}  ·  ${_stamp(recording.created)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: AppText.label(colors).copyWith(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: colors.ink,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      '${_clock(position)} / ${_clock(total)}',
+                      style: AppText.meta(colors),
+                    ),
+                  ],
                 ),
-                const SizedBox(height: 2),
-                Text(
-                  '${_clock(position)} / ${_clock(total)}',
-                  style: AppText.meta(colors),
+              ),
+              TextButton(
+                key: ValueKey<String>('clip-transcribe-$id'),
+                onPressed: busy ? null : onTranscribe,
+                style: TextButton.styleFrom(
+                  foregroundColor: colors.accent,
+                  padding: const EdgeInsets.symmetric(horizontal: 8),
+                  minimumSize: const Size(0, 32),
+                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                  textStyle: AppText.button(colors).copyWith(fontSize: 12.5),
                 ),
-              ],
+                child: Text(busy ? 'Working…' : 'Transcribe'),
+              ),
+              IconButton(
+                key: ValueKey<String>('clip-delete-$id'),
+                onPressed: busy ? null : onDelete,
+                icon: Icon(Icons.delete_outline_rounded,
+                    size: 17, color: colors.inkFaint),
+                tooltip: 'Delete this recording, keep the note',
+                splashRadius: 18,
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+              ),
+            ],
+          ),
+          if (note != null)
+            Padding(
+              padding: const EdgeInsets.only(left: 42, top: 2, bottom: 2),
+              child: Text(
+                note!,
+                key: ValueKey<String>('clip-note-$id'),
+                style: AppText.meta(colors).copyWith(
+                  height: 1.35,
+                  color: missing ? colors.signal : colors.inkMuted,
+                ),
+              ),
             ),
-          ),
-          TextButton(
-            key: ValueKey<String>('clip-transcribe-$id'),
-            onPressed: busy ? null : onTranscribe,
-            style: TextButton.styleFrom(
-              foregroundColor: colors.accent,
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              minimumSize: const Size(0, 32),
-              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-              textStyle: AppText.button(colors).copyWith(fontSize: 12.5),
-            ),
-            child: Text(busy ? 'Working…' : 'Transcribe'),
-          ),
-          IconButton(
-            key: ValueKey<String>('clip-delete-$id'),
-            onPressed: busy ? null : onDelete,
-            icon: Icon(Icons.delete_outline_rounded,
-                size: 17, color: colors.inkFaint),
-            tooltip: 'Delete this recording, keep the note',
-            splashRadius: 18,
-            padding: EdgeInsets.zero,
-            constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
-          ),
         ],
       ),
     );
