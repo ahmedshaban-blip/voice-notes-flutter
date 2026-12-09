@@ -1,0 +1,67 @@
+name: Android APK
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      # The 1.0.10, 1.0.11 and 1.0.12 source changes arrive as one patch file
+      # (the web upload page cannot keep folder paths). Apply it once, commit it
+      # to main as real source, and delete the patch file.
+      - name: Apply the source patch and commit it to main
+        id: patch
+        run: |
+          P=$(ls ./*voice-notes-1.0.12.patch.txt 2>/dev/null | head -1 || true)
+          if [ -n "$P" ]; then
+            git apply --index "$P"
+            git rm -q -f "$P"
+            git config user.name "Ahmed Shaban"
+            git config user.email "139975573+ahmedshaban-blip@users.noreply.github.com"
+            git commit -q -m "1.0.10, 1.0.11, 1.0.12: session gate, recorder lifecycle, audio session, playback proven before the recogniser opens, honest failure text, CI"
+            git push origin HEAD:main
+          fi
+          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          cache: true
+      - run: flutter --version
+      - run: flutter pub get
+      - name: Build arm64 APK
+        run: flutter build apk --release --target-platform android-arm64
+      - name: Name the APK
+        run: |
+          VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
+          cp build/app/outputs/flutter-apk/app-release.apk "voice-notes-${VERSION}-arm64.apk"
+          sha256sum "voice-notes-${VERSION}-arm64.apk" | tee "voice-notes-${VERSION}-arm64.apk.sha256"
+          echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: voice-notes-apk
+          path: voice-notes-*-arm64.apk*
+          retention-days: 7
+      - name: Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: v${{ env.VERSION }}
+          name: Voice Notes ${{ env.VERSION }}
+          target_commitish: ${{ steps.patch.outputs.sha }}
+          files: |
+            voice-notes-*-arm64.apk
+            voice-notes-*-arm64.apk.sha256
