@@ -1,0 +1,407 @@
+voice-notes 1.0.16 patch file (apply with git apply)
+diff --git a/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/AudioFileTranscriber.kt b/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/AudioFileTranscriber.kt
+index 542d74c..88a9a44 100644
+--- a/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/AudioFileTranscriber.kt
++++ b/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/AudioFileTranscriber.kt
+@@ -27,6 +27,11 @@ import java.io.FileOutputStream
+ import java.io.IOException
+ import java.util.Locale
+ import java.util.concurrent.Executors
++import kotlin.math.PI
++import kotlin.math.cos
++import kotlin.math.floor
++import kotlin.math.roundToInt
++import kotlin.math.sin
+ 
+ /**
+  * Turns a saved recording into words by handing the audio to Android's own
+@@ -81,6 +86,13 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+     /** The language handed to the recogniser; null means it was never set. */
+     private var audioLocale: String? = null
+ 
++    /** What the recogniser is handed: 16 kHz mono 16-bit, resampled if needed. */
++    private var outRate = 16000
++    private var outChannels = 1
++    private var outEncoding = AudioFormat.ENCODING_PCM_16BIT
++    private var resampled = false
++    private var resampler: SincResampler? = null
++
+     /** What the recogniser reported, with the time each callback arrived. */
+     private val timeline = StringBuilder()
+ 
+@@ -247,6 +259,7 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+         audioSource = null
+         pcmFile?.delete()
+         pcmFile = null
++        resampler = null
+     }
+ 
+     // ------------------------------------------------------------- recognise
+@@ -301,9 +314,9 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+         // The file replaces the microphone: the recogniser reads these samples
+         // instead of opening the mic, and never asks for the speaker.
+         intent.putExtra(EXTRA_AUDIO_SOURCE, descriptor)
+-        intent.putExtra(EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, audioChannels)
+-        intent.putExtra(EXTRA_AUDIO_SOURCE_ENCODING, audioEncoding)
+-        intent.putExtra(EXTRA_AUDIO_SOURCE_SAMPLING_RATE, audioRate)
++        intent.putExtra(EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, outChannels)
++        intent.putExtra(EXTRA_AUDIO_SOURCE_ENCODING, outEncoding)
++        intent.putExtra(EXTRA_AUDIO_SOURCE_SAMPLING_RATE, outRate)
+         // The recogniser has to be told which language to listen for. Left out,
+         // it falls back to the phone's default, and Arabic audio then comes back
+         // as a scrap of speech followed by no words.
+@@ -316,7 +329,7 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+         intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
+         Log.i(
+             TAG,
+-            "audio source: rate=$audioRate channels=$audioChannels encoding=$audioEncoding " +
++            "audio source: rate=$outRate channels=$outChannels encoding=$outEncoding " +
+                 "language=$language",
+         )
+ 
+@@ -338,9 +351,9 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+         micProbe = probe
+         mainHandler.postDelayed(probe, 500)
+ 
+-        val frameBytes = (bytesPerSample() * audioChannels).coerceAtLeast(1)
+-        val lengthMs = if (audioRate > 0) {
+-            pcm.length() * 1000L / (frameBytes.toLong() * audioRate.toLong())
++        val frameBytes = (bytesPerSample(outEncoding) * outChannels).coerceAtLeast(1)
++        val lengthMs = if (outRate > 0) {
++            pcm.length() * 1000L / (frameBytes.toLong() * outRate.toLong())
+         } else {
+             0L
+         }
+@@ -506,8 +519,10 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+     private fun facts(elapsedMs: Long, detail: String): String =
+         "$detail after $elapsedMs ms; " +
+             "PCM $pcmBytes bytes = ${seconds(pcmBytes)} s; " +
+-            "format decoder $audioRate Hz $audioChannels ch ${encodingName(audioEncoding)}, " +
+-            "declared $audioRate Hz $audioChannels ch $audioEncoding, " +
++            "format decoder $audioRate Hz $audioChannels ch ${encodingName(audioEncoding)}; " +
++            "out $outRate Hz $outChannels ch ${encodingName(outEncoding)}, " +
++            "$pcmBytes bytes = ${seconds(pcmBytes)} s " +
++            "${if (resampled) "(resampled)" else "(no resampling needed)"}; " +
+             "locale ${audioLocale ?: "unset"}; " +
+             "events=[${if (timeline.isEmpty()) "none" else timeline.toString()}]; " +
+             "mic at 500 ms: $micSample; mic now: ${microphonesInUse()}"
+@@ -518,15 +533,15 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+         timeline.append(event).append('@').append(SystemClock.elapsedRealtime() - startedAt)
+     }
+ 
+-    /** How many seconds of audio [bytes] of the decoded format works out to. */
++    /** How many seconds of audio [bytes] of the delivered format works out to. */
+     private fun seconds(bytes: Long): String {
+-        val perSecond = bytesPerSample() * audioChannels * audioRate
++        val perSecond = bytesPerSample(outEncoding) * outChannels * outRate
+         if (perSecond <= 0) return "?"
+         return String.format(Locale.US, "%.2f", bytes.toDouble() / perSecond.toDouble())
+     }
+ 
+-    /** Bytes per sample in the decoder's encoding. */
+-    private fun bytesPerSample(): Int = when (audioEncoding) {
++    /** Bytes per sample in the given encoding. */
++    private fun bytesPerSample(encoding: Int): Int = when (encoding) {
+         AudioFormat.ENCODING_PCM_8BIT -> 1
+         AudioFormat.ENCODING_PCM_FLOAT -> 4
+         else -> 2
+@@ -599,11 +614,11 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+     // ---------------------------------------------------------------- decode
+ 
+     /**
+-     * Decodes the clip to raw PCM in a cache file and returns it. The bytes are
+-     * written exactly as the decoder produced them: no rate change and no
+-     * channel mixdown. The decoder's own rate, channel count and sample encoding
+-     * are kept in [audioRate], [audioChannels] and [audioEncoding], so the
+-     * recogniser can be told the truth about the file it is given. AAC in an m4a
++     * Decodes the clip to raw PCM in a cache file and returns it. The decoder's
++     * own rate, channel count and sample encoding are kept in [audioRate],
++     * [audioChannels] and [audioEncoding]; when they are not already 16 kHz mono
++     * the samples pass through [SincResampler] on their way to the file, so what
++     * the recogniser is handed is always 16 kHz mono 16-bit. AAC in an m4a
+      * container is what the recorder writes; anything else Android can decode
+      * works the same way.
+      */
+@@ -660,6 +675,7 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+             sink = output
+             audioRate = inputRate
+             audioChannels = inputChannels
++            openResampler(output)
+ 
+             val info = MediaCodec.BufferInfo()
+             var inputDone = false
+@@ -723,6 +739,7 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+                     audioRate = rate
+                     audioChannels = channels
+                     audioEncoding = encoding
++                    openResampler(output)
+                 } else if (outIndex >= 0) {
+                     val buffer = created.getOutputBuffer(outIndex)
+                     if (buffer != null && info.size > 0) {
+@@ -730,7 +747,12 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+                         buffer.limit(info.offset + info.size)
+                         val chunk = ByteArray(info.size)
+                         buffer.get(chunk)
+-                        output.write(chunk, 0, chunk.size)
++                        val resampling = resampler
++                        if (resampling != null) {
++                            resampling.feed(chunk)
++                        } else {
++                            output.write(chunk, 0, chunk.size)
++                        }
+                         decoded += info.size.toLong()
+                     }
+                     created.releaseOutputBuffer(outIndex, false)
+@@ -740,6 +762,8 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+                 }
+             }
+ 
++            resampler?.finish()
++            resampler = null
+             output.flush()
+             output.close()
+             sink = null
+@@ -776,6 +800,202 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+         }
+     }
+ 
++    /**
++     * Opens the resampler for the format the decoder just reported, or clears it
++     * when the decoder already produced 16 kHz mono. Whatever the decoder
++     * produced, the recogniser is handed 16 kHz mono 16-bit PCM.
++     */
++    private fun openResampler(sink: FileOutputStream) {
++        val existing = resampler
++        if (existing != null) {
++            try {
++                existing.finish()
++            } catch (_: IOException) {
++            }
++            resampler = null
++        }
++        val needed = audioRate != TARGET_RATE || audioChannels != 1
++        resampled = needed
++        if (needed) {
++            resampler = SincResampler(audioRate, audioChannels, TARGET_RATE, sink)
++            outRate = TARGET_RATE
++            outChannels = 1
++            outEncoding = AudioFormat.ENCODING_PCM_16BIT
++        } else {
++            outRate = audioRate
++            outChannels = audioChannels
++            outEncoding = audioEncoding
++        }
++        Log.i(
++            TAG,
++            "resample: decoder=$audioRate/$audioChannels needed=$needed " +
++                "out=$outRate/$outChannels encoding=$outEncoding",
++        )
++    }
++
++    /**
++     * Band-limited resampler: windowed-sinc interpolation with a Blackman window
++     * and the cutoff at 0.45 of the lower rate (7.2 kHz for 44.1 kHz to 16 kHz),
++     * so nothing above the output Nyquist folds back into the speech band.
++     * Channels are averaged to one before filtering. The kernel is tabulated at
++     * [STEPS] positions per input sample and read at the fractional position of
++     * every output sample, then normalised so a steady signal keeps its level.
++     */
++    private class SincResampler(
++        inputRate: Int,
++        inputChannels: Int,
++        outputRate: Int,
++        private val sink: FileOutputStream,
++    ) {
++        private val channels = if (inputChannels < 1) 1 else inputChannels
++        private val ratio = inputRate.toDouble() / outputRate.toDouble()
++        private val table = DoubleArray(TAPS * STEPS + 2)
++
++        /** Mono input history, with [consumed] as the absolute index of [0]. */
++        private var samples = FloatArray(1 shl 14)
++        private var count = 0
++        private var consumed = 0L
++        private var next = 0L
++
++        private val out = ByteArray(1 shl 13)
++        private var outLen = 0
++
++        init {
++            // The cutoff sits at 0.45 of the lower of the two rates; against the
++            // input rate that is 0.45 / ratio cycles per sample.
++            val edge = 0.45 / ratio
++            var i = 0
++            while (i < table.size) {
++                val x = i.toDouble() / STEPS
++                val z = 2.0 * PI * edge * x
++                val sinc = if (x == 0.0) 1.0 else sin(z) / z
++                val window = 0.42 +
++                    0.5 * cos(PI * x / TAPS) +
++                    0.08 * cos(2.0 * PI * x / TAPS)
++                table[i] = 2.0 * edge * sinc * window
++                i++
++            }
++            // Silence before the first sample, so the first output has history.
++            consumed = -TAPS.toLong()
++            var pad = 0
++            while (pad < TAPS) {
++                append(0f)
++                pad++
++            }
++        }
++
++        fun feed(chunk: ByteArray) {
++            val frame = 2 * channels
++            var offset = 0
++            while (offset + frame <= chunk.size) {
++                var sum = 0
++                var channel = 0
++                while (channel < channels) {
++                    val low = chunk[offset + channel * 2].toInt() and 0xFF
++                    val high = chunk[offset + channel * 2 + 1].toInt()
++                    sum += ((high shl 8) or low).toShort().toInt()
++                    channel++
++                }
++                append(sum.toFloat() / channels)
++                offset += frame
++            }
++            pump()
++        }
++
++        fun finish() {
++            val end = consumed + count
++            while (true) {
++                val position = next * ratio
++                val base = floor(position).toLong()
++                if (base - TAPS + 1 >= end) break
++                while (consumed + count - 1 < base + TAPS) append(0f)
++                emit(base, position - base)
++                next++
++                trim(base)
++            }
++            flushOut()
++        }
++
++        private fun pump() {
++            while (true) {
++                val position = next * ratio
++                val base = floor(position).toLong()
++                if (base + TAPS > consumed + count - 1) return
++                emit(base, position - base)
++                next++
++                trim(base)
++            }
++        }
++
++        private fun emit(base: Long, frac: Double) {
++            var total = 0.0
++            var value = 0.0
++            var k = 0
++            while (k < TAPS) {
++                val left = table[index(frac + k)]
++                val right = table[index(1.0 - frac + k)]
++                value += left * sample(base - k) + right * sample(base + 1 + k)
++                total += left + right
++                k++
++            }
++            if (total != 0.0) value /= total
++            write(value)
++        }
++
++        private fun index(x: Double): Int {
++            val i = (x * STEPS).roundToInt()
++            return i.coerceIn(0, table.size - 1)
++        }
++
++        private fun sample(absolute: Long): Double {
++            val i = (absolute - consumed).toInt()
++            return if (i < 0 || i >= count) 0.0 else samples[i].toDouble()
++        }
++
++        private fun append(value: Float) {
++            if (count == samples.size) {
++                val bigger = FloatArray(samples.size * 2)
++                System.arraycopy(samples, 0, bigger, 0, count)
++                samples = bigger
++            }
++            samples[count] = value
++            count++
++        }
++
++        private fun trim(base: Long) {
++            val keep = base - TAPS + 1
++            val drop = keep - consumed
++            if (drop <= 0) return
++            val n = if (drop > count) count else drop.toInt()
++            if (n <= 0) return
++            System.arraycopy(samples, n, samples, 0, count - n)
++            count -= n
++            consumed += n
++        }
++
++        private fun write(value: Double) {
++            val sample = value.roundToInt().coerceIn(-32768, 32767)
++            if (outLen + 2 > out.size) flushOut()
++            out[outLen] = (sample and 0xFF).toByte()
++            out[outLen + 1] = ((sample shr 8) and 0xFF).toByte()
++            outLen += 2
++        }
++
++        private fun flushOut() {
++            if (outLen == 0) return
++            sink.write(out, 0, outLen)
++            outLen = 0
++        }
++
++        companion object {
++            /** Taps on each side of the fractional position. */
++            private const val TAPS = 32
++
++            /** Table positions per input sample. */
++            private const val STEPS = 512
++        }
++    }
++
+     private fun unsupportedMessage(reason: String): String = when (reason) {
+         "androidVersion" -> "Transcribing a saved recording needs Android 13 or newer"
+         "noRecognizer" -> "This phone has no speech recogniser that can read a recording"
+@@ -790,6 +1010,9 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+ 
+         /** Only a fallback: the decoder normally reports its own rate. */
+         private const val DEFAULT_RATE = 16000
++
++        /** What the recogniser is handed: 16 kHz mono 16-bit PCM. */
++        private const val TARGET_RATE = 16000
+         private const val DECODE_TIMEOUT_MS = 120_000L
+ 
+         // RecognizerIntent.EXTRA_AUDIO_SOURCE and its three companions, added
+diff --git a/lib/services/audio_service.dart b/lib/services/audio_service.dart
+index a8fb045..1e80d9d 100644
+--- a/lib/services/audio_service.dart
++++ b/lib/services/audio_service.dart
+@@ -28,10 +28,11 @@ class AudioRecorderService {
+   void Function(String reason)? onStopped;
+ 
+   static const RecordConfig config = RecordConfig(
+-    // Speech only: mono, 32 kbps AAC keeps a ten-minute note near 2.5 MB.
++    // Speech only, and already at the rate the recogniser reads: mono 16 kHz,
++    // 32 kbps AAC keeps a ten-minute note near 2.5 MB and needs no resampling.
+     encoder: AudioEncoder.aacLc,
+     bitRate: 32000,
+-    sampleRate: 44100,
++    sampleRate: 16000,
+     numChannels: 1,
+   );
+ 
+diff --git a/pubspec.yaml b/pubspec.yaml
+index a22b747..2a99989 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: voicenotesflutter
+ description: "Voice Notes — dictate, write and keep notes on this device."
+ publish_to: 'none'
+-version: 1.0.15+16
++version: 1.0.16+17
+ 
+ environment:
+   sdk: ^3.14.2
