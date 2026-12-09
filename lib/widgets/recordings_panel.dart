@@ -34,6 +34,7 @@ class RecordingsPanel extends StatelessWidget {
     this.notes = const <String, String>{},
     this.missing = const <String>{},
     this.hint,
+    this.canTranscribe = true,
     this.maxListHeight = 184,
   });
 
@@ -69,6 +70,10 @@ class RecordingsPanel extends StatelessWidget {
 
   /// One short line about how transcribing works on this phone.
   final String? hint;
+
+  /// Whether this phone can read a recording at all. A phone that cannot gets
+  /// no Transcribe button, only the line in [hint] saying why.
+  final bool canTranscribe;
   final double maxListHeight;
 
   @override
@@ -153,6 +158,7 @@ class RecordingsPanel extends StatelessWidget {
                         : Duration(milliseconds: recording.durationMs),
                     busy: busyId == recording.id,
                     missing: missing.contains(recording.id),
+                    showTranscribe: canTranscribe,
                     note: notes[recording.id],
                     onPlay: () => onPlay(recording),
                     onTranscribe: () => onTranscribe(recording),
@@ -188,6 +194,7 @@ class _ClipRow extends StatelessWidget {
     required this.total,
     required this.busy,
     required this.missing,
+    required this.showTranscribe,
     required this.note,
     required this.onPlay,
     required this.onTranscribe,
@@ -200,6 +207,7 @@ class _ClipRow extends StatelessWidget {
   final Duration total;
   final bool busy;
   final bool missing;
+  final bool showTranscribe;
   final String? note;
   final VoidCallback onPlay;
   final VoidCallback onTranscribe;
@@ -248,18 +256,19 @@ class _ClipRow extends StatelessWidget {
                   ],
                 ),
               ),
-              TextButton(
-                key: ValueKey<String>('clip-transcribe-$id'),
-                onPressed: busy ? null : onTranscribe,
-                style: TextButton.styleFrom(
-                  foregroundColor: colors.accent,
-                  padding: const EdgeInsets.symmetric(horizontal: 8),
-                  minimumSize: const Size(0, 32),
-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                  textStyle: AppText.button(colors).copyWith(fontSize: 12.5),
+              if (showTranscribe)
+                TextButton(
+                  key: ValueKey<String>('clip-transcribe-$id'),
+                  onPressed: busy ? null : onTranscribe,
+                  style: TextButton.styleFrom(
+                    foregroundColor: colors.accent,
+                    padding: const EdgeInsets.symmetric(horizontal: 8),
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    textStyle: AppText.button(colors).copyWith(fontSize: 12.5),
+                  ),
+                  child: Text(busy ? 'Working…' : 'Transcribe'),
                 ),
-                child: Text(busy ? 'Working…' : 'Transcribe'),
-              ),
               IconButton(
                 key: ValueKey<String>('clip-delete-$id'),
                 onPressed: busy ? null : onDelete,
