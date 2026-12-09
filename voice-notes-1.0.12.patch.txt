@@ -1,0 +1,1752 @@
+voice-notes 1.0.13 patch file (apply with git apply)
+diff --git a/.github/workflows/5-android.yml b/.github/workflows/5-android.yml
+index 37f72a9..00219c1 100644
+--- a/.github/workflows/5-android.yml
++++ b/.github/workflows/5-android.yml
+@@ -16,19 +16,20 @@ jobs:
+         with:
+           fetch-depth: 0
+ 
+-      # The 1.0.10, 1.0.11 and 1.0.12 source changes arrive as one patch file
+-      # (the web upload page cannot keep folder paths). Apply it once, commit it
+-      # to main as real source, and delete the patch file.
++      # Source changes arrive as one patch file at the repo root (the web
++      # upload page cannot keep folder paths). Apply it once, commit it to main
++      # as real source, and delete the patch file. Any name that starts with
++      # voice-notes- and ends with .patch.txt is picked up.
+       - name: Apply the source patch and commit it to main
+         id: patch
+         run: |
+-          P=$(ls ./*voice-notes-1.0.12.patch.txt 2>/dev/null | head -1 || true)
++          P=$(ls ./*voice-notes-*.patch.txt 2>/dev/null | head -1 || true)
+           if [ -n "$P" ]; then
+             git apply --index "$P"
+             git rm -q -f "$P"
+             git config user.name "Ahmed Shaban"
+             git config user.email "139975573+ahmedshaban-blip@users.noreply.github.com"
+-            git commit -q -m "1.0.10, 1.0.11, 1.0.12: session gate, recorder lifecycle, audio session, playback proven before the recogniser opens, honest failure text, CI"
++            git commit -q -m "Apply the source patch: ${P#./}"
+             git push origin HEAD:main
+           fi
+           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+diff --git a/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/AudioFileTranscriber.kt b/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/AudioFileTranscriber.kt
+new file mode 100644
+index 0000000..e0841c0
+--- /dev/null
++++ b/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/AudioFileTranscriber.kt
+@@ -0,0 +1,570 @@
++package com.ahmedshaban.voicenotesflutter
++
++import android.content.Context
++import android.content.Intent
++import android.media.AudioFormat
++import android.media.MediaCodec
++import android.media.MediaExtractor
++import android.media.MediaFormat
++import android.os.Build
++import android.os.Bundle
++import android.os.Handler
++import android.os.Looper
++import android.os.ParcelFileDescriptor
++import android.speech.RecognitionListener
++import android.speech.RecognizerIntent
++import android.speech.SpeechRecognizer
++import io.flutter.plugin.common.BinaryMessenger
++import io.flutter.plugin.common.MethodCall
++import io.flutter.plugin.common.MethodChannel
++import java.io.File
++import java.io.FileOutputStream
++import java.io.IOException
++import java.util.concurrent.Executors
++import kotlin.math.roundToInt
++
++/**
++ * Turns a saved recording into words by handing the audio to Android's own
++ * speech recogniser as a file.
++ *
++ * The clip is decoded to 16 kHz mono PCM in the app's cache, and the open file
++ * descriptor is passed in `RecognizerIntent.EXTRA_AUDIO_SOURCE` (Android 13 and
++ * newer). The recogniser reads that file instead of opening the microphone, so
++ * headphones, Bluetooth, silent mode and a noisy room make no difference, and
++ * nothing is played out loud. The player and the microphone are never touched
++ * here.
++ *
++ * One transcription runs at a time. Every path answers the Dart side exactly
++ * once, with either the words or a reason.
++ */
++class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodCallHandler {
++
++    private val mainHandler = Handler(Looper.getMainLooper())
++    private val decoder = Executors.newSingleThreadExecutor()
++
++    private var channel: MethodChannel? = null
++
++    /** The call waiting for an answer. Null means nothing is running. */
++    private var pending: MethodChannel.Result? = null
++
++    /** Which run owns [pending]; a late callback from an ended run is ignored. */
++    private var run = 0
++
++    private var recognizer: SpeechRecognizer? = null
++    private var audioSource: ParcelFileDescriptor? = null
++    private var pcmFile: File? = null
++    private var timeout: Runnable? = null
++    private var flush: Runnable? = null
++
++    fun register(messenger: BinaryMessenger) {
++        val created = MethodChannel(messenger, CHANNEL)
++        channel = created
++        created.setMethodCallHandler(this)
++    }
++
++    /** Ends whatever is running. Called when the activity goes away. */
++    fun dispose() {
++        channel?.setMethodCallHandler(null)
++        channel = null
++        pending = null
++        endSession()
++    }
++
++    override fun onMethodCall(call: MethodCall, result: MethodChannel.Result) {
++        when (call.method) {
++            "isAvailable" -> result.success(availability())
++            "transcribe" -> transcribe(call, result)
++            else -> result.notImplemented()
++        }
++    }
++
++    // ------------------------------------------------------------- answering
++
++    /**
++     * Whether this phone can read a recording at all: the file-as-audio-source
++     * extra needs Android 13, and a speech service has to be installed.
++     */
++    private fun availability(): Map<String, Any?> {
++        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.TIRAMISU) {
++            return mapOf<String, Any?>("available" to false, "reason" to "androidVersion")
++        }
++        val installed = try {
++            SpeechRecognizer.isRecognitionAvailable(context)
++        } catch (error: Exception) {
++            false
++        }
++        return if (installed) {
++            mapOf<String, Any?>("available" to true, "reason" to null)
++        } else {
++            mapOf<String, Any?>("available" to false, "reason" to "noRecognizer")
++        }
++    }
++
++    private fun transcribe(call: MethodCall, result: MethodChannel.Result) {
++        val path = call.argument<String>("path")
++        val localeId = call.argument<String>("localeId")
++
++        if (path.isNullOrBlank()) {
++            result.success(failed("missing", "The recording has no file to read"))
++            return
++        }
++        val support = availability()
++        if (support["available"] != true) {
++            val reason = support["reason"] as? String ?: "unavailable"
++            result.success(failed(reason, unsupportedMessage(reason)))
++            return
++        }
++        if (pending != null) {
++            result.success(failed("busy", "Another recording is still being transcribed"))
++            return
++        }
++        val source = File(path)
++        if (!source.exists()) {
++            result.success(failed("missing", "The audio file is missing from this phone"))
++            return
++        }
++        if (source.length() == 0L) {
++            result.success(failed("missing", "The audio file is empty"))
++            return
++        }
++
++        val mine = ++run
++        pending = result
++        decoder.execute {
++            val pcm = try {
++                decodeToPcm(source)
++            } catch (error: Exception) {
++                val reason = error.message ?: error.javaClass.simpleName
++                mainHandler.post {
++                    if (mine == run && pending != null) {
++                        finish(mine, failed("decode", "The phone could not read this recording: $reason"))
++                    }
++                }
++                return@execute
++            }
++            mainHandler.post {
++                if (mine != run || pending == null) {
++                    pcm.delete()
++                    return@post
++                }
++                startRecognition(mine, pcm, localeId)
++            }
++        }
++    }
++
++    private fun finish(mine: Int, payload: Map<String, Any?>) {
++        if (mine != run) return
++        val result = pending ?: return
++        pending = null
++        endSession()
++        result.success(payload)
++    }
++
++    private fun endSession() {
++        run++
++        timeout?.let { mainHandler.removeCallbacks(it) }
++        timeout = null
++        flush?.let { mainHandler.removeCallbacks(it) }
++        flush = null
++        val recogniser = recognizer
++        recognizer = null
++        if (recogniser != null) {
++            try {
++                recogniser.cancel()
++            } catch (_: Exception) {
++            }
++            try {
++                recogniser.destroy()
++            } catch (_: Exception) {
++            }
++        }
++        // The caller owns the descriptor, so it is closed here, after the
++        // recogniser has let go of it.
++        try {
++            audioSource?.close()
++        } catch (_: Exception) {
++        }
++        audioSource = null
++        pcmFile?.delete()
++        pcmFile = null
++    }
++
++    // ------------------------------------------------------------- recognise
++
++    private fun startRecognition(mine: Int, pcm: File, localeId: String?) {
++        val descriptor = try {
++            ParcelFileDescriptor.open(pcm, ParcelFileDescriptor.MODE_READ_ONLY)
++        } catch (error: Exception) {
++            pcm.delete()
++            finish(mine, failed("decode", "The phone could not open the converted audio"))
++            return
++        }
++        pcmFile = pcm
++        audioSource = descriptor
++
++        val created = try {
++            SpeechRecognizer.createSpeechRecognizer(context)
++        } catch (error: Exception) {
++            finish(mine, failed("unavailable", "The phone refused to start its speech recogniser"))
++            return
++        }
++        recognizer = created
++        created.setRecognitionListener(listener(mine))
++
++        val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH)
++        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
++        intent.putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, true)
++        intent.putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 1)
++        // The file replaces the microphone: the recogniser reads these samples
++        // instead of opening the mic, and never asks for the speaker.
++        intent.putExtra(EXTRA_AUDIO_SOURCE, descriptor)
++        intent.putExtra(EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
++        intent.putExtra(EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
++        intent.putExtra(EXTRA_AUDIO_SOURCE_SAMPLING_RATE, TARGET_RATE)
++        if (!localeId.isNullOrBlank()) {
++            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeId)
++        }
++
++        try {
++            created.startListening(intent)
++        } catch (error: Exception) {
++            finish(mine, failed("other", "The phone could not start reading the recording"))
++            return
++        }
++
++        val lengthMs = pcm.length() * 1000L / (2L * TARGET_RATE)
++        // A safety net only: if the recogniser waits for a pause in speech that
++        // never comes, ask it to finish once the whole file has been read.
++        val ask = Runnable {
++            if (mine != run) return@Runnable
++            try {
++                created.stopListening()
++            } catch (_: Exception) {
++            }
++        }
++        flush = ask
++        mainHandler.postDelayed(ask, lengthMs + 2500)
++
++        val guard = Runnable {
++            if (mine != run) return@Runnable
++            finish(mine, failed("timeout", "The recogniser did not answer in time"))
++        }
++        timeout = guard
++        mainHandler.postDelayed(guard, lengthMs + 20000)
++    }
++
++    private fun listener(mine: Int): RecognitionListener = object : RecognitionListener {
++        override fun onReadyForSpeech(params: Bundle?) {}
++
++        override fun onBeginningOfSpeech() {}
++
++        override fun onRmsChanged(rmsdB: Float) {}
++
++        override fun onBufferReceived(buffer: ByteArray?) {}
++
++        override fun onEndOfSpeech() {}
++
++        override fun onEvent(eventType: Int, params: Bundle?) {}
++
++        override fun onPartialResults(partialResults: Bundle?) {
++            // The file is read in one go: the final result carries the words.
++        }
++
++        override fun onResults(results: Bundle?) {
++            val words = results
++                ?.getStringArrayList(SpeechRecognizer.RESULTS_RECOGNITION)
++                ?.firstOrNull()
++                ?.trim()
++                .orEmpty()
++            if (words.isEmpty()) {
++                finish(mine, failed("silence", "The recogniser heard no words in the recording"))
++            } else {
++                finish(mine, mapOf<String, Any?>("ok" to true, "text" to words, "code" to null, "message" to ""))
++            }
++        }
++
++        override fun onError(error: Int) {
++            finish(mine, failureFor(error))
++        }
++    }
++
++    private fun failureFor(error: Int): Map<String, Any?> = when (error) {
++        SpeechRecognizer.ERROR_NO_MATCH,
++        SpeechRecognizer.ERROR_SPEECH_TIMEOUT ->
++            failed("silence", "The recogniser heard no words in the recording")
++
++        SpeechRecognizer.ERROR_NETWORK,
++        SpeechRecognizer.ERROR_NETWORK_TIMEOUT ->
++            failed("network", "The speech service needs a connection right now")
++
++        SpeechRecognizer.ERROR_AUDIO ->
++            failed("audio", "The recogniser could not read the audio in this recording")
++
++        SpeechRecognizer.ERROR_CLIENT ->
++            failed("session", "The recogniser dropped the session before it started")
++
++        SpeechRecognizer.ERROR_RECOGNIZER_BUSY ->
++            failed("busy", "The recogniser is busy")
++
++        SpeechRecognizer.ERROR_INSUFFICIENT_PERMISSIONS ->
++            failed("permission", "Android refused the request")
++
++        SpeechRecognizer.ERROR_SERVER,
++        SpeechRecognizer.ERROR_SERVER_DISCONNECTED,
++        SpeechRecognizer.ERROR_TOO_MANY_REQUESTS ->
++            failed("server", "The speech service refused the request")
++
++        SpeechRecognizer.ERROR_LANGUAGE_NOT_SUPPORTED,
++        SpeechRecognizer.ERROR_LANGUAGE_UNAVAILABLE ->
++            failed("language", "This phone has no speech support for that language")
++
++        else -> failed("other", "Speech recognition failed (Android error $error)")
++    }
++
++    // ---------------------------------------------------------------- decode
++
++    /**
++     * Decodes the clip to 16 kHz mono 16-bit PCM in a cache file and returns
++     * it. AAC in an m4a container is what the recorder writes; anything else
++     * Android can decode works the same way.
++     */
++    private fun decodeToPcm(source: File): File {
++        val extractor = MediaExtractor()
++        var codec: MediaCodec? = null
++        var sink: FileOutputStream? = null
++        var target: File? = null
++        try {
++            extractor.setDataSource(source.absolutePath)
++
++            var track = -1
++            var format: MediaFormat? = null
++            var index = 0
++            while (index < extractor.trackCount) {
++                val candidate = extractor.getTrackFormat(index)
++                val mime = candidate.getString(MediaFormat.KEY_MIME)
++                if (mime != null && mime.startsWith("audio/")) {
++                    track = index
++                    format = candidate
++                    break
++                }
++                index++
++            }
++            val trackFormat = format
++            if (track < 0 || trackFormat == null) {
++                throw IOException("this file has no audio track")
++            }
++            extractor.selectTrack(track)
++
++            val mime = trackFormat.getString(MediaFormat.KEY_MIME)
++                ?: throw IOException("this file has no audio format")
++
++            var inputRate = if (trackFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
++                trackFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
++            } else {
++                TARGET_RATE
++            }
++            var inputChannels = if (trackFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
++                trackFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
++            } else {
++                1
++            }
++
++            val created = MediaCodec.createDecoderByType(mime)
++            codec = created
++            created.configure(trackFormat, null, null, 0)
++            created.start()
++
++            val pcm = File.createTempFile("voice-notes-transcribe-", ".pcm", context.cacheDir)
++            target = pcm
++            val output = FileOutputStream(pcm)
++            sink = output
++            var resampler = PcmResampler(inputRate, inputChannels, TARGET_RATE, output)
++
++            val info = MediaCodec.BufferInfo()
++            var inputDone = false
++            var outputDone = false
++            val deadline = System.currentTimeMillis() + DECODE_TIMEOUT_MS
++
++            while (!outputDone) {
++                if (System.currentTimeMillis() > deadline) {
++                    throw IOException("reading the audio took too long")
++                }
++                if (!inputDone) {
++                    val inIndex = created.dequeueInputBuffer(10_000)
++                    if (inIndex >= 0) {
++                        val buffer = created.getInputBuffer(inIndex)
++                        if (buffer == null) {
++                            inputDone = true
++                        } else {
++                            val size = extractor.readSampleData(buffer, 0)
++                            if (size < 0) {
++                                created.queueInputBuffer(
++                                    inIndex,
++                                    0,
++                                    0,
++                                    0L,
++                                    MediaCodec.BUFFER_FLAG_END_OF_STREAM,
++                                )
++                                inputDone = true
++                            } else {
++                                created.queueInputBuffer(inIndex, 0, size, extractor.sampleTime, 0)
++                                extractor.advance()
++                            }
++                        }
++                    }
++                }
++
++                val outIndex = created.dequeueOutputBuffer(info, 10_000)
++                if (outIndex == MediaCodec.INFO_OUTPUT_FORMAT_CHANGED) {
++                    val outFormat = created.outputFormat
++                    val rate = if (outFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
++                        outFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
++                    } else {
++                        inputRate
++                    }
++                    val channels = if (outFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
++                        outFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
++                    } else {
++                        inputChannels
++                    }
++                    if (rate != inputRate || channels != inputChannels) {
++                        inputRate = rate
++                        inputChannels = channels
++                        resampler = PcmResampler(rate, channels, TARGET_RATE, output)
++                    }
++                } else if (outIndex >= 0) {
++                    val buffer = created.getOutputBuffer(outIndex)
++                    if (buffer != null && info.size > 0) {
++                        buffer.position(info.offset)
++                        buffer.limit(info.offset + info.size)
++                        val chunk = ByteArray(info.size)
++                        buffer.get(chunk)
++                        resampler.feed(chunk)
++                    }
++                    created.releaseOutputBuffer(outIndex, false)
++                    if ((info.flags and MediaCodec.BUFFER_FLAG_END_OF_STREAM) != 0) {
++                        outputDone = true
++                    }
++                }
++            }
++
++            resampler.finish()
++            output.flush()
++            output.close()
++            sink = null
++            if (pcm.length() == 0L) {
++                throw IOException("the recording had no sound in it")
++            }
++            return pcm
++        } catch (error: Exception) {
++            target?.delete()
++            throw error
++        } finally {
++            try {
++                sink?.close()
++            } catch (_: Exception) {
++            }
++            if (codec != null) {
++                try {
++                    codec.stop()
++                } catch (_: Exception) {
++                }
++                try {
++                    codec.release()
++                } catch (_: Exception) {
++                }
++            }
++            extractor.release()
++        }
++    }
++
++    /**
++     * Turns decoded PCM into the 16 kHz mono 16-bit stream the recogniser is
++     * told to expect: channels are averaged down to one, and the rate is
++     * changed by linear interpolation.
++     */
++    private class PcmResampler(
++        inputRate: Int,
++        inputChannels: Int,
++        outputRate: Int,
++        private val sink: FileOutputStream,
++    ) {
++        private val channels = if (inputChannels < 1) 1 else inputChannels
++        private val step = inputRate.toDouble() / outputRate.toDouble()
++        private var previous = 0.0
++        private var started = false
++        private var position = 0.0
++        private val buffer = ByteArray(4096)
++        private var length = 0
++
++        fun feed(chunk: ByteArray) {
++            val frameBytes = 2 * channels
++            var offset = 0
++            while (offset + frameBytes <= chunk.size) {
++                var sum = 0
++                var channel = 0
++                while (channel < channels) {
++                    val low = chunk[offset + channel * 2].toInt() and 0xFF
++                    val high = chunk[offset + channel * 2 + 1].toInt()
++                    sum += ((high shl 8) or low).toShort().toInt()
++                    channel++
++                }
++                val mono = sum.toDouble() / channels
++                if (started) {
++                    while (position < 1.0) {
++                        write(previous + (mono - previous) * position)
++                        position += step
++                    }
++                    position -= 1.0
++                }
++                previous = mono
++                started = true
++                offset += frameBytes
++            }
++        }
++
++        fun finish() {
++            flush()
++        }
++
++        private fun write(value: Double) {
++            val sample = value.roundToInt().coerceIn(-32768, 32767)
++            if (length + 2 > buffer.size) flush()
++            buffer[length] = (sample and 0xFF).toByte()
++            buffer[length + 1] = ((sample shr 8) and 0xFF).toByte()
++            length += 2
++        }
++
++        private fun flush() {
++            if (length == 0) return
++            sink.write(buffer, 0, length)
++            length = 0
++        }
++    }
++
++    private fun unsupportedMessage(reason: String): String = when (reason) {
++        "androidVersion" -> "Transcribing a saved recording needs Android 13 or newer"
++        "noRecognizer" -> "This phone has no speech recogniser that can read a recording"
++        else -> "Transcribing a saved recording is not available on this phone"
++    }
++
++    companion object {
++        const val CHANNEL = "com.ahmedshaban.voicenotesflutter/audio_file_transcribe"
++
++        private const val TARGET_RATE = 16000
++        private const val DECODE_TIMEOUT_MS = 120_000L
++
++        // RecognizerIntent.EXTRA_AUDIO_SOURCE and its three companions, added
++        // in Android 13. Spelled out so the app does not need the newer SDK to
++        // compile; the values are the platform's own.
++        private const val EXTRA_AUDIO_SOURCE = "android.speech.extra.AUDIO_SOURCE"
++        private const val EXTRA_AUDIO_SOURCE_CHANNEL_COUNT =
++            "android.speech.extra.AUDIO_SOURCE_CHANNEL_COUNT"
++        private const val EXTRA_AUDIO_SOURCE_ENCODING = "android.speech.extra.AUDIO_SOURCE_ENCODING"
++        private const val EXTRA_AUDIO_SOURCE_SAMPLING_RATE =
++            "android.speech.extra.AUDIO_SOURCE_SAMPLING_RATE"
++
++        private fun failed(code: String, message: String): Map<String, Any?> =
++            mapOf<String, Any?>("ok" to false, "text" to null, "code" to code, "message" to message)
++    }
++}
+diff --git a/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/MainActivity.kt b/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/MainActivity.kt
+index 852c1ee..af3991f 100644
+--- a/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/MainActivity.kt
++++ b/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/MainActivity.kt
+@@ -1,5 +1,21 @@
+ package com.ahmedshaban.voicenotesflutter
+ 
+ import io.flutter.embedding.android.FlutterActivity
++import io.flutter.embedding.engine.FlutterEngine
+ 
+-class MainActivity : FlutterActivity()
++class MainActivity : FlutterActivity() {
++    private var transcriber: AudioFileTranscriber? = null
++
++    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
++        super.configureFlutterEngine(flutterEngine)
++        val created = AudioFileTranscriber(applicationContext)
++        created.register(flutterEngine.dartExecutor.binaryMessenger)
++        transcriber = created
++    }
++
++    override fun onDestroy() {
++        transcriber?.dispose()
++        transcriber = null
++        super.onDestroy()
++    }
++}
+diff --git a/lib/app.dart b/lib/app.dart
+index d3f2dd9..679a6fb 100644
+--- a/lib/app.dart
++++ b/lib/app.dart
+@@ -5,6 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
+ 
+ import 'screens/notes_page.dart';
+ import 'services/audio_service.dart';
++import 'services/file_transcription_service.dart';
+ import 'services/speech_service.dart';
+ import 'state/notes_controller.dart';
+ import 'theme/app_theme.dart';
+@@ -16,12 +17,14 @@ class VoiceNotesApp extends StatelessWidget {
+     this.speechService,
+     this.recorder,
+     this.player,
++    this.transcriber,
+   });
+ 
+   final NotesController controller;
+   final SpeechService? speechService;
+   final AudioRecorderService? recorder;
+   final AudioPlayerService? player;
++  final FileTranscriptionService? transcriber;
+ 
+   @override
+   Widget build(BuildContext context) {
+@@ -47,6 +50,7 @@ class VoiceNotesApp extends StatelessWidget {
+             speechService: speechService,
+             recorder: recorder,
+             player: player,
++            transcriber: transcriber,
+           ),
+         );
+       },
+diff --git a/lib/screens/notes_page.dart b/lib/screens/notes_page.dart
+index 415a554..97a179c 100644
+--- a/lib/screens/notes_page.dart
++++ b/lib/screens/notes_page.dart
+@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
+ 
+ import '../services/audio_service.dart';
+ import '../services/backup_service.dart';
++import '../services/file_transcription_service.dart';
+ import '../services/speech_service.dart';
+ import '../state/notes_controller.dart';
+ import '../theme/app_theme.dart';
+@@ -19,12 +20,14 @@ class NotesPage extends StatefulWidget {
+     this.backupService = const BackupService(),
+     this.recorder,
+     this.player,
++    this.transcriber,
+   });
+ 
+   final NotesController controller;
+   final SpeechService? speechService;
+   final AudioRecorderService? recorder;
+   final AudioPlayerService? player;
++  final FileTranscriptionService? transcriber;
+   final BackupService backupService;
+ 
+   @override
+@@ -148,6 +151,7 @@ class _NotesPageState extends State<NotesPage> {
+                     onBack: wide ? null : () => widget.controller.select(null),
+                     recorder: widget.recorder,
+                     player: widget.player,
++                    transcriber: widget.transcriber,
+                   );
+ 
+             return PopScope(
+diff --git a/lib/services/file_transcription_service.dart b/lib/services/file_transcription_service.dart
+new file mode 100644
+index 0000000..1581934
+--- /dev/null
++++ b/lib/services/file_transcription_service.dart
+@@ -0,0 +1,138 @@
++import 'dart:async';
++
++import 'package:flutter/foundation.dart';
++import 'package:flutter/services.dart';
++
++/// Whether this phone can turn a saved recording into words at all.
++///
++/// The native side answers with a reason, so the panel can say exactly what is
++/// missing instead of offering a button that fails later.
++@immutable
++class TranscribeSupport {
++  const TranscribeSupport._(this.available, this.reason);
++
++  const TranscribeSupport.supported() : this._(true, null);
++
++  const TranscribeSupport.unavailable(String reason) : this._(false, reason);
++
++  final bool available;
++
++  /// `androidVersion` on a phone older than Android 13, `noRecognizer` when no
++  /// speech service is installed, `plugin` when the native side is not there.
++  final String? reason;
++
++  /// The line the panel shows on a phone that cannot read a recording.
++  String get message {
++    switch (reason) {
++      case 'androidVersion':
++        return 'Transcribing a saved recording needs Android 13 or newer. '
++            'This phone cannot read one.';
++      case 'noRecognizer':
++        return 'This phone has no speech recogniser that can read a recording. '
++            'Enable Google speech services, then reopen the note.';
++      default:
++        return 'Transcribing a saved recording is not available on this phone.';
++    }
++  }
++}
++
++/// What came of asking the phone to read one recording.
++///
++/// Either [text] holds the words, or [code] and [message] say why there are
++/// none. Nothing here is guessed: the message comes from the native side.
++@immutable
++class FileTranscriptionResult {
++  const FileTranscriptionResult.ready(String this.text) : code = null, message = '';
++
++  const FileTranscriptionResult.failed(String this.code, String this.message) : text = null;
++
++  final String? text;
++  final String? code;
++  final String message;
++
++  bool get ok => text != null;
++
++  /// Failures worth one more try: the recogniser was still closing a session,
++  /// or another app held it for a moment.
++  bool get isRetryable => code == 'session' || code == 'busy';
++}
++
++/// Reads a saved recording through Android's own speech recogniser, as a file.
++///
++/// Nothing is played out loud and the microphone is never opened: the clip is
++/// decoded to PCM and handed to the recogniser as an audio source, so
++/// headphones, Bluetooth, silent mode and a noisy room make no difference.
++class FileTranscriptionService {
++  FileTranscriptionService({MethodChannel channel = const MethodChannel(channelName)})
++      : _channel = channel;
++
++  static const String channelName =
++      'com.ahmedshaban.voicenotesflutter/audio_file_transcribe';
++
++  final MethodChannel _channel;
++
++  Future<TranscribeSupport>? _support;
++
++  /// Asks the phone once; the answer cannot change while the app is running.
++  Future<TranscribeSupport> support() => _support ??= _ask();
++
++  Future<TranscribeSupport> _ask() async {
++    try {
++      final answer = await _channel.invokeMapMethod<String, Object?>('isAvailable');
++      if (answer == null) return const TranscribeSupport.unavailable('unknown');
++      if (answer['available'] == true) return const TranscribeSupport.supported();
++      final reason = answer['reason'];
++      return TranscribeSupport.unavailable(reason is String ? reason : 'unknown');
++    } on MissingPluginException {
++      return const TranscribeSupport.unavailable('plugin');
++    } catch (_) {
++      return const TranscribeSupport.unavailable('unknown');
++    }
++  }
++
++  /// Asks the phone to read [path] and give back its words.
++  Future<FileTranscriptionResult> transcribe({
++    required String path,
++    String? localeId,
++  }) async {
++    try {
++      final answer = await _channel.invokeMapMethod<String, Object?>(
++        'transcribe',
++        <String, Object?>{'path': path, 'localeId': localeId},
++      );
++      if (answer == null) {
++        return const FileTranscriptionResult.failed(
++          'unknown',
++          'The recogniser gave no answer',
++        );
++      }
++      if (answer['ok'] == true) {
++        final text = answer['text'];
++        return FileTranscriptionResult.ready(text is String ? text : '');
++      }
++      final code = answer['code'];
++      final message = answer['message'];
++      return FileTranscriptionResult.failed(
++        code is String ? code : 'unknown',
++        message is String && message.trim().isNotEmpty
++            ? message.trim()
++            : 'Speech recognition failed',
++      );
++    } on MissingPluginException {
++      return const FileTranscriptionResult.failed(
++        'plugin',
++        'This phone cannot read a recording',
++      );
++    } on PlatformException catch (error) {
++      return FileTranscriptionResult.failed(
++        'platform',
++        'Speech recognition failed: ${error.message ?? error.code}',
++      );
++    } catch (error) {
++      return FileTranscriptionResult.failed(
++        'other',
++        'Speech recognition failed: $error',
++      );
++    }
++  }
++}
+diff --git a/lib/widgets/editor_pane.dart b/lib/widgets/editor_pane.dart
+index e14769b..53e81df 100644
+--- a/lib/widgets/editor_pane.dart
++++ b/lib/widgets/editor_pane.dart
+@@ -7,6 +7,7 @@ import 'package:speech_to_text/speech_recognition_result.dart';
+ import '../models/note.dart';
+ import '../models/recording.dart';
+ import '../services/audio_service.dart';
++import '../services/file_transcription_service.dart';
+ import '../services/speech_service.dart';
+ import '../state/notes_controller.dart';
+ import '../theme/app_theme.dart';
+@@ -33,6 +34,7 @@ class NoteEditor extends StatefulWidget {
+     this.onBack,
+     this.recorder,
+     this.player,
++    this.transcriber,
+   });
+ 
+   final Note note;
+@@ -45,6 +47,7 @@ class NoteEditor extends StatefulWidget {
+   /// Injected in tests; the app lets the editor build its own.
+   final AudioRecorderService? recorder;
+   final AudioPlayerService? player;
++  final FileTranscriptionService? transcriber;
+ 
+   @override
+   State<NoteEditor> createState() => _NoteEditorState();
+@@ -62,11 +65,14 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+   // which keeps the editor harmless in tests and on a phone with no mic.
+   AudioRecorderService? _recorderInstance;
+   AudioPlayerService? _playerInstance;
++  FileTranscriptionService? _transcriberInstance;
+ 
+   AudioRecorderService get _recorder =>
+       _recorderInstance ??= widget.recorder ?? AudioRecorderService();
+   AudioPlayerService get _player =>
+       _playerInstance ??= widget.player ?? AudioPlayerService();
++  FileTranscriptionService get _transcriber =>
++      _transcriberInstance ??= widget.transcriber ?? FileTranscriptionService();
+ 
+   /// The file the current dictation is being written to, if the recorder
+   /// managed to start. The Android recogniser owns the microphone, so this can
+@@ -93,20 +99,15 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+   Set<String> _missing = <String>{};
+ 
+   /// The hard deadline for one transcribe, armed before the first await, so no
+-  /// stalled plugin call can leave a row on "Working…" for ever.
++  /// stalled native call can leave a row on "Working…" for ever.
+   Timer? _transcribeWatchdog;
+ 
+-  /// True while a transcribe owns the recogniser, so a dropped session is
+-  /// reported on the row by the transcribe instead of ending dictation.
++  /// True while a transcribe is running: dictation cannot start on top of it,
++  /// and nothing it does is reported as a dictation failure.
+   bool _transcribing = false;
+ 
+-  /// The reason the recogniser gave up during the current transcribe.
+-  SpeechProblem? _transcribeProblem;
+-
+-  /// The window the recogniser listens while a clip plays out loud, and the
+-  /// await that ends it. Fields, not locals, so closing the editor ends it.
+-  Timer? _listenWindow;
+-  Completer<void>? _listenWindowDone;
++  /// Whether this phone can read a recording, and why not when it cannot.
++  TranscribeSupport? _transcribeSupport;
+ 
+   /// One clip load wins: an older, slower answer never blanks a newer one.
+   int _clipLoads = 0;
+@@ -149,6 +150,18 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     WidgetsBinding.instance.addObserver(this);
+     widget.controller.addListener(_onRecordingsChanged);
+     unawaited(_loadClips());
++    unawaited(_checkTranscribeSupport());
++  }
++
++  /// Asks the phone once whether it can read a recording. A phone that cannot
++  /// do it never offers the button, and the panel says why.
++  Future<void> _checkTranscribeSupport() async {
++    final support = await _transcriber.support();
++    if (!mounted) return;
++    setState(() {
++      _transcribeSupport = support;
++      _audioHint = support.available ? null : support.message;
++    });
+   }
+ 
+   /// Keeps the panel in step with the recordings the controller holds: a note
+@@ -198,7 +211,6 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     _restartTimer?.cancel();
+     _clipTicker?.cancel();
+     _transcribeWatchdog?.cancel();
+-    _closeListenWindow();
+     unawaited(widget.speech.cancel());
+     unawaited(_recorderInstance?.release());
+     unawaited(_playerInstance?.dispose());
+@@ -472,12 +484,12 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+ 
+   /// Adds the words of a recording to the note and keeps the audio where it is.
+   ///
+-  /// One route: the clip plays out loud and the phone's recogniser listens to
+-  /// the speaker through `speech_to_text`, the same stack dictation uses. There
+-  /// used to be a second route through a recogniser of the app's own, and on
+-  /// his phone that one recogniser broke the app's binding to the recognition
+-  /// service for the rest of the session: dictation then failed with
+-  /// ERROR_SERVER until the app was force-closed. One stack, nothing to poison.
++  /// The clip is handed to the phone's recogniser as a file. It is never played
++  /// out loud and the microphone is never opened: Android's recogniser takes
++  /// the audio session away from our own playback the moment it opens the mic,
++  /// which is why the old play-it-out-loud route went quiet after a fraction
++  /// of a second on his phone. Reading the file means headphones, Bluetooth,
++  /// silent mode and a noisy room make no difference.
+   ///
+   /// Nothing here deletes the recording, and nothing can leave the row
+   /// waiting: a watchdog armed before the first await always ends it with a
+@@ -485,25 +497,25 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+   Future<void> _transcribeClip(Recording recording) async {
+     if (_audioBusy) return;
+     final id = recording.id;
++    if (!await _ensureTranscribeSupport()) return;
++    if (!mounted) return;
+     final run = ++_transcribeRuns;
+     _transcribing = true;
+-    _transcribeProblem = null;
+     setState(() {
+       _audioBusy = true;
+       _busyId = id;
+       _audioHint = null;
+       _rowNotes.remove(id);
+-      _status = 'Opening the clip…';
++      _status = 'Preparing the recording…';
+       _statusIsError = false;
+       _interim = '';
+     });
+ 
+     // Armed before the first await, so nothing below (the file lookup, the
+-    // microphone hand-over, the player, the recogniser) can leave the row on
+-    // "Working…" without a reason.
++    // decode, the recogniser) can leave the row on "Working…" without a reason.
+     _transcribeWatchdog?.cancel();
+     _transcribeWatchdog = Timer(
+-      _listenBudget(recording) * 2 + const Duration(seconds: 12),
++      _transcribeBudget(recording),
+       () => _endTranscribe(
+         run,
+         id,
+@@ -521,10 +533,12 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+         _endTranscribe(run, id, problem, isError: true);
+         return;
+       }
++      // A clip that is still being written cannot be read, and dictation is
++      // not a thing to talk over.
+       if (_clipRecording) await _stopClip();
+       if (_wantsListening) await _stopDictation();
+       if (!mounted || run != _transcribeRuns) return;
+-      await _transcribeByPlaying(recording, path, run);
++      await _transcribeFromFile(recording, path, run);
+     } catch (error) {
+       if (!mounted || run != _transcribeRuns) return;
+       _endTranscribe(
+@@ -552,6 +566,20 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     }
+   }
+ 
++  /// Asks the phone whether it can read a recording, and says on the row when
++  /// it cannot. False means the transcribe must not start.
++  Future<bool> _ensureTranscribeSupport() async {
++    final known = _transcribeSupport;
++    if (known != null && known.available) return true;
++    final support = await _transcriber.support();
++    if (!mounted) return false;
++    setState(() {
++      _transcribeSupport = support;
++      if (!support.available) _audioHint = support.message;
++    });
++    return support.available;
++  }
++
+   /// Said at the end of every failed transcribe.
+   static const String _kKept =
+       ' Nothing was transcribed. Your recording is still here.';
+@@ -562,11 +590,11 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     _transcribing = false;
+     _transcribeWatchdog?.cancel();
+     _transcribeWatchdog = null;
+-    _closeListenWindow();
+     _wantsListening = false;
+     _restartTimer?.cancel();
++    // The microphone is not part of reading a file, but a dictation that was
++    // still closing must not keep it.
+     unawaited(widget.speech.cancel());
+-    unawaited(_player.stop());
+     if (!mounted) return;
+     setState(() {
+       _audioBusy = false;
+@@ -577,33 +605,13 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+       _status = isError ? null : message;
+       _statusIsError = false;
+       _rowNotes[id] = message;
+-      _playingId = null;
+-    });
+-  }
+-
+-  /// How long the recogniser listens while the clip plays out loud.
+-  static Duration _listenBudget(Recording recording) =>
+-      Duration(milliseconds: (recording.durationMs + 4000).clamp(5000, 120000));
+-
+-  /// Opens the listening window and returns the future that ends it.
+-  Future<void> _waitForListenWindow(Duration window) {
+-    _closeListenWindow();
+-    final done = Completer<void>();
+-    _listenWindowDone = done;
+-    _listenWindow = Timer(window, () {
+-      if (!done.isCompleted) done.complete();
+     });
+-    return done.future;
+   }
+ 
+-  /// Ends the listening window now, whatever stage it reached.
+-  void _closeListenWindow() {
+-    _listenWindow?.cancel();
+-    _listenWindow = null;
+-    final done = _listenWindowDone;
+-    _listenWindowDone = null;
+-    if (done != null && !done.isCompleted) done.complete();
+-  }
++  /// How long one transcribe may take: reading a file is quicker than playing
++  /// it, but a long clip still takes a while to decode and recognise.
++  static Duration _transcribeBudget(Recording recording) =>
++      Duration(milliseconds: (recording.durationMs + 45000).clamp(60000, 240000));
+ 
+   void _phase(String text) {
+     if (!mounted) return;
+@@ -613,132 +621,53 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     });
+   }
+ 
+-  /// Plays the clip out loud and lets the one recogniser listen to it.
+-  ///
+-  /// Order matters: the player starts and must prove it is really playing
+-  /// (state playing and the play head moving) BEFORE the recogniser is
+-  /// opened. On his phone the recogniser, opened first, took the audio
+-  /// session and the player's play request never started. If playback cannot
+-  /// be confirmed the microphone is never opened.
+-  ///
+-  /// A dropped connection is retried once, a moment later.
+-  Future<void> _transcribeByPlaying(
++  /// Reads the file through the phone's recogniser and writes the words into
++  /// the note. A session the recogniser drops on its own is tried once more.
++  Future<void> _transcribeFromFile(
+     Recording recording,
+     String path,
+     int run,
+   ) async {
+-    // stop() keeps the source flagged as loaded but leaves the player idle, so
+-    // an idle player is loaded again.
+-    if (_loadedId != recording.id || !_player.hasSource || _player.isIdle) {
+-      _phase('Opening the clip…');
+-      final result = await _player.load(path, onChange: _onPlayerChanged);
+-      if (!mounted) return;
+-      if (!result.ok) {
+-        if (result.superseded) return;
+-        _endTranscribe(
+-          run,
+-          recording.id,
+-          '${result.error ?? 'That recording could not be played.'}$_kKept',
+-          isError: true,
+-        );
+-        return;
+-      }
+-      setState(() => _loadedId = recording.id);
+-    }
+     _closeSegment();
+-
+-    final before = _body.text;
+-    SpeechProblem? failure;
++    var result = const FileTranscriptionResult.failed('other', '');
+     for (var attempt = 1; attempt <= 2; attempt++) {
+       if (!mounted || run != _transcribeRuns) return;
+-      await _player.rewind();
+-      if (!mounted || run != _transcribeRuns) return;
+-
+-      // 1. Prove the clip plays out loud. No microphone yet.
+-      _phase('Checking it plays out loud…');
+-      final problem = await _player.play(
+-        confirmWindow: const Duration(milliseconds: 1800),
++      _phase(attempt == 1
++          ? 'Transcribing the recording…'
++          : 'Trying the recording once more…');
++      result = await _transcriber.transcribe(
++        path: path,
++        localeId: widget.controller.settings.localeId,
+       );
+       if (!mounted || run != _transcribeRuns) return;
+-      if (problem != null) {
+-        _endTranscribe(run, recording.id, '$problem$_kKept', isError: true);
+-        return;
+-      }
+-      setState(() => _playingId = _player.playing ? recording.id : null);
+-
+-      // 2. Only now open the recogniser, while the clip keeps playing.
+-      _transcribeProblem = null;
+-      _wantsListening = true;
+-      final done = _waitForListenWindow(_listenBudget(recording));
+-      var started = false;
+-      try {
+-        await _listenOnce().timeout(const Duration(seconds: 5));
+-        started = _listening;
+-      } on TimeoutException {
+-        started = false;
+-      }
+-      if (!mounted || run != _transcribeRuns) {
+-        _closeListenWindow();
+-        return;
+-      }
+-      if (!started) {
+-        _closeListenWindow();
+-        _wantsListening = false;
+-        failure = _transcribeProblem ??
+-            const SpeechProblem(
+-              SpeechProblemKind.unavailable,
+-              'The recogniser would not start',
+-            );
+-        break;
+-      }
+-      _phase(
+-        attempt == 1
+-            ? 'Playing it out loud. Keep the room quiet.'
+-            : 'Playing it out loud again. Keep the room quiet.',
+-      );
+-      // The recogniser hears the speaker, so stop once the clip has played out.
+-      await done;
+-      _closeListenWindow();
+-      _wantsListening = false;
+-      await _stopDictation();
+-      if (!mounted || run != _transcribeRuns) return;
+-      if (_body.text != before) {
+-        failure = null;
+-        break;
+-      }
+-      failure = _transcribeProblem;
+-      if (failure == null) {
+-        failure = const SpeechProblem(
+-          SpeechProblemKind.silence,
+-          'The recogniser heard no words',
+-        );
+-        break;
+-      }
+-      // A dropped connection, a recogniser that refused the session, or one
+-      // that was still busy can all be retried from a closed session.
+-      const retryable = <SpeechProblemKind>{
+-        SpeechProblemKind.server,
+-        SpeechProblemKind.session,
+-        SpeechProblemKind.busy,
+-      };
+-      if (!retryable.contains(failure.kind) || attempt == 2) break;
+-      _phase('The recogniser lost the session. Trying once more.');
++      if (result.ok || !result.isRetryable || attempt == 2) break;
+       await Future<void>.delayed(const Duration(milliseconds: 700));
++      if (!mounted || run != _transcribeRuns) return;
+     }
+ 
+-    if (!mounted || run != _transcribeRuns) return;
+-    if (failure == null) {
+-      setState(() {
+-        _playingId = null;
+-        _status = 'Transcribed from what the phone heard. The recording is '
+-            'still here.';
+-        _statusIsError = false;
+-      });
+-      widget.onMessage('Transcribed. The recording is still in the note.');
++    if (!result.ok) {
++      final reason = result.message.replaceFirst(RegExp(r'\.$'), '');
++      _endTranscribe(run, recording.id, '$reason.$_kKept', isError: true);
++      return;
++    }
++    final words = (result.text ?? '').trim();
++    if (words.isEmpty) {
++      _endTranscribe(
++        run,
++        recording.id,
++        'The recogniser heard no words in the recording.$_kKept',
++        isError: true,
++      );
+       return;
+     }
+-    final reason = failure.message.replaceFirst(RegExp(r'\.$'), '');
+-    _endTranscribe(run, recording.id, '$reason.$_kKept', isError: true);
++    _writeSegment(words);
++    _closeSegment();
++    _endTranscribe(
++      run,
++      recording.id,
++      'Transcribed from the recording. The audio is still here.',
++    );
++    widget.onMessage('Transcribed. The recording is still in the note.');
+   }
+ 
+   /// Keeps the audio of the dictation that is starting. The recogniser owns the
+@@ -945,8 +874,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     if (!mounted || session != _session) return;
+     if (problem.isSilence) {
+       _closeSegment();
+-      // A pause inside the clip is not a failure: keep listening until the
+-      // listening window closes.
++      // A pause is not a failure: keep listening until he stops.
+       if (_transcribing) return;
+       _silentRestarts++;
+       if (_wantsListening && _silentRestarts <= 3) {
+@@ -956,12 +884,10 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+       }
+       return;
+     }
+-    // A transcribe decides for itself what to say and whether to try once
+-    // more, so record the reason and let its flow report it.
++    // A transcribe reads a file and never opens the recogniser, so a session
++    // that was closing as it started must not be reported on the row.
+     if (_transcribing) {
+-      _transcribeProblem = problem;
+       _closeSegment();
+-      _closeListenWindow();
+       return;
+     }
+     unawaited(_stopDictation(status: problem.message, isError: true));
+@@ -1124,6 +1050,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+           notes: _rowNotes,
+           missing: _missing,
+           hint: _audioHint,
++          canTranscribe: _transcribeSupport?.available ?? false,
+           onRecord: () => unawaited(_startClip()),
+           onStopRecording: () => unawaited(_stopClip()),
+           onPlay: (recording) => unawaited(_togglePlayback(recording)),
+diff --git a/lib/widgets/recordings_panel.dart b/lib/widgets/recordings_panel.dart
+index 3d8c2a0..b46d4af 100644
+--- a/lib/widgets/recordings_panel.dart
++++ b/lib/widgets/recordings_panel.dart
+@@ -34,6 +34,7 @@ class RecordingsPanel extends StatelessWidget {
+     this.notes = const <String, String>{},
+     this.missing = const <String>{},
+     this.hint,
++    this.canTranscribe = true,
+     this.maxListHeight = 184,
+   });
+ 
+@@ -69,6 +70,10 @@ class RecordingsPanel extends StatelessWidget {
+ 
+   /// One short line about how transcribing works on this phone.
+   final String? hint;
++
++  /// Whether this phone can read a recording at all. A phone that cannot gets
++  /// no Transcribe button, only the line in [hint] saying why.
++  final bool canTranscribe;
+   final double maxListHeight;
+ 
+   @override
+@@ -153,6 +158,7 @@ class RecordingsPanel extends StatelessWidget {
+                         : Duration(milliseconds: recording.durationMs),
+                     busy: busyId == recording.id,
+                     missing: missing.contains(recording.id),
++                    showTranscribe: canTranscribe,
+                     note: notes[recording.id],
+                     onPlay: () => onPlay(recording),
+                     onTranscribe: () => onTranscribe(recording),
+@@ -188,6 +194,7 @@ class _ClipRow extends StatelessWidget {
+     required this.total,
+     required this.busy,
+     required this.missing,
++    required this.showTranscribe,
+     required this.note,
+     required this.onPlay,
+     required this.onTranscribe,
+@@ -200,6 +207,7 @@ class _ClipRow extends StatelessWidget {
+   final Duration total;
+   final bool busy;
+   final bool missing;
++  final bool showTranscribe;
+   final String? note;
+   final VoidCallback onPlay;
+   final VoidCallback onTranscribe;
+@@ -248,18 +256,19 @@ class _ClipRow extends StatelessWidget {
+                   ],
+                 ),
+               ),
+-              TextButton(
+-                key: ValueKey<String>('clip-transcribe-$id'),
+-                onPressed: busy ? null : onTranscribe,
+-                style: TextButton.styleFrom(
+-                  foregroundColor: colors.accent,
+-                  padding: const EdgeInsets.symmetric(horizontal: 8),
+-                  minimumSize: const Size(0, 32),
+-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+-                  textStyle: AppText.button(colors).copyWith(fontSize: 12.5),
++              if (showTranscribe)
++                TextButton(
++                  key: ValueKey<String>('clip-transcribe-$id'),
++                  onPressed: busy ? null : onTranscribe,
++                  style: TextButton.styleFrom(
++                    foregroundColor: colors.accent,
++                    padding: const EdgeInsets.symmetric(horizontal: 8),
++                    minimumSize: const Size(0, 32),
++                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
++                    textStyle: AppText.button(colors).copyWith(fontSize: 12.5),
++                  ),
++                  child: Text(busy ? 'Working…' : 'Transcribe'),
+                 ),
+-                child: Text(busy ? 'Working…' : 'Transcribe'),
+-              ),
+               IconButton(
+                 key: ValueKey<String>('clip-delete-$id'),
+                 onPressed: busy ? null : onDelete,
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 1084f37..b24794d 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: voicenotesflutter
+ description: "Voice Notes — dictate, write and keep notes on this device."
+ publish_to: 'none'
+-version: 1.0.12+13
++version: 1.0.13+14
+ 
+ environment:
+   sdk: ^3.14.2
+diff --git a/test/audio_test.dart b/test/audio_test.dart
+index 861a299..01524da 100644
+--- a/test/audio_test.dart
++++ b/test/audio_test.dart
+@@ -11,6 +11,7 @@ import 'package:voicenotesflutter/models/note.dart';
+ import 'package:voicenotesflutter/models/recording.dart';
+ import 'package:voicenotesflutter/services/audio_service.dart';
+ import 'package:voicenotesflutter/services/backup_service.dart';
++import 'package:voicenotesflutter/services/file_transcription_service.dart';
+ import 'package:voicenotesflutter/services/speech_service.dart';
+ import 'package:voicenotesflutter/state/notes_controller.dart';
+ 
+@@ -121,14 +122,39 @@ class FakePlayer extends AudioPlayerService {
+   Future<void> dispose() async {}
+ }
+ 
+-/// A player whose play() never answers: the transcribe must still end.
+-class HangingPlayer extends FakePlayer {
++/// A phone whose recogniser answers on demand, so a test can decide what a
++/// transcribe of a saved recording returns and when.
++class ScriptedTranscriber extends FileTranscriptionService {
++  ScriptedTranscriber({this.available = true, this.reason});
++
++  final bool available;
++  final String? reason;
++
++  /// Every file the editor asked about, in order.
++  final List<String> asked = <String>[];
++  int calls = 0;
++
++  /// When set, a call waits for it instead of answering straight away.
++  Completer<FileTranscriptionResult>? pending;
++
++  FileTranscriptionResult answer =
++      const FileTranscriptionResult.ready('words from the file');
++
+   @override
+-  Future<String?> play({
+-    Duration confirmWindow = const Duration(milliseconds: 2500),
+-  }) {
+-    plays++;
+-    return Completer<String?>().future;
++  Future<TranscribeSupport> support() async => available
++      ? const TranscribeSupport.supported()
++      : TranscribeSupport.unavailable(reason ?? 'androidVersion');
++
++  @override
++  Future<FileTranscriptionResult> transcribe({
++    required String path,
++    String? localeId,
++  }) async {
++    calls++;
++    asked.add(path);
++    final waiting = pending;
++    if (waiting != null) return waiting.future;
++    return answer;
+   }
+ }
+ 
+@@ -375,6 +401,7 @@ void main() {
+       FakePlayer? player,
+       FakeRecorder? recorder,
+       ScriptedSpeech? speech,
++      ScriptedTranscriber? transcriber,
+       MemoryRecordingsRepository? repository,
+       String body = '',
+     }) async {
+@@ -409,6 +436,7 @@ void main() {
+           speechService: speech ?? ScriptedSpeech(),
+           recorder: recorder ?? FakeRecorder(),
+           player: player ?? FakePlayer(),
++          transcriber: transcriber ?? ScriptedTranscriber(),
+         ),
+       );
+       await tester.pumpAndSettle();
+@@ -580,15 +608,17 @@ void main() {
+       controller.dispose();
+     });
+ 
+-    testWidgets('transcribe plays the clip out loud and keeps the words',
+-        (tester) async {
++    testWidgets('transcribe reads the file and keeps the words', (tester) async {
+       final player = FakePlayer();
+       final speech = ScriptedSpeech();
++      final transcriber = ScriptedTranscriber()
++        ..answer = const FileTranscriptionResult.ready('words read from the file');
+       final controller = await openNote(
+         tester,
+         recordings: <Recording>[clip('r1', 'seed', ms: 400)],
+         player: player,
+         speech: speech,
++        transcriber: transcriber,
+         body: 'keep this',
+       );
+       final noteId = controller.notes.single.id;
+@@ -599,163 +629,68 @@ void main() {
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 50));
+ 
+-      // One recogniser, the phone's own: the clip plays out loud beside it.
+-      expect(speech.starts, 1);
+-      expect(player.plays, 1);
+-      expect(find.textContaining('Playing the recording out loud'), findsOneWidget);
++      // The clip is read as a file: the microphone is never opened and the
++      // speaker is never used.
++      expect(transcriber.calls, 1);
++      expect(transcriber.asked.single, endsWith('r2.m4a'));
++      expect(speech.starts, 0);
++      expect(player.plays, 0);
++      expect(find.textContaining('Transcribing the recording'), findsOneWidget);
+ 
+-      speech.say('words it heard from the speaker');
+-      await tester.pump();
+-      // The clip plays out, then the session closes.
+-      await tester.pump(const Duration(seconds: 6));
+-      await tester.pump();
++      await tester.pumpAndSettle();
+ 
+       final body = controller.notes.single.body;
+       expect(body, contains('keep this'));
+-      expect(body, contains('words it heard from the speaker'));
++      expect(body, contains('words read from the file'));
+       // The audio stayed exactly where it was.
+       expect(controller.recordings.map((r) => r.id), contains('r2'));
+       expect(find.text('Working…'), findsNothing);
+       controller.dispose();
+     });
+ 
+-    testWidgets('a dropped connection is retried once', (tester) async {
+-      final player = FakePlayer();
+-      final speech = ScriptedSpeech();
+-      final controller = await openNote(
+-        tester,
+-        recordings: <Recording>[clip('r1', 'seed', ms: 400)],
+-        player: player,
+-        speech: speech,
+-        body: 'keep this',
+-      );
+-
+-      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+-      await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 50));
+-      expect(speech.starts, 1);
+-
+-      // Exactly what his phone showed: the service drops the session.
+-      speech.fail(const SpeechProblem(
+-        SpeechProblemKind.server,
+-        'The speech service dropped its connection',
+-      ));
+-      await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 800));
+-      expect(speech.starts, 2);
+-
+-      speech.say('words from the second try');
+-      await tester.pump();
+-      await tester.pump(const Duration(seconds: 6));
+-      await tester.pump();
+-
+-      expect(controller.notes.single.body, contains('words from the second try'));
+-      expect(controller.recordings.map((r) => r.id), contains('r1'));
+-      controller.dispose();
+-    });
+-
+-    testWidgets('a recogniser that keeps dropping says so on the row',
++    testWidgets('a session the recogniser dropped is retried once',
+         (tester) async {
+-      final player = FakePlayer();
+-      final speech = ScriptedSpeech();
++      final transcriber = ScriptedTranscriber()
++        ..answer = const FileTranscriptionResult.failed(
++          'session',
++          'The recogniser dropped the session before it started',
++        );
+       final controller = await openNote(
+         tester,
+         recordings: <Recording>[clip('r1', 'seed', ms: 400)],
+-        player: player,
+-        speech: speech,
++        transcriber: transcriber,
+         body: 'keep this',
+       );
+ 
+       await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+       await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 50));
+-      speech.fail(const SpeechProblem(
+-        SpeechProblemKind.server,
+-        'The speech service dropped its connection',
+-      ));
+-      await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 800));
+-      speech.fail(const SpeechProblem(
+-        SpeechProblemKind.server,
+-        'The speech service dropped its connection',
+-      ));
+-      await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 100));
++      await tester.pump(const Duration(milliseconds: 900));
++      await tester.pumpAndSettle();
+ 
+-      expect(find.textContaining('dropped its connection'), findsWidgets);
++      // One retry, then the reason goes on the row and nothing is left working.
++      expect(transcriber.calls, 2);
++      expect(find.textContaining('dropped the session'), findsWidgets);
++      expect(find.textContaining('Nothing was transcribed'), findsOneWidget);
+       expect(find.text('Working…'), findsNothing);
+-      // The audio is still there, and the row can still play it.
+       expect(controller.recordings.map((r) => r.id), contains('r1'));
+-      expect(find.byKey(const ValueKey<String>('clip-play-r1')), findsOneWidget);
++      expect(controller.notes.single.body, 'keep this');
+       controller.dispose();
+     });
+ 
+-    testWidgets('a session the recogniser ends itself keeps the transcribe going',
++    testWidgets('a phone that cannot read a recording is never offered the button',
+         (tester) async {
+-      final speech = ScriptedSpeech();
+-      final controller = await openNote(
+-        tester,
+-        recordings: <Recording>[clip('r1', 'seed', ms: 400)],
+-        speech: speech,
+-        body: 'keep this',
++      final transcriber = ScriptedTranscriber(
++        available: false,
++        reason: 'androidVersion',
+       );
+-
+-      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+-      await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 50));
+-      expect(speech.starts, 1);
+-
+-      // Android ends a recogniser session after a pause, in the middle of the
+-      // clip. The transcribe picks the session back up instead of giving up,
+-      // and it does not blame the microphone for it.
+-      speech.endedByPhone();
+-      await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 500));
+-      expect(speech.starts, 2);
+-      expect(find.textContaining('microphone is not available'), findsNothing);
+-
+-      speech.say('words from the second session');
+-      await tester.pump();
+-      await tester.pump(const Duration(seconds: 6));
+-      await tester.pump();
+-
+-      expect(controller.notes.single.body, contains('words from the second session'));
+-      expect(controller.recordings.map((r) => r.id), contains('r1'));
+-      controller.dispose();
+-    });
+-
+-    testWidgets('a recogniser that refused the session is retried once',
+-        (tester) async {
+-      final speech = ScriptedSpeech();
+       final controller = await openNote(
+         tester,
+         recordings: <Recording>[clip('r1', 'seed', ms: 400)],
+-        speech: speech,
+-        body: 'keep this',
++        transcriber: transcriber,
+       );
+ 
+-      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+-      await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 50));
+-      expect(speech.starts, 1);
+-
+-      // What his phone reported: Android ERROR_CLIENT, which our own words
+-      // used to print as "the microphone is not available".
+-      speech.fail(const SpeechProblem(
+-        SpeechProblemKind.session,
+-        'The recogniser dropped the session before it started',
+-      ));
+-      await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 800));
+-      expect(speech.starts, 2);
+-
+-      speech.say('words from the retry');
+-      await tester.pump();
+-      await tester.pump(const Duration(seconds: 6));
+-      await tester.pump();
+-
+-      expect(controller.notes.single.body, contains('words from the retry'));
+-      expect(find.textContaining('microphone is not available'), findsNothing);
++      expect(find.byKey(const ValueKey<String>('clip-transcribe-r1')), findsNothing);
++      expect(find.textContaining('needs Android 13'), findsOneWidget);
+       controller.dispose();
+     });
+ 
+@@ -799,36 +734,14 @@ void main() {
+       controller.dispose();
+     });
+ 
+-    testWidgets('when the clip does not play the microphone is never opened',
+-        (tester) async {
+-      final player = FakePlayer()
+-        ..playProblem = 'The clip did not start playing, so the phone heard nothing.';
+-      final speech = ScriptedSpeech();
+-      final controller = await openNote(
+-        tester,
+-        recordings: <Recording>[clip('r1', 'seed')],
+-        player: player,
+-        speech: speech,
+-        body: 'keep this',
+-      );
+-
+-      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+-      await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 100));
+-
+-      expect(speech.starts, 0);
+-      expect(find.text('Working…'), findsNothing);
+-      expect(find.textContaining('Nothing was transcribed'), findsOneWidget);
+-      expect(controller.notes.single.body, 'keep this');
+-      controller.dispose();
+-    });
+-
+     testWidgets('a transcribe that never answers ends with a reason',
+         (tester) async {
++      final transcriber = ScriptedTranscriber()
++        ..pending = Completer<FileTranscriptionResult>();
+       final controller = await openNote(
+         tester,
+         recordings: <Recording>[clip('r1', 'seed')],
+-        player: HangingPlayer(),
++        transcriber: transcriber,
+       );
+ 
+       await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+@@ -838,7 +751,7 @@ void main() {
+ 
+       // The watchdog is armed before the first await, so the row cannot stay
+       // on Working for ever even though the phone never answers.
+-      await tester.pump(const Duration(seconds: 40));
++      await tester.pump(const Duration(seconds: 70));
+       await tester.pump();
+ 
+       expect(find.text('Working…'), findsNothing);
+@@ -868,30 +781,28 @@ void main() {
+     testWidgets('a failed transcribe leaves the row able to play',
+         (tester) async {
+       final player = FakePlayer();
+-      final speech = ScriptedSpeech();
++      final transcriber = ScriptedTranscriber()
++        ..answer = const FileTranscriptionResult.failed(
++          'audio',
++          'The recogniser could not read the audio in this recording',
++        );
+       final controller = await openNote(
+         tester,
+         recordings: <Recording>[clip('r1', 'seed')],
+         player: player,
+-        speech: speech,
++        transcriber: transcriber,
+       );
+ 
+       await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+-      await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 50));
+-      speech.fail(const SpeechProblem(
+-        SpeechProblemKind.audio,
+-        'The microphone is not available',
+-      ));
+-      await tester.pump();
+-      await tester.pump(const Duration(milliseconds: 100));
+-      expect(player.plays, greaterThanOrEqualTo(1));
+-      expect(find.textContaining('The microphone is not available'), findsWidgets);
++      await tester.pumpAndSettle();
+ 
+-      // Stopping the player at the end of the transcribe must not unload the
+-      // file: the play button has to work on the next tap.
++      expect(find.textContaining('could not read the audio'), findsWidgets);
++      expect(find.text('Working…'), findsNothing);
++
++      // The transcribe never touched the player, so the row still plays.
+       await tester.tap(find.byKey(const ValueKey<String>('clip-play-r1')));
+       await tester.pumpAndSettle();
++      expect(player.plays, 1);
+       expect(find.textContaining('Nothing is loaded'), findsNothing);
+       controller.dispose();
+     });
