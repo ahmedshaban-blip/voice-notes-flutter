@@ -1,0 +1,335 @@
+voice-notes 1.0.15 patch file (apply with git apply)
+diff --git a/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/AudioFileTranscriber.kt b/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/AudioFileTranscriber.kt
+index ca45e45..542d74c 100644
+--- a/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/AudioFileTranscriber.kt
++++ b/android/app/src/main/kotlin/com/ahmedshaban/voicenotesflutter/AudioFileTranscriber.kt
+@@ -27,23 +27,25 @@ import java.io.FileOutputStream
+ import java.io.IOException
+ import java.util.Locale
+ import java.util.concurrent.Executors
+-import kotlin.math.roundToInt
+ 
+ /**
+  * Turns a saved recording into words by handing the audio to Android's own
+  * speech recogniser as a file.
+  *
+- * The clip is decoded to 16 kHz mono PCM in the app's cache, and the open file
+- * descriptor is passed in `RecognizerIntent.EXTRA_AUDIO_SOURCE` (Android 13 and
+- * newer). The recogniser should read that file instead of opening the
+- * microphone, so headphones, Bluetooth, silent mode and a noisy room make no
+- * difference, and nothing is played out loud.
++ * The clip is decoded to PCM in the app's cache, in exactly the rate, channel
++ * count and sample encoding the decoder produced, and the open file descriptor
++ * is passed in `RecognizerIntent.EXTRA_AUDIO_SOURCE` (Android 13 and newer)
++ * together with those same three values. The bytes are never resampled or mixed
++ * down: a resampler that keeps the right duration but smears the waveform gives
++ * the recogniser audio it cannot turn into words. The recogniser reads that file
++ * instead of opening the microphone, so headphones, Bluetooth, silent mode and a
++ * noisy room make no difference, and nothing is played out loud.
+  *
+  * This build is instrumented: every failure carries the decoded PCM size, the
+- * recogniser's error name and code, how long the session lasted, and whether a
+- * microphone was in use while it ran. That is what tells a silent fall-back to
+- * the microphone apart from audio the recogniser could not use. The same facts
+- * go to logcat under [TAG].
++ * decoder's real output format, the values declared to the recogniser, the
++ * language it was given, the recogniser's error name and code, how long the
++ * session lasted, and whether a microphone was in use while it ran. The same
++ * facts go to logcat under [TAG].
+  */
+ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodCallHandler {
+ 
+@@ -71,6 +73,14 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+     private var startedAt = 0L
+     private var micSample = "not sampled"
+ 
++    /** The decoder's real output format, written to the file unchanged. */
++    private var audioRate = 16000
++    private var audioChannels = 1
++    private var audioEncoding = AudioFormat.ENCODING_PCM_16BIT
++
++    /** The language handed to the recogniser; null means it was never set. */
++    private var audioLocale: String? = null
++
+     /** What the recogniser reported, with the time each callback arrived. */
+     private val timeline = StringBuilder()
+ 
+@@ -189,8 +199,8 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+                         mine,
+                         failed(
+                             "empty",
+-                            "The decoded audio is empty: 0 bytes of PCM at 16 kHz mono " +
+-                                "16-bit, so there was nothing for the recogniser to read",
++                            "The decoded audio is empty: 0 bytes of PCM, so there was " +
++                                "nothing for the recogniser to read",
+                         ),
+                     )
+                     return@post
+@@ -291,12 +301,24 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+         // The file replaces the microphone: the recogniser reads these samples
+         // instead of opening the mic, and never asks for the speaker.
+         intent.putExtra(EXTRA_AUDIO_SOURCE, descriptor)
+-        intent.putExtra(EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, 1)
+-        intent.putExtra(EXTRA_AUDIO_SOURCE_ENCODING, AudioFormat.ENCODING_PCM_16BIT)
+-        intent.putExtra(EXTRA_AUDIO_SOURCE_SAMPLING_RATE, TARGET_RATE)
+-        if (!localeId.isNullOrBlank()) {
+-            intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, localeId)
++        intent.putExtra(EXTRA_AUDIO_SOURCE_CHANNEL_COUNT, audioChannels)
++        intent.putExtra(EXTRA_AUDIO_SOURCE_ENCODING, audioEncoding)
++        intent.putExtra(EXTRA_AUDIO_SOURCE_SAMPLING_RATE, audioRate)
++        // The recogniser has to be told which language to listen for. Left out,
++        // it falls back to the phone's default, and Arabic audio then comes back
++        // as a scrap of speech followed by no words.
++        val language = if (localeId.isNullOrBlank()) {
++            Locale.getDefault().toLanguageTag()
++        } else {
++            localeId
+         }
++        audioLocale = language
++        intent.putExtra(RecognizerIntent.EXTRA_LANGUAGE, language)
++        Log.i(
++            TAG,
++            "audio source: rate=$audioRate channels=$audioChannels encoding=$audioEncoding " +
++                "language=$language",
++        )
+ 
+         try {
+             created.startListening(intent)
+@@ -316,7 +338,12 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+         micProbe = probe
+         mainHandler.postDelayed(probe, 500)
+ 
+-        val lengthMs = pcm.length() * 1000L / (2L * TARGET_RATE)
++        val frameBytes = (bytesPerSample() * audioChannels).coerceAtLeast(1)
++        val lengthMs = if (audioRate > 0) {
++            pcm.length() * 1000L / (frameBytes.toLong() * audioRate.toLong())
++        } else {
++            0L
++        }
+         // A safety net only: if the recogniser waits for a pause in speech that
+         // never comes, ask it to finish once the whole file has been read.
+         val ask = Runnable {
+@@ -478,7 +505,10 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+      */
+     private fun facts(elapsedMs: Long, detail: String): String =
+         "$detail after $elapsedMs ms; " +
+-            "PCM $pcmBytes bytes = ${seconds(pcmBytes)} s at 16 kHz mono 16-bit; " +
++            "PCM $pcmBytes bytes = ${seconds(pcmBytes)} s; " +
++            "format decoder $audioRate Hz $audioChannels ch ${encodingName(audioEncoding)}, " +
++            "declared $audioRate Hz $audioChannels ch $audioEncoding, " +
++            "locale ${audioLocale ?: "unset"}; " +
+             "events=[${if (timeline.isEmpty()) "none" else timeline.toString()}]; " +
+             "mic at 500 ms: $micSample; mic now: ${microphonesInUse()}"
+ 
+@@ -488,9 +518,27 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+         timeline.append(event).append('@').append(SystemClock.elapsedRealtime() - startedAt)
+     }
+ 
+-    /** The length [bytes] of 16 kHz mono 16-bit PCM works out to. */
+-    private fun seconds(bytes: Long): String =
+-        String.format(Locale.US, "%.2f", bytes.toDouble() / (2.0 * TARGET_RATE))
++    /** How many seconds of audio [bytes] of the decoded format works out to. */
++    private fun seconds(bytes: Long): String {
++        val perSecond = bytesPerSample() * audioChannels * audioRate
++        if (perSecond <= 0) return "?"
++        return String.format(Locale.US, "%.2f", bytes.toDouble() / perSecond.toDouble())
++    }
++
++    /** Bytes per sample in the decoder's encoding. */
++    private fun bytesPerSample(): Int = when (audioEncoding) {
++        AudioFormat.ENCODING_PCM_8BIT -> 1
++        AudioFormat.ENCODING_PCM_FLOAT -> 4
++        else -> 2
++    }
++
++    /** The decoder's sample encoding in words, for the failure line. */
++    private fun encodingName(encoding: Int): String = when (encoding) {
++        AudioFormat.ENCODING_PCM_8BIT -> "8-bit"
++        AudioFormat.ENCODING_PCM_16BIT -> "16-bit"
++        AudioFormat.ENCODING_PCM_FLOAT -> "float"
++        else -> "encoding=$encoding"
++    }
+ 
+     /**
+      * Which clients hold a microphone right now. A transcribe opens none of its
+@@ -551,9 +599,13 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+     // ---------------------------------------------------------------- decode
+ 
+     /**
+-     * Decodes the clip to 16 kHz mono 16-bit PCM in a cache file and returns
+-     * it. AAC in an m4a container is what the recorder writes; anything else
+-     * Android can decode works the same way.
++     * Decodes the clip to raw PCM in a cache file and returns it. The bytes are
++     * written exactly as the decoder produced them: no rate change and no
++     * channel mixdown. The decoder's own rate, channel count and sample encoding
++     * are kept in [audioRate], [audioChannels] and [audioEncoding], so the
++     * recogniser can be told the truth about the file it is given. AAC in an m4a
++     * container is what the recorder writes; anything else Android can decode
++     * works the same way.
+      */
+     private fun decodeToPcm(source: File): File {
+         val extractor = MediaExtractor()
+@@ -588,7 +640,7 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+             var inputRate = if (trackFormat.containsKey(MediaFormat.KEY_SAMPLE_RATE)) {
+                 trackFormat.getInteger(MediaFormat.KEY_SAMPLE_RATE)
+             } else {
+-                TARGET_RATE
++                DEFAULT_RATE
+             }
+             var inputChannels = if (trackFormat.containsKey(MediaFormat.KEY_CHANNEL_COUNT)) {
+                 trackFormat.getInteger(MediaFormat.KEY_CHANNEL_COUNT)
+@@ -606,7 +658,8 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+             target = pcm
+             val output = FileOutputStream(pcm)
+             sink = output
+-            var resampler = PcmResampler(inputRate, inputChannels, TARGET_RATE, output)
++            audioRate = inputRate
++            audioChannels = inputChannels
+ 
+             val info = MediaCodec.BufferInfo()
+             var inputDone = false
+@@ -656,12 +709,20 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+                     } else {
+                         inputChannels
+                     }
+-                    Log.i(TAG, "decode format changed: rate=$rate channels=$channels")
+-                    if (rate != inputRate || channels != inputChannels) {
+-                        inputRate = rate
+-                        inputChannels = channels
+-                        resampler = PcmResampler(rate, channels, TARGET_RATE, output)
++                    val encoding = if (outFormat.containsKey(MediaFormat.KEY_PCM_ENCODING)) {
++                        outFormat.getInteger(MediaFormat.KEY_PCM_ENCODING)
++                    } else {
++                        AudioFormat.ENCODING_PCM_16BIT
+                     }
++                    Log.i(
++                        TAG,
++                        "decode format changed: rate=$rate channels=$channels encoding=$encoding",
++                    )
++                    inputRate = rate
++                    inputChannels = channels
++                    audioRate = rate
++                    audioChannels = channels
++                    audioEncoding = encoding
+                 } else if (outIndex >= 0) {
+                     val buffer = created.getOutputBuffer(outIndex)
+                     if (buffer != null && info.size > 0) {
+@@ -669,7 +730,7 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+                         buffer.limit(info.offset + info.size)
+                         val chunk = ByteArray(info.size)
+                         buffer.get(chunk)
+-                        resampler.feed(chunk)
++                        output.write(chunk, 0, chunk.size)
+                         decoded += info.size.toLong()
+                     }
+                     created.releaseOutputBuffer(outIndex, false)
+@@ -679,7 +740,6 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+                 }
+             }
+ 
+-            resampler.finish()
+             output.flush()
+             output.close()
+             sink = null
+@@ -687,6 +747,7 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+             Log.i(
+                 TAG,
+                 "decode done: source=${source.length()} bytes decoded=$decoded pcm=${pcm.length()} " +
++                    "rate=$audioRate channels=$audioChannels encoding=$audioEncoding " +
+                     "seconds=${seconds(pcm.length())}",
+             )
+             if (pcm.length() == 0L) {
+@@ -715,70 +776,6 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+         }
+     }
+ 
+-    /**
+-     * Turns decoded PCM into the 16 kHz mono 16-bit stream the recogniser is
+-     * told to expect: channels are averaged down to one, and the rate is
+-     * changed by linear interpolation.
+-     */
+-    private class PcmResampler(
+-        inputRate: Int,
+-        inputChannels: Int,
+-        outputRate: Int,
+-        private val sink: FileOutputStream,
+-    ) {
+-        private val channels = if (inputChannels < 1) 1 else inputChannels
+-        private val step = inputRate.toDouble() / outputRate.toDouble()
+-        private var previous = 0.0
+-        private var started = false
+-        private var position = 0.0
+-        private val buffer = ByteArray(4096)
+-        private var length = 0
+-
+-        fun feed(chunk: ByteArray) {
+-            val frameBytes = 2 * channels
+-            var offset = 0
+-            while (offset + frameBytes <= chunk.size) {
+-                var sum = 0
+-                var channel = 0
+-                while (channel < channels) {
+-                    val low = chunk[offset + channel * 2].toInt() and 0xFF
+-                    val high = chunk[offset + channel * 2 + 1].toInt()
+-                    sum += ((high shl 8) or low).toShort().toInt()
+-                    channel++
+-                }
+-                val mono = sum.toDouble() / channels
+-                if (started) {
+-                    while (position < 1.0) {
+-                        write(previous + (mono - previous) * position)
+-                        position += step
+-                    }
+-                    position -= 1.0
+-                }
+-                previous = mono
+-                started = true
+-                offset += frameBytes
+-            }
+-        }
+-
+-        fun finish() {
+-            flush()
+-        }
+-
+-        private fun write(value: Double) {
+-            val sample = value.roundToInt().coerceIn(-32768, 32767)
+-            if (length + 2 > buffer.size) flush()
+-            buffer[length] = (sample and 0xFF).toByte()
+-            buffer[length + 1] = ((sample shr 8) and 0xFF).toByte()
+-            length += 2
+-        }
+-
+-        private fun flush() {
+-            if (length == 0) return
+-            sink.write(buffer, 0, length)
+-            length = 0
+-        }
+-    }
+-
+     private fun unsupportedMessage(reason: String): String = when (reason) {
+         "androidVersion" -> "Transcribing a saved recording needs Android 13 or newer"
+         "noRecognizer" -> "This phone has no speech recogniser that can read a recording"
+@@ -791,7 +788,8 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
+         /** One tag for every line this class writes to logcat. */
+         const val TAG = "VoiceNotesTranscribe"
+ 
+-        private const val TARGET_RATE = 16000
++        /** Only a fallback: the decoder normally reports its own rate. */
++        private const val DEFAULT_RATE = 16000
+         private const val DECODE_TIMEOUT_MS = 120_000L
+ 
+         // RecognizerIntent.EXTRA_AUDIO_SOURCE and its three companions, added
+diff --git a/pubspec.yaml b/pubspec.yaml
+index ff13fd9..a22b747 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: voicenotesflutter
+ description: "Voice Notes — dictate, write and keep notes on this device."
+ publish_to: 'none'
+-version: 1.0.14+15
++version: 1.0.15+16
+ 
+ environment:
+   sdk: ^3.14.2
