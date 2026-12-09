@@ -117,6 +117,10 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   /// The voice clip the standalone recorder is capturing right now.
   bool _clipRecording = false;
+
+  /// One clip start wins: a start that the microphone prompt interrupted, or
+  /// one that a stop overtook, must not bring the timer back.
+  int _clipRuns = 0;
   String? _clipFileName;
   Duration _clipElapsed = Duration.zero;
   Timer? _clipTicker;
@@ -166,11 +170,24 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
-    if (state != AppLifecycleState.resumed) {
-      // The recogniser must not keep the microphone while the app is away, and
-      // a voice clip must not keep recording into a file nobody is watching.
-      unawaited(_stopDictation());
-      unawaited(_stopClip());
+    if (state == AppLifecycleState.resumed) return;
+    final reallyAway = state == AppLifecycleState.paused ||
+        state == AppLifecycleState.hidden ||
+        state == AppLifecycleState.detached;
+    // The recogniser must not keep the microphone while the app is away. A
+    // transcribe is the exception while the app is still on screen: it is
+    // hearing a clip play out loud, not him, so a dialog or the shade must not
+    // end it. Its own deadline ends it if it stalls.
+    if (!_transcribing || reallyAway) unawaited(_stopDictation());
+    // A voice clip ends only when the app really leaves the screen. `inactive`
+    // is also what the microphone permission dialog, the notification shade or
+    // any system overlay looks like, and ending the take on that killed the
+    // recording at the very moment permission was granted: the counter went
+    // back to zero and nothing was captured.
+    if (reallyAway) {
+      unawaited(_stopClip(
+        because: 'Recording stopped because the app left the screen.',
+      ));
     }
   }
 
@@ -320,9 +337,13 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   Future<void> _startClip() async {
     if (_clipRecording || _audioBusy) return;
     if (_wantsListening) await _stopDictation();
+    final run = ++_clipRuns;
     final recorder = _recorder;
+    // This is the call that shows the microphone prompt on a phone that has
+    // never granted it, so the start has to survive the dialog and the window
+    // focus going away and coming back.
     final allowed = await recorder.hasPermission();
-    if (!mounted) return;
+    if (!mounted || run != _clipRuns) return;
     if (!allowed) {
       setState(() {
         _status = 'Microphone permission is off. Allow it in Android settings, then try again.';
@@ -342,13 +363,41 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       });
       return;
     }
+    if (!mounted || run != _clipRuns) return;
+    // If the phone ends the take on its own (another app takes the
+    // microphone, a call arrives), the row says so instead of a timer that
+    // keeps counting over a dead capture.
+    recorder.onStopped = (reason) {
+      if (!mounted || run != _clipRuns) return;
+      unawaited(_stopClip(because: reason));
+    };
     final started = await recorder.start(path);
-    if (!mounted) return;
+    if (!mounted || run != _clipRuns) {
+      if (started) await recorder.cancel();
+      return;
+    }
     if (!started) {
       await widget.controller.recordingsRepository.deleteFiles(<String>[name]);
       if (!mounted) return;
+      final why = recorder.startError;
       setState(() {
-        _status = 'The recorder did not start. Close any other app using the microphone, then try again.';
+        _status = why == null
+            ? 'The recorder did not start. Close any other app using the microphone, then try again.'
+            : 'The recorder did not start: $why';
+        _statusIsError = true;
+      });
+      return;
+    }
+    // A start that answers yes but leaves the microphone closed would show a
+    // counter running over nothing, so ask the recorder itself.
+    final running = await recorder.isRunning();
+    if (!mounted || run != _clipRuns || !running) {
+      await recorder.cancel();
+      await widget.controller.recordingsRepository.deleteFiles(<String>[name]);
+      if (!mounted || run != _clipRuns) return;
+      setState(() {
+        _status = 'The recorder opened but is not capturing, so nothing was '
+            'saved. Try again, or close the app that is using the microphone.';
         _statusIsError = true;
       });
       return;
@@ -369,15 +418,21 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   }
 
   /// Ends the voice clip and keeps it in the note as its own row.
-  Future<void> _stopClip() async {
+  ///
+  /// [because] is set when the phone, not the user, ended the take, so the row
+  /// says why instead of looking like a tap that captured nothing.
+  Future<void> _stopClip({String? because}) async {
     if (!_clipRecording) return;
+    _clipRuns++;
     _clipTicker?.cancel();
     _clipTicker = null;
+    final recorder = _recorder;
+    recorder.onStopped = null;
     final name = _clipFileName;
     _clipFileName = null;
     final int ms;
     try {
-      ms = await _recorder.stop();
+      ms = await recorder.stop();
     } catch (_) {
       if (mounted) setState(() => _clipRecording = false);
       return;
@@ -390,8 +445,9 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       await widget.controller.recordingsRepository.deleteFiles(<String>[name]);
       if (!mounted) return;
       setState(() {
-        _status = 'Too short to keep. Try again and speak for a moment.';
-        _statusIsError = false;
+        _status = because ??
+            'Too short to keep. Try again and speak for a moment.';
+        _statusIsError = because != null;
       });
       return;
     }
@@ -407,7 +463,8 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     );
     if (!mounted) return;
     setState(() {
-      _status = 'Saved in this note. Play it, or transcribe it if you want the words.';
+      _status = because ??
+          'Saved in this note. Play it, or transcribe it if you want the words.';
       _statusIsError = false;
     });
     widget.onMessage('Voice clip saved in this note.');
@@ -428,22 +485,6 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   Future<void> _transcribeClip(Recording recording) async {
     if (_audioBusy) return;
     final id = recording.id;
-    final path = await widget.controller.pathOf(recording);
-    final problem = await widget.controller.fileProblem(recording);
-    if (!mounted) return;
-    if (problem != null) {
-      setState(() {
-        _missing = <String>{..._missing, id};
-        _rowNotes[id] = problem;
-        _status = problem;
-        _statusIsError = true;
-      });
-      return;
-    }
-    if (_clipRecording) await _stopClip();
-    if (_wantsListening) await _stopDictation();
-    if (!mounted) return;
-
     final run = ++_transcribeRuns;
     _transcribing = true;
     _transcribeProblem = null;
@@ -452,34 +493,46 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _busyId = id;
       _audioHint = null;
       _rowNotes.remove(id);
-      _status = 'Transcribing this recording.';
+      _status = 'Opening the clip…';
       _statusIsError = false;
       _interim = '';
     });
 
-    // Armed before anything is awaited, so a recogniser that never answers
-    // still ends with a reason on the row.
+    // Armed before the first await, so nothing below (the file lookup, the
+    // microphone hand-over, the player, the recogniser) can leave the row on
+    // "Working…" without a reason.
     _transcribeWatchdog?.cancel();
     _transcribeWatchdog = Timer(
       _listenBudget(recording) * 2 + const Duration(seconds: 12),
       () => _endTranscribe(
         run,
         id,
-        'Stopped: the phone did not answer in time. Nothing was changed and '
-        'the recording is still here.',
+        'Stopped: the phone did not answer in time.$_kKept',
         isError: true,
       ),
     );
 
     try {
+      final path = await widget.controller.pathOf(recording);
+      final problem = await widget.controller.fileProblem(recording);
+      if (!mounted || run != _transcribeRuns) return;
+      if (problem != null) {
+        _missing = <String>{..._missing, id};
+        _endTranscribe(run, id, problem, isError: true);
+        return;
+      }
+      if (_clipRecording) await _stopClip();
+      if (_wantsListening) await _stopDictation();
+      if (!mounted || run != _transcribeRuns) return;
       await _transcribeByPlaying(recording, path, run);
     } catch (error) {
       if (!mounted || run != _transcribeRuns) return;
-      setState(() {
-        _rowNotes[id] = 'Transcribing failed. The recording is still here.';
-        _status = 'Transcribing failed: $error';
-        _statusIsError = true;
-      });
+      _endTranscribe(
+        run,
+        id,
+        'Transcribing failed: $error.$_kKept',
+        isError: true,
+      );
     } finally {
       // Only the run that still owns the row may clear its deadline and its
       // busy state; a watchdog-ended run finishing late must not cancel the
@@ -499,6 +552,10 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     }
   }
 
+  /// Said at the end of every failed transcribe.
+  static const String _kKept =
+      ' Nothing was transcribed. Your recording is still here.';
+
   /// Ends a transcribe that could not finish, and says why on the row.
   void _endTranscribe(int run, String id, String message, {bool isError = false}) {
     if (run != _transcribeRuns) return;
@@ -515,8 +572,10 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _audioBusy = false;
       _busyId = null;
       _listening = false;
-      _status = message;
-      _statusIsError = isError;
+      // A failure is said once, on the row it belongs to. The status line
+      // keeps only calm endings.
+      _status = isError ? null : message;
+      _statusIsError = false;
       _rowNotes[id] = message;
       _playingId = null;
     });
@@ -546,16 +605,32 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     if (done != null && !done.isCompleted) done.complete();
   }
 
+  void _phase(String text) {
+    if (!mounted) return;
+    setState(() {
+      _status = text;
+      _statusIsError = false;
+    });
+  }
+
   /// Plays the clip out loud and lets the one recogniser listen to it.
   ///
-  /// A dropped connection is retried once, a moment later: that failure is
-  /// what his phone showed, and a fresh session usually clears it.
+  /// Order matters: the player starts and must prove it is really playing
+  /// (state playing and the play head moving) BEFORE the recogniser is
+  /// opened. On his phone the recogniser, opened first, took the audio
+  /// session and the player's play request never started. If playback cannot
+  /// be confirmed the microphone is never opened.
+  ///
+  /// A dropped connection is retried once, a moment later.
   Future<void> _transcribeByPlaying(
     Recording recording,
     String path,
     int run,
   ) async {
-    if (_loadedId != recording.id) {
+    // stop() keeps the source flagged as loaded but leaves the player idle, so
+    // an idle player is loaded again.
+    if (_loadedId != recording.id || !_player.hasSource || _player.isIdle) {
+      _phase('Opening the clip…');
       final result = await _player.load(path, onChange: _onPlayerChanged);
       if (!mounted) return;
       if (!result.ok) {
@@ -563,7 +638,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         _endTranscribe(
           run,
           recording.id,
-          result.error ?? 'That recording could not be played.',
+          '${result.error ?? 'That recording could not be played.'}$_kKept',
           isError: true,
         );
         return;
@@ -577,11 +652,23 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     for (var attempt = 1; attempt <= 2; attempt++) {
       if (!mounted || run != _transcribeRuns) return;
       await _player.rewind();
-      if (!mounted) return;
+      if (!mounted || run != _transcribeRuns) return;
+
+      // 1. Prove the clip plays out loud. No microphone yet.
+      _phase('Checking it plays out loud…');
+      final problem = await _player.play(
+        confirmWindow: const Duration(milliseconds: 1800),
+      );
+      if (!mounted || run != _transcribeRuns) return;
+      if (problem != null) {
+        _endTranscribe(run, recording.id, '$problem$_kKept', isError: true);
+        return;
+      }
+      setState(() => _playingId = _player.playing ? recording.id : null);
+
+      // 2. Only now open the recogniser, while the clip keeps playing.
       _transcribeProblem = null;
       _wantsListening = true;
-      // Armed before the recogniser is asked, so a session that never answers
-      // cannot hold the row open.
       final done = _waitForListenWindow(_listenBudget(recording));
       var started = false;
       try {
@@ -604,22 +691,11 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             );
         break;
       }
-      final problem = await _player.play();
-      if (!mounted) return;
-      if (problem != null) {
-        _closeListenWindow();
-        _endTranscribe(run, recording.id, problem, isError: true);
-        return;
-      }
-      setState(() {
-        _playingId = _player.playing ? recording.id : null;
-        _status = attempt == 1
-            ? 'Playing the recording out loud so the recogniser can hear it. '
-                'Keep the phone near you and the room quiet.'
-            : 'Playing it out loud again: the speech service dropped its '
-                'connection on the first try.';
-        _statusIsError = false;
-      });
+      _phase(
+        attempt == 1
+            ? 'Playing it out loud. Keep the room quiet.'
+            : 'Playing it out loud again. Keep the room quiet.',
+      );
       // The recogniser hears the speaker, so stop once the clip has played out.
       await done;
       _closeListenWindow();
@@ -638,11 +714,15 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         );
         break;
       }
-      if (failure.kind != SpeechProblemKind.server || attempt == 2) break;
-      setState(() {
-        _status = 'The speech service dropped its connection. Trying once more.';
-        _statusIsError = false;
-      });
+      // A dropped connection, a recogniser that refused the session, or one
+      // that was still busy can all be retried from a closed session.
+      const retryable = <SpeechProblemKind>{
+        SpeechProblemKind.server,
+        SpeechProblemKind.session,
+        SpeechProblemKind.busy,
+      };
+      if (!retryable.contains(failure.kind) || attempt == 2) break;
+      _phase('The recogniser lost the session. Trying once more.');
       await Future<void>.delayed(const Duration(milliseconds: 700));
     }
 
@@ -657,15 +737,8 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       widget.onMessage('Transcribed. The recording is still in the note.');
       return;
     }
-    final reason = failure.isSilence
-        ? failure.message
-        : failure.message.replaceFirst(RegExp(r'\.$'), '');
-    _endTranscribe(
-      run,
-      recording.id,
-      '$reason. The recording is still here.',
-      isError: true,
-    );
+    final reason = failure.message.replaceFirst(RegExp(r'\.$'), '');
+    _endTranscribe(run, recording.id, '$reason.$_kKept', isError: true);
   }
 
   /// Keeps the audio of the dictation that is starting. The recogniser owns the
@@ -771,7 +844,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   // -------------------------------------------------------------- dictation
 
   Future<void> _startDictation() async {
-    if (_wantsListening) return;
+    if (_wantsListening || _transcribing) return;
     // One microphone: a voice clip stops before the recogniser takes it.
     if (_clipRecording) await _stopClip();
     HapticFeedback.selectionClick();
@@ -804,7 +877,9 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() {
       _listening = started;
-      if (started) {
+      // A transcribe keeps its own words on the row: the clip is what the
+      // recogniser is hearing, not him.
+      if (started && !_transcribing) {
         _status = 'Listening. Speak now.';
         _statusIsError = false;
       }
@@ -827,8 +902,10 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     _closeSegment();
     setState(() {
       _interim = '';
-      _status = 'Listening. Speak now.';
-      _statusIsError = false;
+      if (!_transcribing) {
+        _status = 'Listening. Speak now.';
+        _statusIsError = false;
+      }
     });
   }
 
@@ -932,6 +1009,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   }
 
   void _toggleDictation() {
+    if (_transcribing) return;
     if (_wantsListening) {
       unawaited(_stopDictation());
     } else {
@@ -1164,6 +1242,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             children: <Widget>[
               MicButton(
                 listening: _wantsListening,
+                hearingClip: _transcribing,
                 level: _level,
                 onTap: _toggleDictation,
                 onHoldStart: _onHoldStart,
@@ -1210,7 +1289,8 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                         Expanded(
                           child: Text(
                             _status!,
-                            textDirection: direction,
+                            textDirection: detectDirection(_status!),
+                            textAlign: TextAlign.start,
                             style: AppText.meta(colors).copyWith(
                               height: 1.45,
                               color: _statusIsError ? colors.signal : colors.inkMuted,

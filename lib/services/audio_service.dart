@@ -15,6 +15,17 @@ import 'package:record/record.dart';
 class AudioRecorderService {
   AudioRecorder? _recorder;
   DateTime? _startedAt;
+  String? _startError;
+  StreamSubscription<RecordStop>? _stops;
+
+  /// Why the last [start] failed, for the row.
+  String? get startError => _startError;
+
+  /// Called when the phone ends the take by itself: another app took the
+  /// microphone, a call came in, or the capture failed. The message says why,
+  /// so the editor can put it on the row instead of showing a timer that
+  /// counts over nothing.
+  void Function(String reason)? onStopped;
 
   static const RecordConfig config = RecordConfig(
     // Speech only: mono, 32 kbps AAC keeps a ten-minute note near 2.5 MB.
@@ -47,17 +58,43 @@ class AudioRecorderService {
     return DateTime.now().difference(started);
   }
 
-  /// Starts writing to [path]. Returns false when the recorder refused.
+  /// Starts writing to [path]. Returns false when the recorder refused, and
+  /// keeps the reason in [startError].
   Future<bool> start(String path) async {
+    _startError = null;
     try {
-      await _instance.start(config, path: path);
+      final recorder = _instance;
+      _stops ??= recorder.onStopped().listen(_onStopped);
+      await recorder.start(config, path: path);
       _startedAt = DateTime.now();
       return true;
-    } catch (_) {
+    } catch (error) {
+      _startError = '$error';
       _startedAt = null;
       await release();
       return false;
     }
+  }
+
+  /// True only while the plugin itself says it is capturing, so a start that
+  /// reported success but left the microphone closed does not show a timer.
+  Future<bool> isRunning() async {
+    try {
+      return await _instance.isRecording();
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// The phone ended the take on its own. Our own [stop] clears [_startedAt]
+  /// first, so this only fires for a stop we did not ask for.
+  void _onStopped(RecordStop stop) {
+    if (_startedAt == null) return;
+    final error = stop.error;
+    final why = (error == null || error.isEmpty)
+        ? 'the phone ended the recording (${stop.reason.name})'
+        : 'the phone ended the recording: $error';
+    onStopped?.call(why);
   }
 
   /// Stops and returns how long the recording lasted, in milliseconds.
@@ -85,6 +122,9 @@ class AudioRecorderService {
 
   /// Tears the recorder down. A new one is built for the next recording.
   Future<void> release() async {
+    await _stops?.cancel();
+    _stops = null;
+    onStopped = null;
     final recorder = _recorder;
     _recorder = null;
     if (recorder == null) return;
@@ -200,7 +240,9 @@ class AudioPlayerService {
 
   /// Starts or pauses playback. Returns null when it worked, or the line to
   /// show when it did not.
-  Future<String?> play() async {
+  Future<String?> play({
+    Duration confirmWindow = const Duration(milliseconds: 2500),
+  }) async {
     final player = _instance;
     if (!_hasSource) {
       return 'Nothing is loaded in the player for this recording.';
@@ -232,10 +274,30 @@ class AudioPlayerService {
       return _describe(error);
     }
 
-    final moved = await _positionMoves(const Duration(milliseconds: 2500));
-    if (moved) return null;
+    final moved = await _positionMoves(confirmWindow);
+    if (moved && _instance.playing) return null;
+    // We measured one thing: the play head did not move (or the player does not
+    // say it is playing) in the window. We do not know why, so say only that,
+    // and carry what the player reported so the next report has evidence.
     return lastError ??
-        'Playback did not start. Another app may be holding the audio output.';
+        'The clip did not start playing, so the phone heard nothing. '
+            '(${diagnostics()})';
+  }
+
+  /// True when the player holds nothing it can play right now.
+  bool get isIdle {
+    final player = _player;
+    return player == null || player.processingState == ProcessingState.idle;
+  }
+
+  /// What the player reports, for a failure line.
+  String diagnostics() {
+    final player = _player;
+    if (player == null) return 'player=none';
+    return 'state=${player.processingState.name}, '
+        'playing=${player.playing}, '
+        'position=${player.position.inMilliseconds}ms, '
+        'volume=${player.volume}';
   }
 
   Future<void> stop() async {

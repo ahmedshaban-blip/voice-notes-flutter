@@ -22,24 +22,52 @@ class FakeRecorder extends AudioRecorderService {
   int stops = 0;
   bool cancelled = false;
 
-  @override
-  Future<bool> hasPermission() async => accepts;
+  /// Whether the recorder is really capturing, as the plugin would answer.
+  bool running = false;
+
+  /// Start answers yes but nothing is captured.
+  bool silentStart = false;
+
+  /// What the row shows as the running time. The editor reads it from the
+  /// ticker, so a test can move it and pump.
+  Duration fakeElapsed = Duration.zero;
+
+  /// When set, the permission answer waits for it: that is the microphone
+  /// prompt on a phone that has never granted it.
+  Completer<bool>? permission;
 
   @override
-  Future<bool> start(String path) async {
-    starts++;
+  Future<bool> hasPermission() async {
+    final pending = permission;
+    if (pending != null) return pending.future;
     return accepts;
   }
 
   @override
+  Future<bool> start(String path) async {
+    starts++;
+    running = accepts && !silentStart;
+    return accepts;
+  }
+
+  @override
+  Future<bool> isRunning() async => running;
+
+  @override
+  Duration get elapsed => fakeElapsed;
+
+  @override
   Future<int> stop() async {
     stops++;
+    running = false;
+    fakeElapsed = Duration.zero;
     return accepts ? 4200 : 0;
   }
 
   @override
   Future<void> cancel() async {
     cancelled = true;
+    running = false;
   }
 
   @override
@@ -63,7 +91,9 @@ class FakePlayer extends AudioPlayerService {
   }
 
   @override
-  Future<String?> play() async {
+  Future<String?> play({
+    Duration confirmWindow = const Duration(milliseconds: 2500),
+  }) async {
     plays++;
     if (loaded == null) {
       return 'Nothing is loaded in the player for this recording.';
@@ -94,7 +124,9 @@ class FakePlayer extends AudioPlayerService {
 /// A player whose play() never answers: the transcribe must still end.
 class HangingPlayer extends FakePlayer {
   @override
-  Future<String?> play() {
+  Future<String?> play({
+    Duration confirmWindow = const Duration(milliseconds: 2500),
+  }) {
     plays++;
     return Completer<String?>().future;
   }
@@ -148,6 +180,10 @@ class ScriptedSpeech extends SpeechService {
   }
 
   void end() => _onStatus?.call('done');
+
+  /// The recogniser ends its own session after a pause, exactly as the plugin
+  /// reports it before the app decides what to do next.
+  void endedByPhone() => _onStatus?.call('notListening');
 
   @override
   Future<void> stop() async {}
@@ -444,6 +480,89 @@ void main() {
       controller.dispose();
     });
 
+    testWidgets('a record tap survives the microphone prompt', (tester) async {
+      final recorder = FakeRecorder()..permission = Completer<bool>();
+      final controller = await openNote(
+        tester,
+        recordings: const <Recording>[],
+        recorder: recorder,
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('clip-record')));
+      await tester.pump();
+
+      // The prompt takes the window focus away, which is `inactive`, not a
+      // pause. Ending the take there is what reset the counter to zero the
+      // instant he granted the microphone.
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      await tester.pump();
+
+      recorder.permission!.complete(true);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+
+      // Still recording, with the recorder really running.
+      expect(recorder.starts, 1);
+      expect(recorder.running, isTrue);
+      expect(find.textContaining('Stop  ·'), findsOneWidget);
+
+      recorder.fakeElapsed = const Duration(seconds: 3);
+      await tester.pump(const Duration(milliseconds: 600));
+      expect(find.textContaining('0:03'), findsOneWidget);
+
+      await tester.tap(find.byKey(const ValueKey<String>('clip-record')));
+      await tester.pumpAndSettle();
+      expect(recorder.stops, 1);
+      expect(controller.recordings.length, 1);
+      expect(controller.recordings.single.durationMs, 4200);
+      controller.dispose();
+    });
+
+    testWidgets('a recorder that opens but never captures says so',
+        (tester) async {
+      final recorder = FakeRecorder()..silentStart = true;
+      final controller = await openNote(
+        tester,
+        recordings: const <Recording>[],
+        recorder: recorder,
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('clip-record')));
+      await tester.pumpAndSettle();
+
+      // No counter over nothing: the take is thrown away and the row says why.
+      expect(recorder.cancelled, isTrue);
+      expect(controller.recordings, isEmpty);
+      expect(find.textContaining('is not capturing'), findsOneWidget);
+      controller.dispose();
+    });
+
+    testWidgets('a recording the phone ends says why and keeps what it got',
+        (tester) async {
+      final recorder = FakeRecorder();
+      final controller = await openNote(
+        tester,
+        recordings: const <Recording>[],
+        recorder: recorder,
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('clip-record')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.textContaining('Stop  ·'), findsOneWidget);
+
+      recorder.onStopped?.call(
+        'the phone ended the recording: the microphone was taken',
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.textContaining('microphone was taken'), findsWidgets);
+      expect(controller.recordings.length, 1);
+      controller.dispose();
+    });
+
     testWidgets('a recording that captured nothing leaves no row',
         (tester) async {
       final controller = await openNote(
@@ -571,6 +690,75 @@ void main() {
       controller.dispose();
     });
 
+    testWidgets('a session the recogniser ends itself keeps the transcribe going',
+        (tester) async {
+      final speech = ScriptedSpeech();
+      final controller = await openNote(
+        tester,
+        recordings: <Recording>[clip('r1', 'seed', ms: 400)],
+        speech: speech,
+        body: 'keep this',
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(speech.starts, 1);
+
+      // Android ends a recogniser session after a pause, in the middle of the
+      // clip. The transcribe picks the session back up instead of giving up,
+      // and it does not blame the microphone for it.
+      speech.endedByPhone();
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(speech.starts, 2);
+      expect(find.textContaining('microphone is not available'), findsNothing);
+
+      speech.say('words from the second session');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump();
+
+      expect(controller.notes.single.body, contains('words from the second session'));
+      expect(controller.recordings.map((r) => r.id), contains('r1'));
+      controller.dispose();
+    });
+
+    testWidgets('a recogniser that refused the session is retried once',
+        (tester) async {
+      final speech = ScriptedSpeech();
+      final controller = await openNote(
+        tester,
+        recordings: <Recording>[clip('r1', 'seed', ms: 400)],
+        speech: speech,
+        body: 'keep this',
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(speech.starts, 1);
+
+      // What his phone reported: Android ERROR_CLIENT, which our own words
+      // used to print as "the microphone is not available".
+      speech.fail(const SpeechProblem(
+        SpeechProblemKind.session,
+        'The recogniser dropped the session before it started',
+      ));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 800));
+      expect(speech.starts, 2);
+
+      speech.say('words from the retry');
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 6));
+      await tester.pump();
+
+      expect(controller.notes.single.body, contains('words from the retry'));
+      expect(find.textContaining('microphone is not available'), findsNothing);
+      controller.dispose();
+    });
+
     testWidgets('deleting one recording keeps the note and the others',
         (tester) async {
       final controller = await openNote(
@@ -608,6 +796,30 @@ void main() {
 
       expect(find.byKey(const ValueKey<String>('clip-note-r1')), findsOneWidget);
       expect(find.textContaining('Playback did not start'), findsOneWidget);
+      controller.dispose();
+    });
+
+    testWidgets('when the clip does not play the microphone is never opened',
+        (tester) async {
+      final player = FakePlayer()
+        ..playProblem = 'The clip did not start playing, so the phone heard nothing.';
+      final speech = ScriptedSpeech();
+      final controller = await openNote(
+        tester,
+        recordings: <Recording>[clip('r1', 'seed')],
+        player: player,
+        speech: speech,
+        body: 'keep this',
+      );
+
+      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      expect(speech.starts, 0);
+      expect(find.text('Working…'), findsNothing);
+      expect(find.textContaining('Nothing was transcribed'), findsOneWidget);
+      expect(controller.notes.single.body, 'keep this');
       controller.dispose();
     });
 

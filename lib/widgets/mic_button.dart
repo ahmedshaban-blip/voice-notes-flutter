@@ -9,6 +9,7 @@ class MicButton extends StatelessWidget {
   const MicButton({
     super.key,
     required this.listening,
+    this.hearingClip = false,
     required this.level,
     required this.onTap,
     required this.onHoldStart,
@@ -16,6 +17,10 @@ class MicButton extends StatelessWidget {
   });
 
   final bool listening;
+
+  /// True while a transcribe is playing a clip to the recogniser: the dock
+  /// must not claim it is hearing the user.
+  final bool hearingClip;
   final ValueListenable<double> level;
   final VoidCallback onTap;
   final VoidCallback onHoldStart;
@@ -29,7 +34,9 @@ class MicButton extends StatelessWidget {
 
     return Semantics(
       button: true,
-      label: listening ? 'Stop dictation' : 'Start dictation',
+      label: hearingClip
+          ? 'Transcribing a recording'
+          : (listening ? 'Stop dictation' : 'Start dictation'),
       hint: 'Tap to start, tap again to stop, or hold while speaking',
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -62,7 +69,7 @@ class MicButton extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                listening ? 'Listening' : 'Dictate',
+                listening ? (hearingClip ? 'Hearing the clip' : 'Listening') : 'Dictate',
                 style: AppText.button(colors).copyWith(
                   color: foreground,
                   fontSize: 14,

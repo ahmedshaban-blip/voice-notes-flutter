@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../models/recording.dart';
 import '../theme/app_theme.dart';
+import '../utils/text_utils.dart';
 
 /// Everything audio for the open note.
 ///
@@ -277,6 +278,8 @@ class _ClipRow extends StatelessWidget {
               child: Text(
                 note!,
                 key: ValueKey<String>('clip-note-$id'),
+                textDirection: detectDirection(note!),
+                textAlign: TextAlign.start,
                 style: AppText.meta(colors).copyWith(
                   height: 1.35,
                   color: missing ? colors.signal : colors.inkMuted,
