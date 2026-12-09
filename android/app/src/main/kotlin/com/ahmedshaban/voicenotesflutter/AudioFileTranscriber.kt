@@ -71,6 +71,9 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
     private var startedAt = 0L
     private var micSample = "not sampled"
 
+    /** What the recogniser reported, with the time each callback arrived. */
+    private val timeline = StringBuilder()
+
     fun register(messenger: BinaryMessenger) {
         val created = MethodChannel(messenger, CHANNEL)
         channel = created
@@ -147,6 +150,7 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
         pending = result
         pcmBytes = 0L
         micSample = "not sampled"
+        timeline.setLength(0)
         Log.i(
             TAG,
             "transcribe start: file=${source.name} size=${source.length()} bytes " +
@@ -338,10 +342,12 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
 
     private fun listener(mine: Int): RecognitionListener = object : RecognitionListener {
         override fun onReadyForSpeech(params: Bundle?) {
+            note("ready")
             Log.i(TAG, "onReadyForSpeech after ${SystemClock.elapsedRealtime() - startedAt} ms")
         }
 
         override fun onBeginningOfSpeech() {
+            note("speech")
             Log.i(TAG, "onBeginningOfSpeech after ${SystemClock.elapsedRealtime() - startedAt} ms")
         }
 
@@ -350,6 +356,7 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
         override fun onBufferReceived(buffer: ByteArray?) {}
 
         override fun onEndOfSpeech() {
+            note("endspeech")
             Log.i(TAG, "onEndOfSpeech after ${SystemClock.elapsedRealtime() - startedAt} ms")
         }
 
@@ -466,45 +473,69 @@ class AudioFileTranscriber(private val context: Context) : MethodChannel.MethodC
 
     /**
      * Everything worth knowing about a session that just ended: what the
-     * recogniser said, how long it took, how much audio it was handed, and
-     * whether a microphone was in use while it ran.
+     * recogniser said, how long it took, how much audio it was handed, the
+     * callbacks it reported, and whether a microphone was in use while it ran.
      */
     private fun facts(elapsedMs: Long, detail: String): String =
         "$detail after $elapsedMs ms; " +
             "PCM $pcmBytes bytes = ${seconds(pcmBytes)} s at 16 kHz mono 16-bit; " +
+            "events=[${if (timeline.isEmpty()) "none" else timeline.toString()}]; " +
             "mic at 500 ms: $micSample; mic now: ${microphonesInUse()}"
+
+    /** Adds one recogniser callback and the moment it arrived. */
+    private fun note(event: String) {
+        if (timeline.isNotEmpty()) timeline.append(',')
+        timeline.append(event).append('@').append(SystemClock.elapsedRealtime() - startedAt)
+    }
 
     /** The length [bytes] of 16 kHz mono 16-bit PCM works out to. */
     private fun seconds(bytes: Long): String =
         String.format(Locale.US, "%.2f", bytes.toDouble() / (2.0 * TARGET_RATE))
 
     /**
-     * Which packages hold a microphone right now. A transcribe opens none of
-     * its own, so anything here is the recogniser opening the mic instead of
-     * reading the file it was given.
+     * Which clients hold a microphone right now. A transcribe opens none of its
+     * own, so any client here means the recogniser opened the mic instead of
+     * reading the file it was given. Android does not name the app behind a
+     * recording client, so the audio source identifies it: a speech recogniser
+     * records from VOICE_RECOGNITION (6), the microphone itself is 1.
      */
-    private fun microphonesInUse(): String = try {
-        val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
-        val clients = manager.activeRecordingConfigurations
-        if (clients.isNullOrEmpty()) {
-            "none"
-        } else {
-            clients.joinToString(separator = ",") { config ->
-                val name = try {
-                    config.clientPackageName
-                } catch (error: Exception) {
-                    "?"
+    private fun microphonesInUse(): String {
+        if (Build.VERSION.SDK_INT < Build.VERSION_CODES.N) return "not reportable"
+        return try {
+            val manager = context.getSystemService(Context.AUDIO_SERVICE) as AudioManager
+            val clients = manager.activeRecordingConfigurations
+            if (clients.isNullOrEmpty()) {
+                "none"
+            } else {
+                "active=${clients.size} " + clients.joinToString(separator = ",") { config ->
+                    val source = try {
+                        config.clientAudioSource
+                    } catch (error: Exception) {
+                        -1
+                    }
+                    val session = try {
+                        config.clientAudioSessionId
+                    } catch (error: Exception) {
+                        -1
+                    }
+                    val current = try {
+                        config.audioSource
+                    } catch (error: Exception) {
+                        -1
+                    }
+                    val silenced = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q &&
+                        config.isClientSilenced
+                    ) {
+                        "/silenced"
+                    } else {
+                        ""
+                    }
+                    "src=$source/now=$current/session=$session$silenced"
                 }
-                val silenced = try {
-                    if (config.isClientSilenced) "(silenced)" else ""
-                } catch (error: Exception) {
-                    ""
-                }
-                "$name$silenced"
             }
+        } catch (error: Exception) {
+            "unknown (${error.javaClass.simpleName})"
         }
-    } catch (error: Exception) {
-        "unknown (${error.javaClass.simpleName})"
     }
 
     private fun onDeviceAvailable(): Boolean = try {
