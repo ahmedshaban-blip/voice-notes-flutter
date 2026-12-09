@@ -28,10 +28,11 @@ class AudioRecorderService {
   void Function(String reason)? onStopped;
 
   static const RecordConfig config = RecordConfig(
-    // Speech only: mono, 32 kbps AAC keeps a ten-minute note near 2.5 MB.
+    // Speech only, and already at the rate the recogniser reads: mono 16 kHz,
+    // 32 kbps AAC keeps a ten-minute note near 2.5 MB and needs no resampling.
     encoder: AudioEncoder.aacLc,
     bitRate: 32000,
-    sampleRate: 44100,
+    sampleRate: 16000,
     numChannels: 1,
   );
 
