@@ -8,6 +8,7 @@ import 'package:voicenotesflutter/data/recordings_repository.dart';
 import 'package:voicenotesflutter/models/note.dart';
 import 'package:voicenotesflutter/services/speech_service.dart';
 import 'package:voicenotesflutter/state/notes_controller.dart';
+import 'package:voicenotesflutter/theme/app_theme.dart';
 
 class FakeSpeechService extends SpeechService {
   @override
@@ -71,6 +72,28 @@ void main() {
     await pumpApp(tester);
     expect(find.text('No notes yet'), findsOneWidget);
     expect(find.text('New note'), findsOneWidget);
+  });
+
+  testWidgets('settings sheet updates immediately when the theme changes', (tester) async {
+    final controller = await pumpApp(tester);
+    addTearDown(controller.dispose);
+
+    await tester.tap(find.byKey(const ValueKey<String>('open-settings')));
+    await tester.pumpAndSettle();
+    expect(find.text('Settings'), findsOneWidget);
+    expect(
+      tester.widget<Text>(find.text('Settings')).style!.color,
+      AppColors.light.ink,
+    );
+
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+
+    expect(controller.themeMode, ThemeMode.dark);
+    expect(
+      tester.widget<Text>(find.text('Settings')).style!.color,
+      AppColors.dark.ink,
+    );
   });
 
   testWidgets('creates a note, types in it, and lists it', (tester) async {
