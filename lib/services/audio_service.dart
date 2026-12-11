@@ -4,8 +4,8 @@ import 'dart:io';
 import 'package:just_audio/just_audio.dart';
 import 'package:record/record.dart';
 
-/// Records one dictation or one voice clip to a file. Wraps the plugin so the
-/// editor can be tested against a fake, and so the encoder settings live in one
+/// Records one voice clip to a file. Wraps the plugin so the editor can be
+/// tested against a fake, and so the encoder settings live in one
 /// place.
 ///
 /// One instance is used per recording and torn down when the recording ends:

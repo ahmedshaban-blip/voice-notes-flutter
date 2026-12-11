@@ -508,6 +508,41 @@ void main() {
       controller.dispose();
     });
 
+    testWidgets('dictation writes the words and keeps no audio', (tester) async {
+      final recorder = FakeRecorder();
+      final speech = ScriptedSpeech();
+      final controller = await openNote(
+        tester,
+        recordings: const <Recording>[],
+        recorder: recorder,
+        speech: speech,
+      );
+
+      await tester.tap(find.text('Dictate'));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+
+      // The recogniser runs on its own: the recorder never opens, so a
+      // dictation cannot leave a voice clip behind it.
+      expect(speech.starts, 1);
+      expect(recorder.starts, 0);
+
+      speech.say('أكلم محمد بكرة');
+      await tester.pumpAndSettle();
+      expect(controller.notes.single.body, contains('أكلم محمد بكرة'));
+
+      await tester.tap(find.text('Listening'));
+      await tester.pumpAndSettle();
+
+      // Nothing was recorded, nothing was saved, and the note holds words only.
+      expect(recorder.starts, 0);
+      expect(recorder.stops, 0);
+      expect(controller.recordings, isEmpty);
+      expect(find.textContaining('Dictation audio'), findsNothing);
+      expect(find.textContaining('Voice clip'), findsNothing);
+      controller.dispose();
+    });
+
     testWidgets('a record tap survives the microphone prompt', (tester) async {
       final recorder = FakeRecorder()..permission = Completer<bool>();
       final controller = await openNote(
@@ -635,9 +670,11 @@ void main() {
       expect(transcriber.asked.single, endsWith('r2.m4a'));
       expect(speech.starts, 0);
       expect(player.plays, 0);
-      expect(find.textContaining('Transcribing the recording'), findsOneWidget);
 
       await tester.pumpAndSettle();
+
+      // The row and the status line say the words came from the file.
+      expect(find.textContaining('Transcribed from the recording'), findsWidgets);
 
       final body = controller.notes.single.body;
       expect(body, contains('keep this'));

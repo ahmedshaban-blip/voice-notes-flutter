@@ -74,11 +74,6 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   FileTranscriptionService get _transcriber =>
       _transcriberInstance ??= widget.transcriber ?? FileTranscriptionService();
 
-  /// The file the current dictation is being written to, if the recorder
-  /// managed to start. The Android recogniser owns the microphone, so this can
-  /// fail; the dictation still runs, it just has no audio behind it.
-  String? _audioFileName;
-
   /// Every recording kept for this note, newest first, and which one the
   /// player holds.
   List<Recording> _clips = const <Recording>[];
@@ -670,46 +665,6 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     widget.onMessage('Transcribed. The recording is still in the note.');
   }
 
-  /// Keeps the audio of the dictation that is starting. The recogniser owns the
-  /// microphone, so this can refuse; the dictation still runs without it.
-  Future<void> _startAudio() async {
-    final name = newRecordingFileName();
-    _audioFileName = name;
-    try {
-      final path = await widget.controller.newRecordingPath(name);
-      final started = await _recorder.start(path);
-      if (!started) _audioFileName = null;
-    } catch (_) {
-      _audioFileName = null;
-    }
-  }
-
-  Future<void> _finishAudio() async {
-    final name = _audioFileName;
-    _audioFileName = null;
-    if (name == null) return;
-    final int ms;
-    try {
-      ms = await _recorder.stop();
-    } catch (_) {
-      return;
-    }
-    if (ms < 500) {
-      await widget.controller.recordingsRepository.deleteFiles(<String>[name]);
-      return;
-    }
-    await widget.controller.addRecording(
-      Recording(
-        id: newRecordingId(),
-        noteId: widget.note.id,
-        fileName: name,
-        durationMs: ms,
-        created: DateTime.now(),
-        source: RecordingSource.dictation,
-      ),
-    );
-  }
-
   // ---------------------------------------------------------------- editing
 
   void _onTitleChanged(String value) {
@@ -785,11 +740,9 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     });
     _closeSegment();
     _wantsListening = true;
-    // Keep the audio of this dictation, exactly as the app promises: the
-    // recorder writes the file while the recogniser writes the words. On a
-    // phone where Android will not give both the microphone, this refuses and
-    // the dictation still runs, with no audio behind it.
-    await _startAudio();
+    // Dictation writes words and nothing else: no recorder runs beside the
+    // recogniser, so a dictation never leaves a clip in the note. Only the
+    // Record button keeps audio.
     await _listenOnce();
   }
 
@@ -923,7 +876,6 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     _restartTimer?.cancel();
     _closeSegment();
     await widget.speech.stop();
-    await _finishAudio();
     if (!mounted) return;
     setState(() {
       _listening = false;

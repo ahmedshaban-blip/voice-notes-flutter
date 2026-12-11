@@ -5,10 +5,11 @@ import 'package:flutter/foundation.dart';
 
 /// Where a recording came from.
 ///
-/// [dictation] is the audio the app captures while the recogniser is writing
-/// the words into the note. [standalone] is a voice clip he recorded on its
-/// own, with no recogniser running: the sound is kept first and the words come
-/// later, only if he asks for them.
+/// [standalone] is a voice clip he recorded on its own, with no recogniser
+/// running: the sound is kept first and the words come later, only if he asks
+/// for them. [dictation] is only read, never written: builds up to 1.0.18 kept
+/// the audio of a dictation, and those files stay on the phone and keep their
+/// label. A dictation made now writes words and nothing else.
 enum RecordingSource { dictation, standalone }
 
 /// One saved recording: the audio file behind a note, kept so a misheard word

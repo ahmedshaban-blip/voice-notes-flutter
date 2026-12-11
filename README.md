@@ -36,7 +36,7 @@ out of `package:flutter/material.dart` into their own packages; the imports in
 | `speech_to_text` ^7.5.0 | Wraps Android `SpeechRecognizer`; no WebView |
 | `path_provider` ^2.1.6 | App support directory for `notes.json` |
 | `flutter_file_dialog` ^3.3.6 | Backup/restore through the system file picker (SAF) |
-| `record` ^7.2.0 | Saves the audio of a dictation and of a voice clip (AAC-LC, mono, 32 kbps) |
+| `record` ^7.2.0 | Saves the audio of a voice clip (AAC-LC, mono, 32 kbps) |
 | `just_audio` ^0.10.6 | Plays a saved recording back inside the note |
 | `file_transcriber.dart` + `FileTranscriber.kt` | Tries `RecognizerIntent.EXTRA_AUDIO_SOURCE` (API 33+) on a saved file; falls back to playing it aloud |
 | `intl` ^0.20.3 | Date formatting on the note list |
@@ -159,11 +159,15 @@ device first, and if recognition looks wrong switch the language in the mic row.
 
 ## Audio, and what it can and cannot do
 
-Every dictation tries to keep its audio: the recorder starts with the
-recogniser, and if it managed to record, the file lands in the app's `audio/`
-folder and is listed in `recordings.json`. The editor then shows a strip above
-the mic row with play/pause, the duration, **Re-transcribe**, and a delete that
-removes the audio and leaves the note alone.
+Dictation writes words and nothing else: no recorder runs beside the
+recogniser, so a dictation never leaves a clip in the note. Only the Record
+button keeps audio. A voice clip lands in the app's `audio/` folder, is listed
+in `recordings.json`, and the editor shows a strip above the mic row with
+play/pause, the duration, **Transcribe**, and a delete that removes the audio
+and leaves the note alone.
+
+Builds up to 1.0.18 also kept the audio of every dictation. Those files are
+still on the phone and still show their rows; nothing new is written that way.
 
 The honest part:
 
@@ -172,14 +176,14 @@ The honest part:
   exists, but the platform docs say outright that a recogniser may ignore it,
   and the Google recogniser is not documented to honour it, so a button built
   on it can silently do nothing.
-- Re-transcribe therefore plays the saved audio out loud while the recogniser
-  listens to the room, and the words it hears are inserted at the caret. It is
-  real, it works on any phone, and the quality depends on the speaker and the
-  room. The button is labelled as what it is.
-- The microphone is exclusive on Android. When the recogniser holds it, the
-  recorder can refuse, and then that dictation has no audio behind it. The note
-  is unaffected; the strip simply says no audio was saved. Whether the two can
-  run together varies by phone and is the first thing to check on a device.
+- Transcribe therefore tries the file first and, when the phone will not read
+  it, plays the saved audio out loud while the recogniser listens to the room.
+  The words it hears are inserted at the caret. It is real, it works on any
+  phone, and the quality depends on the speaker and the room. The status line
+  names the route it used.
+- The microphone is exclusive on Android, and one microphone is one owner: a
+  voice clip stops before dictation starts, and dictation stops before a clip
+  is recorded.
 
 The JSON backup carries notes, collections and settings. **It does not carry
 audio.** The audio stays in the app's private folder on that phone, is deleted
