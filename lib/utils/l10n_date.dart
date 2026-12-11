@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import '../l10n/generated/app_localizations.dart';
+import 'text_utils.dart';
 
 /// Month names in the interface language. Written out rather than taken from
 /// `intl` so a row never needs a formatter initialised before it can paint,
@@ -28,7 +29,9 @@ String listStamp(BuildContext context, DateTime stamp, {DateTime? now}) {
   final day = DateTime(stamp.year, stamp.month, stamp.day);
   final difference = today.difference(day).inDays;
 
-  if (difference == 0) return '${_two(stamp.hour)}:${_two(stamp.minute)}';
+  if (difference == 0) {
+    return formatClockTime(stamp, arabic: _isArabic(context));
+  }
   if (difference == 1) return AppLocalizations.of(context).yesterday;
 
   final months = _isArabic(context) ? _monthsAr : _monthsEn;
@@ -43,10 +46,9 @@ String clipStamp(BuildContext context, DateTime stamp) {
   return '${stamp.day} ${months[stamp.month - 1]}';
 }
 
-/// A clip's full stamp for the audio row: "11/12 09:41" stays numeric, because
-/// a recording is machine data and reads the same in both languages.
-String clipTimeStamp(DateTime date) =>
-    '${date.day}/${_two(date.month)} ${_two(date.hour)}:${_two(date.minute)}';
+/// A clip's full stamp for the audio row.
+String clipTimeStamp(BuildContext context, DateTime date) =>
+    '${date.day}/${_two(date.month)} ${formatClockTime(date, arabic: _isArabic(context))}';
 
 /// A duration as a readout: 0:14, 1:02.
 String clock(Duration value) {
