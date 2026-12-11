@@ -22,6 +22,8 @@ import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/del
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/editor_top_bar.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/interim_line.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/editor_dock.dart';
+import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/editor_clip_recorder.dart';
+import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/recorder_text.dart';
 
 /// One note open for editing. Dictation inserts at the caret, so he can speak,
 /// fix a word by hand, and carry on speaking.
@@ -74,13 +76,13 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   // Built on first use: a note with no audio must never touch the plugins,
   // which keeps the editor harmless in tests and on a phone with no mic.
-  AudioRecorderService? _recorderInstance;
   AudioPlayerService? _playerInstance;
   AudioPlayerService? _transcribePlayerInstance;
   ClipTranscriber? _transcriberInstance;
 
-  AudioRecorderService get _recorder =>
-      _recorderInstance ??= widget.recorder ?? AudioRecorderService();
+  /// The take that is running, if one is. The editor only draws it.
+  late EditorClipRecorder _clipRecorder;
+  bool _clipRecorderReady = false;
   AudioPlayerService get _player =>
       _playerInstance ??= widget.player ?? AudioPlayerService();
 
@@ -140,14 +142,9 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   int _transcribeRuns = 0;
 
   /// The voice clip the standalone recorder is capturing right now.
-  bool _clipRecording = false;
+  bool get _clipRecording => _clipRecorder.recording;
 
-  /// One clip start wins: a start that the microphone prompt interrupted, or
-  /// one that a stop overtook, must not bring the timer back.
-  int _clipRuns = 0;
-  String? _clipFileName;
-  Duration _clipElapsed = Duration.zero;
-  Timer? _clipTicker;
+  Duration get _clipElapsed => _clipRecorder.elapsed;
 
   bool _listening = false;
   bool _wantsListening = false;
@@ -180,6 +177,31 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   void didChangeDependencies() {
     super.didChangeDependencies();
     _problemText = FileProblemText.of(AppLocalizations.of(context));
+    if (!_clipRecorderReady) {
+      _clipRecorderReady = true;
+      _clipRecorder = EditorClipRecorder(
+        cubit: widget.controller,
+        noteId: widget.note.id,
+        text: RecorderText.of(AppLocalizations.of(context)),
+        isMounted: () => mounted,
+        isAudioBusy: () => _audioBusy,
+        onChanged: () {
+          if (mounted) setState(() {});
+        },
+        onStatus: (String message, bool isError) {
+          if (!mounted) return;
+          setState(() {
+            _status = message;
+            _statusIsError = isError;
+          });
+        },
+        onMessage: widget.onMessage,
+        beforeStart: () async {
+          if (_wantsListening) await _stopDictation();
+        },
+        recorder: widget.recorder,
+      );
+    }
   }
 
   @override
@@ -246,11 +268,9 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     _recordingsSub?.cancel();
-    _restartTimer?.cancel();
-    _clipTicker?.cancel();
     _transcribeWatchdog?.cancel();
     unawaited(widget.speech.cancel());
-    unawaited(_recorderInstance?.release());
+    if (_clipRecorderReady) unawaited(_clipRecorder.dispose());
     unawaited(_playerInstance?.dispose());
     unawaited(_transcribePlayerInstance?.dispose());
     _level.dispose();
@@ -386,137 +406,12 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   /// Starts a voice clip: the recorder alone, no recogniser, so the microphone
   /// is not shared with dictation and nothing is transcribed.
   Future<void> _startClip() async {
-    if (_clipRecording || _audioBusy) return;
-    if (_wantsListening) await _stopDictation();
-    final run = ++_clipRuns;
-    final recorder = _recorder;
-    // This is the call that shows the microphone prompt on a phone that has
-    // never granted it, so the start has to survive the dialog and the window
-    // focus going away and coming back.
-    final allowed = await recorder.hasPermission();
-    if (!mounted || run != _clipRuns) return;
-    if (!allowed) {
-      setState(() {
-        _status = _l10n.micPermissionOff;
-        _statusIsError = true;
-      });
-      return;
-    }
-    final name = newRecordingFileName();
-    final String path;
-    try {
-      path = await widget.controller.newRecordingPath(name);
-    } catch (error) {
-      if (!mounted) return;
-      setState(() {
-        _status = _l10n.recordFileFailed('$error');
-        _statusIsError = true;
-      });
-      return;
-    }
-    if (!mounted || run != _clipRuns) return;
-    // If the phone ends the take on its own (another app takes the
-    // microphone, a call arrives), the row says so instead of a timer that
-    // keeps counting over a dead capture.
-    recorder.onStopped = (reason) {
-      if (!mounted || run != _clipRuns) return;
-      unawaited(_stopClip(because: reason));
-    };
-    final started = await recorder.start(path);
-    if (!mounted || run != _clipRuns) {
-      if (started) await recorder.cancel();
-      return;
-    }
-    if (!started) {
-      await widget.controller.recordingsRepository.deleteFiles(<String>[name]);
-      if (!mounted) return;
-      final why = recorder.startError;
-      setState(() {
-        _status = why == null
-            ? _l10n.recorderNotStarted
-            : _l10n.recorderNotStartedWhy(why);
-        _statusIsError = true;
-      });
-      return;
-    }
-    // A start that answers yes but leaves the microphone closed would show a
-    // counter running over nothing, so ask the recorder itself.
-    final running = await recorder.isRunning();
-    if (!mounted || run != _clipRuns || !running) {
-      await recorder.cancel();
-      await widget.controller.recordingsRepository.deleteFiles(<String>[name]);
-      if (!mounted || run != _clipRuns) return;
-      setState(() {
-        _status = _l10n.recorderNotCapturing;
-        _statusIsError = true;
-      });
-      return;
-    }
-    _clipTicker?.cancel();
-    _clipTicker = Timer.periodic(const Duration(milliseconds: 500), (_) {
-      if (!mounted) return;
-      setState(() => _clipElapsed = recorder.elapsed);
-    });
-    setState(() {
-      _clipRecording = true;
-      _clipFileName = name;
-      _clipElapsed = Duration.zero;
-      _status = _l10n.recordingNow;
-      _statusIsError = false;
-      _audioHint = null;
-    });
+    final started = await _clipRecorder.start();
+    if (started && mounted) setState(() => _audioHint = null);
   }
 
   /// Ends the voice clip and keeps it in the note as its own row.
-  ///
-  /// [because] is set when the phone, not the user, ended the take, so the row
-  /// says why instead of looking like a tap that captured nothing.
-  Future<void> _stopClip({String? because}) async {
-    if (!_clipRecording) return;
-    _clipRuns++;
-    _clipTicker?.cancel();
-    _clipTicker = null;
-    final recorder = _recorder;
-    recorder.onStopped = null;
-    final name = _clipFileName;
-    _clipFileName = null;
-    final int ms;
-    try {
-      ms = await recorder.stop();
-    } catch (_) {
-      if (mounted) setState(() => _clipRecording = false);
-      return;
-    }
-    if (!mounted) return;
-    setState(() => _clipRecording = false);
-    if (name == null) return;
-    if (ms < 500) {
-      // A tap that captured nothing: no row, no file.
-      await widget.controller.recordingsRepository.deleteFiles(<String>[name]);
-      if (!mounted) return;
-      setState(() {
-        _status = because ?? _l10n.tooShort;
-        _statusIsError = because != null;
-      });
-      return;
-    }
-    await widget.controller.addRecording(
-      Recording(
-        id: newRecordingId(),
-        noteId: widget.note.id,
-        fileName: name,
-        durationMs: ms,
-        created: DateTime.now(),
-        source: RecordingSource.standalone,
-      ),
-    );
-    if (!mounted) return;
-    setState(() {
-      _status = because ?? _l10n.clipSavedStatus;
-      _statusIsError = false;
-    });
-    widget.onMessage(_l10n.clipSavedMessage);
-  }
+  Future<void> _stopClip({String? because}) => _clipRecorder.stop(because: because);
 
   /// Adds the words of a recording to the note and keeps the audio where it is.
   ///
