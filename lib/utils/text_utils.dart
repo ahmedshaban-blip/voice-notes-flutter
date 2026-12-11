@@ -43,6 +43,18 @@ TextDirection detectDirection(
   return fallback;
 }
 
+/// Formats a wall-clock time in a fixed 12-hour form, independent of the
+/// device setting. Arabic keeps Western digits and uses ص/م; English uses
+/// AM/PM.
+String formatClockTime(DateTime stamp, {required bool arabic}) {
+  final hour = stamp.hour % 12 == 0 ? 12 : stamp.hour % 12;
+  final minute = stamp.minute.toString().padLeft(2, '0');
+  final meridiem = arabic
+      ? (stamp.hour < 12 ? 'ص' : 'م')
+      : (stamp.hour < 12 ? 'AM' : 'PM');
+  return '$hour:$minute $meridiem';
+}
+
 String firstLine(String text, {int maxLength = 60}) {
   final line = text.trim().split('\n').first.trim();
   if (line.length <= maxLength) return line;
@@ -61,9 +73,7 @@ String formatStamp(DateTime stamp, {DateTime? now}) {
   final day = DateTime(stamp.year, stamp.month, stamp.day);
   final difference = today.difference(day).inDays;
 
-  String two(int v) => v.toString().padLeft(2, '0');
-
-  if (difference == 0) return '${two(stamp.hour)}:${two(stamp.minute)}';
+  if (difference == 0) return formatClockTime(stamp, arabic: false);
   if (difference == 1) return 'Yesterday';
   final month = _months[stamp.month - 1];
   if (stamp.year == reference.year) return '${stamp.day} $month';

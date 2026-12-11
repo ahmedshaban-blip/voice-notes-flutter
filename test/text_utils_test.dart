@@ -54,7 +54,7 @@ void main() {
     final now = DateTime(2026, 12, 7, 18, 30);
 
     test('today shows the time', () {
-      expect(formatStamp(DateTime(2026, 12, 7, 9, 5), now: now), '09:05');
+      expect(formatStamp(DateTime(2026, 12, 7, 9, 5), now: now), '9:05 AM');
     });
 
     test('yesterday is named', () {
@@ -67,6 +67,25 @@ void main() {
 
     test('other years include the year', () {
       expect(formatStamp(DateTime(2024, 3, 2), now: now), '2 Mar 2024');
+    });
+  });
+
+  group('formatClockTime', () {
+    test('uses Western digits and Arabic meridiem labels', () {
+      expect(formatClockTime(DateTime(2026, 12, 11, 5, 1), arabic: true), '5:01 ص');
+      expect(formatClockTime(DateTime(2026, 12, 11, 17, 1), arabic: true), '5:01 م');
+    });
+
+    test('uses AM/PM and a 12-hour clock in English', () {
+      expect(formatClockTime(DateTime(2026, 12, 11, 5, 1), arabic: false), '5:01 AM');
+      expect(formatClockTime(DateTime(2026, 12, 11, 17, 1), arabic: false), '5:01 PM');
+    });
+
+    test('handles noon and midnight', () {
+      expect(formatClockTime(DateTime(2026, 12, 11, 0, 0), arabic: false), '12:00 AM');
+      expect(formatClockTime(DateTime(2026, 12, 11, 12, 0), arabic: false), '12:00 PM');
+      expect(formatClockTime(DateTime(2026, 12, 11, 0, 0), arabic: true), '12:00 ص');
+      expect(formatClockTime(DateTime(2026, 12, 11, 12, 0), arabic: true), '12:00 م');
     });
   });
 
