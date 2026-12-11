@@ -73,6 +73,15 @@ Future<void> _loadFonts() async {
   }
   await plex.load();
 
+  // The mono face carries the micro labels, the counts and the language codes;
+  // without it those lines render as empty boxes.
+  final mono = FontLoader('IBMPlexMono');
+  for (final weight in <String>['Regular', 'Medium']) {
+    final bytes = File('assets/fonts/IBMPlexMono-$weight.ttf').readAsBytesSync();
+    mono.addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+  }
+  await mono.load();
+
   final flutterRoot = Platform.environment['FLUTTER_ROOT'];
   if (flutterRoot != null) {
     final icons = File(
@@ -151,6 +160,7 @@ Future<NotesCubit> _pump(
   String? openCollectionId,
   List<Recording> recordings = const <Recording>[],
   bool dark = false,
+  String? language,
   double bottomInset = 0,
 }) async {
   tester.view.physicalSize = size * 3;
@@ -180,6 +190,7 @@ Future<NotesCubit> _pump(
     controller.openView(CollectionView.collection(openCollectionId));
   }
   if (dark) controller.setThemeMode(ThemeMode.dark);
+  if (language != null) controller.setUiLanguage(language);
   if (selectedId != null) controller.select(selectedId);
   await controller.flush();
 
@@ -357,6 +368,32 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/wide_light.png'),
+    );
+  });
+
+  testWidgets('phone list arabic', (tester) async {
+    await _pump(tester, seed: _seed(), language: 'ar');
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_list_ar_light.png'),
+    );
+  });
+
+  testWidgets('phone editor arabic dark', (tester) async {
+    await _pump(tester, seed: _seed(), selectedId: 'a', dark: true, language: 'ar');
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_editor_ar_dark.png'),
+    );
+  });
+
+  testWidgets('phone settings arabic', (tester) async {
+    await _pump(tester, seed: _seed(), language: 'ar');
+    await tester.tap(find.byKey(const ValueKey<String>('open-settings')));
+    await tester.pumpAndSettle();
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_settings_ar_light.png'),
     );
   });
 }

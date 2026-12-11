@@ -45,7 +45,7 @@ class AppLocalizationsEn extends AppLocalizations {
   String get problemOther => 'Dictation stopped.';
 
   @override
-  String get appTitle => 'Voice notes';
+  String get appTitle => 'Quvlox Notes';
 
   @override
   String get newNote => 'New note';
@@ -645,7 +645,7 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String settingsVersion(String version) {
-    return 'Voice Notes $version · Flutter';
+    return 'Quvlox Notes $version · Flutter';
   }
 
   @override

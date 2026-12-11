@@ -42,33 +42,37 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color signal;
   final Color onSignal;
 
-  /// Teal accent (Ahmed's pick, Dec 11 2026): #176A61 light, #5AD9C8 dark.
+  /// Quvlox Studio palette (Ahmed's brand kit, Dec 12 2026): one accent
+  /// (#0E7C7B), a warm-white canvas (#FAFAF8) with white cards, the soft ink
+  /// (#1A1D1F), and the cool neutral ramp the kit gives (#4E555C / #6E757C /
+  /// #8A9199). Accent stays near a tenth of a screen: buttons, the live
+  /// capture, the current position, and nothing else.
   static const light = AppColors(
     brightness: Brightness.light,
-    bg: Color(0xFFE8E5DD),
-    panel: Color(0xFFF1EFE8),
-    panelHi: Color(0xFFFAF9F5),
-    ink: Color(0xFF191A17),
-    ink2: Color(0xFF4E5048),
-    ink3: Color(0xFF66685E),
-    line: Color(0xFFCFCCC1),
-    line2: Color(0xFFB4B1A4),
-    signal: Color(0xFF176A61),
-    onSignal: Color(0xFFFFF7F3),
+    bg: Color(0xFFFAFAF8),
+    panel: Color(0xFFFFFFFF),
+    panelHi: Color(0xFFEBF2F2),
+    ink: Color(0xFF1A1D1F),
+    ink2: Color(0xFF4E555C),
+    ink3: Color(0xFF6E757C),
+    line: Color(0xFFE8E6E1),
+    line2: Color(0xFFDDDAD3),
+    signal: Color(0xFF0E7C7B),
+    onSignal: Color(0xFFFFFFFF),
   );
 
   static const dark = AppColors(
     brightness: Brightness.dark,
-    bg: Color(0xFF0F1010),
-    panel: Color(0xFF161716),
-    panelHi: Color(0xFF1F201D),
-    ink: Color(0xFFEAE7DD),
-    ink2: Color(0xFF9C9D94),
-    ink3: Color(0xFF7E8076),
-    line: Color(0xFF2B2C28),
-    line2: Color(0xFF3D3E37),
-    signal: Color(0xFF5AD9C8),
-    onSignal: Color(0xFF062420),
+    bg: Color(0xFF16181A),
+    panel: Color(0xFF1E2124),
+    panelHi: Color(0xFF1B3134),
+    ink: Color(0xFFF2F2F0),
+    ink2: Color(0xFF8A9199),
+    ink3: Color(0xFF6E757C),
+    line: Color(0xFF2A2E33),
+    line2: Color(0xFF3A4046),
+    signal: Color(0xFF0E7C7B),
+    onSignal: Color(0xFFFFFFFF),
   );
 
   static AppColors of(BuildContext context) =>

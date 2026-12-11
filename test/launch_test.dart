@@ -53,7 +53,7 @@ void main() {
       // The app's own title is the list header at the top of the page, never a
       // line near a corner at the bottom: it is drawn once, and it is the
       // header.
-      final titleText = language == 'ar' ? 'مذكرات صوتية' : 'Voice notes';
+      final titleText = 'Quvlox Notes';
       expect(find.text(titleText), findsOneWidget);
       final title = tester.getRect(find.text(titleText));
       expect(title.top, lessThan(screen.height / 3));

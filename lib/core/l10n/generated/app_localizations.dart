@@ -152,7 +152,7 @@ abstract class AppLocalizations {
   /// No description provided for @appTitle.
   ///
   /// In en, this message translates to:
-  /// **'Voice notes'**
+  /// **'Quvlox Notes'**
   String get appTitle;
 
   /// No description provided for @newNote.
@@ -1046,7 +1046,7 @@ abstract class AppLocalizations {
   /// No description provided for @settingsVersion.
   ///
   /// In en, this message translates to:
-  /// **'Voice Notes {version} · Flutter'**
+  /// **'Quvlox Notes {version} · Flutter'**
   String settingsVersion(String version);
 
   /// No description provided for @speechServiceNote.

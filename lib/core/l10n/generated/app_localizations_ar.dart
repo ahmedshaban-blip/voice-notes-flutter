@@ -40,7 +40,7 @@ class AppLocalizationsAr extends AppLocalizations {
   String get problemOther => 'الديكتيت وقف.';
 
   @override
-  String get appTitle => 'مذكرات صوتية';
+  String get appTitle => 'Quvlox Notes';
 
   @override
   String get newNote => 'مذكرة جديدة';
@@ -653,7 +653,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String settingsVersion(String version) {
-    return 'مذكرات صوتية $version · Flutter';
+    return 'Quvlox Notes $version · Flutter';
   }
 
   @override
