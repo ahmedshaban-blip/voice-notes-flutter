@@ -5,13 +5,12 @@ import 'package:voicenotesflutter/features/collections/domain/entities/collectio
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
-import 'package:voicenotesflutter/core/utils/l10n_date.dart';
-import 'package:voicenotesflutter/core/utils/text_utils.dart';
-import 'package:voicenotesflutter/core/widgets/app_icon_button.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_bar.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/empty_states.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/note_search_field.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/note_tile.dart';
+import 'package:voicenotesflutter/features/notes/presentation/widgets/list_header.dart';
+import 'package:voicenotesflutter/features/notes/presentation/widgets/section_label.dart';
 
 class NotesListPane extends StatefulWidget {
   const NotesListPane({
@@ -54,16 +53,18 @@ class _NotesListPaneState extends State<NotesListPane> {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final l10n = AppLocalizations.of(context);
     final controller = widget.controller;
     final notes = controller.visibleNotes;
     final searching = controller.query.trim().isNotEmpty;
-    final open = controller.openCollection;
 
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        _header(context, colors, l10n, controller, open),
+        ListHeader(
+          cubit: controller,
+          onCreate: widget.onCreate,
+          onOpenSettings: widget.onOpenSettings,
+        ),
         Container(height: 1, color: colors.line),
         CollectionBar(
           controller: controller,
@@ -83,90 +84,6 @@ class _NotesListPaneState extends State<NotesListPane> {
         ),
       ],
     );
-  }
-
-  Widget _header(
-    BuildContext context,
-    AppColors colors,
-    AppLocalizations l10n,
-    NotesCubit controller,
-    Collection? open,
-  ) {
-    final title = _title(l10n, controller);
-    final direction = open == null
-        ? Directionality.of(context)
-        : detectDirection(open.name, fallback: Directionality.of(context));
-
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        Space.gutter,
-        Space.s16,
-        Space.s12,
-        Space.s12,
-      ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  title,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: direction,
-                  style: AppText.h1.copyWith(color: colors.ink),
-                ),
-                const SizedBox(height: Space.s4),
-                Readout(
-                  l10n.notesCountReadout(controller.countFor(controller.view)),
-                  style: AppText.micro(context),
-                ),
-              ],
-            ),
-          ),
-          if (open != null)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: Space.s8),
-              child: AppIconButton(
-                key: const ValueKey<String>('collection-menu'),
-                icon: Icons.more_vert_rounded,
-                tooltip: l10n.collectionMenuTooltip,
-                onPressed: () => showCollectionActions(
-                  context,
-                  controller: controller,
-                  collection: open,
-                ),
-              ),
-            ),
-          AppIconButton(
-            key: const ValueKey<String>('new-note'),
-            icon: Icons.add_rounded,
-            tooltip: l10n.newNote,
-            onPressed: widget.onCreate,
-            filled: true,
-          ),
-          const SizedBox(width: Space.s8),
-          AppIconButton(
-            key: const ValueKey<String>('open-settings'),
-            icon: Icons.more_horiz_rounded,
-            tooltip: l10n.settings,
-            onPressed: widget.onOpenSettings,
-          ),
-        ],
-      ),
-    );
-  }
-
-  String _title(AppLocalizations l10n, NotesCubit controller) {
-    switch (controller.view.scope) {
-      case CollectionScope.all:
-        return l10n.appTitle;
-      case CollectionScope.unfiled:
-        return l10n.noCollection;
-      case CollectionScope.collection:
-        return controller.openCollection?.name ?? l10n.appTitle;
-    }
   }
 
   Widget _empty(NotesCubit controller, bool searching) {
@@ -204,7 +121,7 @@ class _NotesListPaneState extends State<NotesListPane> {
 
     if (pinned.isNotEmpty) {
       children.add(
-        _SectionLabel(searching ? l10n.sectionPinnedResults : l10n.sectionPinned),
+        SectionLabel(searching ? l10n.sectionPinnedResults : l10n.sectionPinned),
       );
       children.addAll(_tiles(pinned));
     }
@@ -212,7 +129,7 @@ class _NotesListPaneState extends State<NotesListPane> {
       final label = searching
           ? (pinned.isEmpty ? l10n.sectionResults : l10n.sectionOtherResults)
           : (pinned.isEmpty ? l10n.sectionAllNotes : l10n.sectionNotes);
-      children.add(_SectionLabel(label));
+      children.add(SectionLabel(label));
       children.addAll(_tiles(rest));
     }
     return children;
@@ -234,31 +151,5 @@ class _NotesListPaneState extends State<NotesListPane> {
           showDivider: index != notes.length - 1,
         ),
     ];
-  }
-}
-
-class _SectionLabel extends StatelessWidget {
-  const _SectionLabel(this.label);
-
-  final String label;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        Space.gutter,
-        Space.s16,
-        Space.gutter,
-        Space.s8,
-      ),
-      child: Row(
-        children: <Widget>[
-          Text(label.toUpperCase(), style: AppText.micro(context)),
-          const SizedBox(width: Space.s12),
-          Expanded(child: Container(height: 1, color: colors.line)),
-        ],
-      ),
-    );
   }
 }
