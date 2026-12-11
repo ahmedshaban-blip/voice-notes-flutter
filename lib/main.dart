@@ -4,7 +4,6 @@ import 'package:material_ui/material_ui.dart';
 import 'app.dart';
 import 'data/notes_store.dart';
 import 'state/notes_controller.dart';
-import 'theme/app_tokens.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -18,12 +17,10 @@ Future<void> main() async {
   final controller = NotesController(store: FileNotesStore());
   await controller.load();
 
-  // The native splash is a still frame of the same surface, so holding it for
-  // a moment costs nothing and keeps the first paint honest: no spinner, no
-  // progress bar, just the wordmark until the app is ready to show itself.
-  await Future<void>.delayed(Motion.splash);
-
-  runApp(VoiceNotesApp(controller: controller, showSplash: true));
+  // The native launch screen is the app's only splash. It stays up until this
+  // frame is drawn, so there is nothing to hold and nothing to fade: the list
+  // comes up as the launch screen goes away.
+  runApp(VoiceNotesApp(controller: controller));
 }
 
 /// One audio session for the whole app, set up before anything records or
