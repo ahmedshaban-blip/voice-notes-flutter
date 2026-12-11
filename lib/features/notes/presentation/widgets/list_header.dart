@@ -6,8 +6,8 @@ import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/core/widgets/app_icon_button.dart';
 import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
-import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_bar.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
+import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_actions_sheet.dart';
 
 /// The top of the list: what is open, how many notes it holds, and the three
 /// keys that add a note, open the collection menu or open the settings.

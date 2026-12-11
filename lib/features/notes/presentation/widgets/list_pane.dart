@@ -11,6 +11,7 @@ import 'package:voicenotesflutter/features/notes/presentation/widgets/note_searc
 import 'package:voicenotesflutter/features/notes/presentation/widgets/note_tile.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/list_header.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/section_label.dart';
+import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_name_dialog.dart';
 
 class NotesListPane extends StatefulWidget {
   const NotesListPane({

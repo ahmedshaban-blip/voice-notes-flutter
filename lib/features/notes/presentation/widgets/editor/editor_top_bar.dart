@@ -3,10 +3,10 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/widgets/app_icon_button.dart';
-import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_bar.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/saved_flash.dart';
+import 'package:voicenotesflutter/features/collections/presentation/widgets/move_sheet.dart';
 
 /// The row above an open note: the way back to the list, the saved flash, and
 /// the four things that can be done to the note itself.
