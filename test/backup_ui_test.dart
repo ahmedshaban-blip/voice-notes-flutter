@@ -11,10 +11,11 @@ import 'package:voicenotesflutter/features/recordings/domain/entities/recording.
 import 'package:voicenotesflutter/features/notes/presentation/pages/notes_page.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 
 class FakeSpeech extends SpeechService {
   @override
@@ -87,12 +88,12 @@ class FakeBackupService extends BackupService {
   }
 }
 
-Future<NotesController> pumpPage(
+Future<NotesCubit> pumpPage(
   WidgetTester tester,
   BackupService backupService, {
   List<Note> seed = const <Note>[],
 }) async {
-  final controller = NotesController(
+  final controller = NotesCubit(
     store: MemoryNotesRepository(),
     recordings: MemoryRecordingsRepository(),
   );
@@ -102,15 +103,18 @@ Future<NotesController> pumpPage(
     await controller.flush();
   }
   await tester.pumpWidget(
-    MaterialApp(
-      theme: AppTheme.light(),
-      darkTheme: AppTheme.dark(),
-      localizationsDelegates: AppLocalizations.localizationsDelegates,
-      supportedLocales: AppLocalizations.supportedLocales,
-      home: NotesPage(
-        controller: controller,
-        backupService: backupService,
-        speechService: FakeSpeech(),
+    BlocProvider<NotesCubit>.value(
+      value: controller,
+      child: MaterialApp(
+        theme: AppTheme.light(),
+        darkTheme: AppTheme.dark(),
+        localizationsDelegates: AppLocalizations.localizationsDelegates,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: NotesPage(
+          controller: controller,
+          backupService: backupService,
+          speechService: FakeSpeech(),
+        ),
       ),
     ),
   );
@@ -152,7 +156,7 @@ void main() {
       },
     );
     final controller = await pumpPage(tester, service);
-    addTearDown(controller.dispose);
+    addTearDown(controller.close);
 
     await openSettings(tester);
     await tester.tap(find.text('Back up to a file'));
@@ -187,7 +191,7 @@ void main() {
       ),
     );
     final controller = await pumpPage(tester, service);
-    addTearDown(controller.dispose);
+    addTearDown(controller.close);
 
     await openSettings(tester);
     await tester.tap(find.text('Back up to a file'));
@@ -230,7 +234,7 @@ void main() {
       },
     );
     final controller = await pumpPage(tester, service);
-    addTearDown(controller.dispose);
+    addTearDown(controller.close);
 
     await openSettings(tester);
     await tester.tap(find.text('Restore from a file'));
@@ -256,7 +260,7 @@ void main() {
       ),
     );
     final controller = await pumpPage(tester, service);
-    addTearDown(controller.dispose);
+    addTearDown(controller.close);
 
     await openSettings(tester);
     await tester.tap(find.text('Restore from a file'));
@@ -275,7 +279,7 @@ void main() {
       onPick: (report) async => throw const FormatException('Not a notes backup'),
     );
     final controller = await pumpPage(tester, service);
-    addTearDown(controller.dispose);
+    addTearDown(controller.close);
 
     await openSettings(tester);
     await tester.tap(find.text('Restore from a file'));

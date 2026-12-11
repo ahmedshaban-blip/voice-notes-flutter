@@ -8,13 +8,15 @@ import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
 import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor_pane.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/empty_states.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/list_pane.dart';
 import 'package:voicenotesflutter/features/settings/presentation/widgets/settings_sheet.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/status_line.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 
 /// A line the user has to see: what failed, and what is still safe.
 @immutable
@@ -40,7 +42,7 @@ class NotesPage extends StatefulWidget {
     this.transcriber,
   });
 
-  final NotesController controller;
+  final NotesCubit controller;
   final SpeechService? speechService;
   final AudioRecorderService? recorder;
   final AudioPlayerService? player;
@@ -218,8 +220,7 @@ class _NotesPageState extends State<NotesPage> {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return AnimatedBuilder(
-      animation: widget.controller,
+    return BlocBuilder<NotesCubit, NotesState>(
       builder: (context, _) {
         return LayoutBuilder(
           builder: (context, constraints) {

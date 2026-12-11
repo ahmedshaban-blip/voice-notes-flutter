@@ -5,7 +5,7 @@ import 'package:voicenotesflutter/features/collections/domain/entities/collectio
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
@@ -135,15 +135,15 @@ void main() {
 
   group('controller', () {
     late MemoryNotesRepository store;
-    late NotesController controller;
+    late NotesCubit controller;
 
     setUp(() async {
       store = MemoryNotesRepository();
-      controller = NotesController(store: store, recordings: MemoryRecordingsRepository());
+      controller = NotesCubit(store: store, recordings: MemoryRecordingsRepository());
       await controller.load();
     });
 
-    tearDown(() => controller.dispose());
+    tearDown(() => controller.close());
 
     test('creates a collection and persists it', () async {
       final collection = controller.createCollection('  Work  ');
@@ -278,11 +278,11 @@ void main() {
       controller.moveNoteToCollection(a.id, work.id);
       await controller.flush();
 
-      final reopened = NotesController(store: store, recordings: MemoryRecordingsRepository());
+      final reopened = NotesCubit(store: store, recordings: MemoryRecordingsRepository());
       await reopened.load();
       expect(reopened.collections.single.name, 'Work');
       expect(reopened.notes.single.collectionId, work.id);
-      reopened.dispose();
+      reopened.close();
     });
 
     test('a restored backup brings its collections with it', () async {
@@ -290,13 +290,13 @@ void main() {
       await controller.flush();
       final backup = controller.document;
 
-      final fresh = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+      final fresh = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
       await fresh.load();
       final added = fresh.importDocument(backup);
       expect(added, 0);
       expect(fresh.collections.single.id, work.id);
       await fresh.flush();
-      fresh.dispose();
+      fresh.close();
     });
 
     test('import merges collections by id instead of duplicating them', () async {

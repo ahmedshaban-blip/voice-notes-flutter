@@ -11,7 +11,7 @@ import 'package:voicenotesflutter/features/recordings/domain/entities/recording.
 import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
 import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
@@ -23,6 +23,7 @@ import 'package:voicenotesflutter/features/dictation/presentation/widgets/langua
 import 'package:voicenotesflutter/features/dictation/presentation/widgets/mic_button.dart';
 import 'package:voicenotesflutter/features/recordings/presentation/widgets/recordings_panel.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/saved_flash.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 
 /// One note open for editing. Dictation inserts at the caret, so he can speak,
 /// fix a word by hand, and carry on speaking.
@@ -43,7 +44,7 @@ class NoteEditor extends StatefulWidget {
   });
 
   final Note note;
-  final NotesController controller;
+  final NotesCubit controller;
   final SpeechService speech;
   final VoidCallback onDeleted;
   final void Function(String message) onMessage;
@@ -122,6 +123,10 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   /// stalled native call can leave a row on "Working…" for ever.
   Timer? _transcribeWatchdog;
 
+  /// Watches the recordings the cubit holds, so a clip that arrives while the
+  /// note is open shows up.
+  StreamSubscription<NotesState>? _recordingsSub;
+
   /// True while a transcribe is running: dictation cannot start on top of it,
   /// and nothing it does is reported as a dictation failure.
   bool _transcribing = false;
@@ -183,7 +188,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addObserver(this);
-    widget.controller.addListener(_onRecordingsChanged);
+    _recordingsSub = widget.controller.stream.listen((_) => _onRecordingsChanged());
     unawaited(_loadClips());
     unawaited(_checkTranscribeSupport());
   }
@@ -242,7 +247,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
-    widget.controller.removeListener(_onRecordingsChanged);
+    _recordingsSub?.cancel();
     _restartTimer?.cancel();
     _clipTicker?.cancel();
     _transcribeWatchdog?.cancel();

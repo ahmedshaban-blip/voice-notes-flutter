@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/app.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
@@ -20,13 +20,13 @@ void main() {
   for (final language in <String>['en', 'ar']) {
     testWidgets('the first frame is the list, inside the screen ($language)',
         (tester) async {
-      final controller = NotesController(
+      final controller = NotesCubit(
         store: MemoryNotesRepository(),
         recordings: MemoryRecordingsRepository(),
       );
       await controller.load();
       controller.setUiLanguage(language);
-      addTearDown(controller.dispose);
+      addTearDown(controller.close);
 
       await tester.pumpWidget(VoiceNotesApp(controller: controller));
       // One frame, no settle: this is exactly what the launch screen reveals.

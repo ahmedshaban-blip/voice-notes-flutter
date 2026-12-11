@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
@@ -21,7 +21,7 @@ class NotesListPane extends StatefulWidget {
     required this.onOpenSettings,
   });
 
-  final NotesController controller;
+  final NotesCubit controller;
   final VoidCallback onCreate;
   final VoidCallback onOpenSettings;
 
@@ -89,7 +89,7 @@ class _NotesListPaneState extends State<NotesListPane> {
     BuildContext context,
     AppColors colors,
     AppLocalizations l10n,
-    NotesController controller,
+    NotesCubit controller,
     Collection? open,
   ) {
     final title = _title(l10n, controller);
@@ -158,7 +158,7 @@ class _NotesListPaneState extends State<NotesListPane> {
     );
   }
 
-  String _title(AppLocalizations l10n, NotesController controller) {
+  String _title(AppLocalizations l10n, NotesCubit controller) {
     switch (controller.view.scope) {
       case CollectionScope.all:
         return l10n.appTitle;
@@ -169,7 +169,7 @@ class _NotesListPaneState extends State<NotesListPane> {
     }
   }
 
-  Widget _empty(NotesController controller, bool searching) {
+  Widget _empty(NotesCubit controller, bool searching) {
     if (searching) {
       return NoSearchResults(
         query: controller.query.trim(),

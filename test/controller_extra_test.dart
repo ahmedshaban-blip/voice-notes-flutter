@@ -5,7 +5,7 @@ import 'package:voicenotesflutter/features/collections/domain/entities/collectio
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
@@ -33,13 +33,13 @@ void main() {
     );
   }
 
-  NotesController build({
+  NotesCubit build({
     NotesDocument document = const NotesDocument(),
     RecordingsIndex index = const RecordingsIndex(),
     NotesRepository? store,
     MemoryRecordingsRepository? recordings,
   }) =>
-      NotesController(
+      NotesCubit(
         store: store ?? MemoryNotesRepository(document),
         recordings: recordings ?? MemoryRecordingsRepository(index),
       );
@@ -58,7 +58,7 @@ void main() {
         controller.visibleNotes.map((Note n) => n.id).toList(),
         <String>['b', 'c', 'a'],
       );
-      controller.dispose();
+      controller.close();
     });
 
     test('the search folds the Arabic letter variants', () async {
@@ -73,7 +73,7 @@ void main() {
       expect(controller.visibleNotes.map((Note n) => n.id), <String>['a']);
       controller.setQuery('غير موجود');
       expect(controller.visibleNotes, isEmpty);
-      controller.dispose();
+      controller.close();
     });
 
     test('a collection view shows only its own notes', () async {
@@ -100,7 +100,7 @@ void main() {
       expect(controller.unfiledCount, 1);
       expect(controller.collectionName('c2'), 'بيت');
       expect(controller.collectionName(null), 'No collection');
-      controller.dispose();
+      controller.close();
     });
 
     test('opening another view lets go of a note that is not in it', () async {
@@ -119,7 +119,7 @@ void main() {
       controller.select('a');
       controller.openView(const CollectionView.all());
       expect(controller.selectedNote?.id, 'a');
-      controller.dispose();
+      controller.close();
     });
   });
 
@@ -140,7 +140,7 @@ void main() {
 
       controller.openView(const CollectionView.all());
       expect(controller.createNote().collectionId, isNull);
-      controller.dispose();
+      controller.close();
     });
 
     test('editing writes the fields and bumps the stamp', () async {
@@ -157,7 +157,7 @@ void main() {
       final after = controller.notes.single.updated;
       controller.editNote('a', title: 't', body: 'b');
       expect(controller.notes.single.updated, after);
-      controller.dispose();
+      controller.close();
     });
 
     test('pinning flips the flag', () async {
@@ -169,7 +169,7 @@ void main() {
       expect(controller.notes.single.pinned, isTrue);
       controller.togglePin('a');
       expect(controller.notes.single.pinned, isFalse);
-      controller.dispose();
+      controller.close();
     });
 
     test('moving a note needs a collection that exists', () async {
@@ -188,7 +188,7 @@ void main() {
       expect(controller.notes.single.collectionId, 'c1');
       controller.moveNoteToCollection('a', null);
       expect(controller.notes.single.collectionId, isNull);
-      controller.dispose();
+      controller.close();
     });
   });
 
@@ -203,7 +203,7 @@ void main() {
       expect(controller.collections.single.name, 'بيت');
       controller.renameCollection(created.id, '   ');
       expect(controller.collections.single.name, 'بيت');
-      controller.dispose();
+      controller.close();
     });
 
     test('deleting a collection never deletes a note', () async {
@@ -222,7 +222,7 @@ void main() {
       expect(controller.notes.single.collectionId, isNull);
       expect(controller.collections, isEmpty);
       expect(controller.view.isAll, isTrue);
-      controller.dispose();
+      controller.close();
     });
   });
 
@@ -258,7 +258,7 @@ void main() {
         controller.notes.firstWhere((Note n) => n.id == 'c').collectionId,
         isNull,
       );
-      controller.dispose();
+      controller.close();
     });
 
     test('importNotes is importDocument with notes only', () async {
@@ -266,7 +266,7 @@ void main() {
       await controller.load();
       expect(controller.importNotes(<Note>[note('a'), note('b')]), 2);
       expect(controller.importNotes(<Note>[note('a')]), 0);
-      controller.dispose();
+      controller.close();
     });
 
     test('a clip is kept only when its note is here', () async {
@@ -281,7 +281,7 @@ void main() {
       ]);
       expect(added, 1);
       expect(controller.recordings.single.id, 'r1');
-      controller.dispose();
+      controller.close();
     });
   });
 
@@ -299,7 +299,7 @@ void main() {
       await controller.load();
       expect(controller.recordings.map((Recording r) => r.id), <String>['r1']);
       expect(recordings.files, <String>['1.m4a']);
-      controller.dispose();
+      controller.close();
     });
 
     test('a note keeps its clips newest first', () async {
@@ -314,7 +314,7 @@ void main() {
       expect(controller.recordingsFor('a').map((Recording r) => r.id), <String>['new', 'old']);
       expect(controller.latestRecordingFor('a')?.id, 'new');
       expect(controller.latestRecordingFor('other'), isNull);
-      controller.dispose();
+      controller.close();
     });
 
     test('deleting a note takes its audio with it', () async {
@@ -334,7 +334,7 @@ void main() {
       expect(controller.recordings, isEmpty);
       await Future<void>.delayed(Duration.zero);
       expect(recordings.files, isEmpty);
-      controller.dispose();
+      controller.close();
     });
 
     test('adding a clip writes the index straight away', () async {
@@ -351,7 +351,7 @@ void main() {
       expect(recordings.saveCount, before + 1);
       await controller.removeRecording('r1');
       expect(controller.recordings, isEmpty);
-      controller.dispose();
+      controller.close();
     });
   });
 
@@ -380,7 +380,7 @@ void main() {
       expect(store.saveCount, greaterThan(0));
       expect(store.document.settings.themeModeName, 'system');
       expect(store.document.settings.uiLanguageName, 'system');
-      controller.dispose();
+      controller.close();
     });
   });
 
@@ -394,7 +394,7 @@ void main() {
       await controller.flush();
       expect(store.saveCount, 1);
       expect(recordings.saveCount, 1);
-      controller.dispose();
+      controller.close();
     });
 
     test('a store that refuses says so instead of throwing', () async {
@@ -405,7 +405,7 @@ void main() {
       await Future<void>.delayed(Duration.zero);
       await Future<void>.delayed(Duration.zero);
       expect(controller.saveError, isNotNull);
-      controller.dispose();
+      controller.close();
     });
   });
 
@@ -418,7 +418,7 @@ void main() {
     await controller.load();
     expect(controller.view.isAll, isTrue);
     expect(controller.isReady, isTrue);
-    controller.dispose();
+    controller.close();
   });
 }
 

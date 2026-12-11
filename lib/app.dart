@@ -5,8 +5,10 @@ import 'package:voicenotesflutter/features/notes/presentation/pages/notes_page.d
 import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
 import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 
 class VoiceNotesApp extends StatelessWidget {
   const VoiceNotesApp({
@@ -18,7 +20,7 @@ class VoiceNotesApp extends StatelessWidget {
     this.transcriber,
   });
 
-  final NotesController controller;
+  final NotesCubit controller;
   final SpeechService? speechService;
   final AudioRecorderService? recorder;
   final AudioPlayerService? player;
@@ -26,35 +28,37 @@ class VoiceNotesApp extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
-        final page = NotesPage(
-          controller: controller,
-          speechService: speechService,
-          recorder: recorder,
-          player: player,
-          transcriber: transcriber,
-        );
-        return MaterialApp(
-          onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
-          debugShowCheckedModeBanner: false,
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          themeMode: controller.themeMode,
-          // No fixed locale: the app follows the language picked in Settings,
-          // and follows the phone when the pick is "Phone language". The
-          // direction follows the locale on its own.
-          locale: controller.uiLocale,
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizations.localizationsDelegates,
-          // No splash of our own: the native launch screen is the only one, so
-          // the app goes straight from it into the list. A second splash drawn
-          // by Flutter could only differ from the native frame by a pixel or
-          // two, and that difference is the jump.
-          home: page,
-        );
-      },
+    return BlocProvider<NotesCubit>.value(
+      value: controller,
+      child: BlocBuilder<NotesCubit, NotesState>(
+        builder: (context, state) {
+          final page = NotesPage(
+            controller: controller,
+            speechService: speechService,
+            recorder: recorder,
+            player: player,
+            transcriber: transcriber,
+          );
+          return MaterialApp(
+            onGenerateTitle: (context) => AppLocalizations.of(context).appTitle,
+            debugShowCheckedModeBanner: false,
+            theme: AppTheme.light(),
+            darkTheme: AppTheme.dark(),
+            themeMode: controller.themeMode,
+            // No fixed locale: the app follows the language picked in Settings,
+            // and follows the phone when the pick is "Phone language". The
+            // direction follows the locale on its own.
+            locale: controller.uiLocale,
+            supportedLocales: AppLocalizations.supportedLocales,
+            localizationsDelegates: AppLocalizations.localizationsDelegates,
+            // No splash of our own: the native launch screen is the only one, so
+            // the app goes straight from it into the list. A second splash drawn
+            // by Flutter could only differ from the native frame by a pixel or
+            // two, and that difference is the jump.
+            home: page,
+          );
+        },
+      ),
     );
   }
 }

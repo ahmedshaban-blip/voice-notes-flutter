@@ -6,7 +6,7 @@ import 'package:voicenotesflutter/app.dart';
 import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
@@ -52,7 +52,7 @@ Future<void> _tapChip(WidgetTester tester, String key) async {
   await tester.pumpAndSettle();
 }
 
-Future<NotesController> _pump(WidgetTester tester, NotesController controller) async {
+Future<NotesCubit> _pump(WidgetTester tester, NotesCubit controller) async {
   await tester.pumpWidget(
     VoiceNotesApp(controller: controller, speechService: _FakeSpeech()),
   );
@@ -68,7 +68,7 @@ void main() {
   });
 
   testWidgets('the bar starts with All notes and creates a collection', (tester) async {
-    final controller = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+    final controller = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
     await controller.load();
     controller.importNotes(<Note>[_note('n1', 'Loose note')]);
     await _pump(tester, controller);
@@ -89,12 +89,12 @@ void main() {
     expect(controller.view.scope, CollectionScope.collection);
     expect(find.text('Nothing in this collection yet. A new note lands here.'),
         findsOneWidget);
-    controller.dispose();
+    controller.close();
   });
 
   testWidgets('tapping a chip filters the list and the bucket holds the rest',
       (tester) async {
-    final controller = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+    final controller = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
     await controller.load();
     final work = controller.createCollection('Work');
     controller.importNotes(<Note>[
@@ -121,11 +121,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Work note'), findsOneWidget);
     expect(find.text('Loose note'), findsOneWidget);
-    controller.dispose();
+    controller.close();
   });
 
   testWidgets('a note is moved into a collection from the editor', (tester) async {
-    final controller = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+    final controller = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
     await controller.load();
     final work = controller.createCollection('Work');
     controller.importNotes(<Note>[_note('n1', 'Loose note')]);
@@ -140,11 +140,11 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.notes.single.collectionId, work.id);
-    controller.dispose();
+    controller.close();
   });
 
   testWidgets('deleting a collection keeps its notes', (tester) async {
-    final controller = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+    final controller = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
     await controller.load();
     final work = controller.createCollection('Work');
     controller.importNotes(<Note>[_note('n1', 'Inside note', collectionId: work.id)]);
@@ -162,6 +162,6 @@ void main() {
     expect(controller.notes.single.title, 'Inside note');
     expect(controller.view.isAll, isTrue);
     expect(find.text('Inside note'), findsOneWidget);
-    controller.dispose();
+    controller.close();
   });
 }

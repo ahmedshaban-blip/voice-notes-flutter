@@ -12,7 +12,7 @@ import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
 import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
@@ -299,16 +299,16 @@ void main() {
   group('controller', () {
     late MemoryNotesRepository store;
     late MemoryRecordingsRepository audio;
-    late NotesController controller;
+    late NotesCubit controller;
 
     setUp(() async {
       store = MemoryNotesRepository();
       audio = MemoryRecordingsRepository();
-      controller = NotesController(store: store, recordings: audio);
+      controller = NotesCubit(store: store, recordings: audio);
       await controller.load();
     });
 
-    tearDown(() => controller.dispose());
+    tearDown(() => controller.close());
 
     Recording recording(String id, String noteId, {int ms = 4000}) => Recording(
           id: id,
@@ -378,14 +378,14 @@ void main() {
       expect(audio.index.recordings.length, 1);
 
       // The note disappears from the notes file behind the app's back.
-      final fresh = NotesController(
+      final fresh = NotesCubit(
         store: MemoryNotesRepository(),
         recordings: audio,
       );
       await fresh.load();
       expect(fresh.recordings, isEmpty);
       expect(audio.index.recordings, isEmpty);
-      fresh.dispose();
+      fresh.close();
     });
 
     test('a note survives a missing audio file', () async {
@@ -394,17 +394,17 @@ void main() {
       await controller.addRecording(recording('r1', a.id));
       await controller.flush();
 
-      final fresh = NotesController(store: store, recordings: MemoryRecordingsRepository());
+      final fresh = NotesCubit(store: store, recordings: MemoryRecordingsRepository());
       await fresh.load();
       expect(fresh.notes.single.title, 'Still here');
       expect(fresh.latestRecordingFor(a.id), isNull);
-      fresh.dispose();
+      fresh.close();
     });
   });
 
   group('backup', () {
     test('the JSON backup carries notes and collections, not audio', () {
-      final document = NotesController(store: MemoryNotesRepository()).document;
+      final document = NotesCubit(store: MemoryNotesRepository()).document;
       final encoded = document.toJson().toString();
       expect(encoded.contains('m4a'), isFalse);
       expect(encoded.contains('recordings'), isFalse);
@@ -415,7 +415,7 @@ void main() {
   });
 
   group('editor', () {
-    Future<NotesController> openNote(
+    Future<NotesCubit> openNote(
       WidgetTester tester, {
       required List<Recording> recordings,
       FakePlayer? player,
@@ -430,7 +430,7 @@ void main() {
           const Size(1080, 2340);
       binding.platformDispatcher.implicitView!.devicePixelRatio = 2.625;
 
-      final controller = NotesController(
+      final controller = NotesCubit(
         store: MemoryNotesRepository(),
         recordings: repository ?? MemoryRecordingsRepository(),
       );
@@ -497,7 +497,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(player.loaded, contains('r1.m4a'));
       expect(player.plays, 1);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('the record button keeps a voice clip in the note',
@@ -525,7 +525,7 @@ void main() {
       expect(controller.recordings.single.durationMs, 4200);
       expect(find.byKey(ValueKey<String>('clip-play-${controller.recordings.single.id}')),
           findsOneWidget);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('dictation writes the words and keeps no audio', (tester) async {
@@ -560,7 +560,7 @@ void main() {
       expect(controller.recordings, isEmpty);
       expect(find.textContaining('Dictation audio'), findsNothing);
       expect(find.textContaining('Voice clip'), findsNothing);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('a record tap survives the microphone prompt', (tester) async {
@@ -600,7 +600,7 @@ void main() {
       expect(recorder.stops, 1);
       expect(controller.recordings.length, 1);
       expect(controller.recordings.single.durationMs, 4200);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('a recorder that opens but never captures says so',
@@ -619,7 +619,7 @@ void main() {
       expect(recorder.cancelled, isTrue);
       expect(controller.recordings, isEmpty);
       expect(find.textContaining('is not capturing'), findsOneWidget);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('a recording the phone ends says why and keeps what it got',
@@ -643,7 +643,7 @@ void main() {
 
       expect(find.textContaining('microphone was taken'), findsWidgets);
       expect(controller.recordings.length, 1);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('a recording that captured nothing leaves no row',
@@ -660,7 +660,7 @@ void main() {
       // No microphone permission: nothing is saved and the note says why.
       expect(controller.recordings, isEmpty);
       expect(find.textContaining('Microphone permission is off'), findsOneWidget);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('transcribe plays the clip and keeps the words', (tester) async {
@@ -697,7 +697,7 @@ void main() {
       // The audio stayed exactly where it was.
       expect(controller.recordings.map((r) => r.id), contains('r2'));
       expect(find.text('Working…'), findsNothing);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('a transcribe that hears nothing says why on the row',
@@ -724,7 +724,7 @@ void main() {
       expect(find.text('Working…'), findsNothing);
       expect(controller.recordings.map((r) => r.id), contains('r1'));
       expect(controller.notes.single.body, 'keep this');
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('a phone that cannot read a recording is never offered the button',
@@ -738,7 +738,7 @@ void main() {
 
       expect(find.byKey(const ValueKey<String>('clip-transcribe-r1')), findsNothing);
       expect(find.textContaining('no speech recogniser'), findsOneWidget);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('deleting one recording keeps the note and the others',
@@ -759,7 +759,7 @@ void main() {
       expect(controller.recordings.map((r) => r.id), <String>['r1']);
       expect(controller.notes.single.body, 'the words stay');
       expect(find.byKey(const ValueKey<String>('clip-play-r2')), findsNothing);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('a play failure is written on the row, not swallowed',
@@ -778,7 +778,7 @@ void main() {
 
       expect(find.byKey(const ValueKey<String>('clip-note-r1')), findsOneWidget);
       expect(find.textContaining('Playback did not start'), findsOneWidget);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('a transcribe that never answers ends with a reason',
@@ -803,7 +803,7 @@ void main() {
 
       expect(find.text('Working…'), findsNothing);
       expect(find.textContaining('did not finish in time'), findsWidgets);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('a recording whose file is gone says so on its row',        (tester) async {
@@ -822,7 +822,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('clip-play-r1')));
       await tester.pumpAndSettle();
       expect(player.plays, 0);
-      controller.dispose();
+      controller.close();
     });
 
     testWidgets('a failed transcribe leaves the row able to play',
@@ -848,7 +848,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(player.plays, 1);
       expect(find.textContaining('Nothing is loaded'), findsNothing);
-      controller.dispose();
+      controller.close();
     });
   });
 }

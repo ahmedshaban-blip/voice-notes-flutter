@@ -5,7 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_archive.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
@@ -29,8 +29,8 @@ void main() {
     return FileRecordingsRepository(directory: () async => directory);
   }
 
-  Future<NotesController> phoneController(String name) async {
-    final controller = NotesController(
+  Future<NotesCubit> phoneController(String name) async {
+    final controller = NotesCubit(
       store: MemoryNotesRepository(),
       recordings: phone(name),
     );
@@ -41,7 +41,7 @@ void main() {
   /// Writes real bytes into the audio folder and puts the clip in the index,
   /// the way the Record button does.
   Future<Recording> addClip(
-    NotesController controller, {
+    NotesCubit controller, {
     required String noteId,
     required String fileName,
     required List<int> bytes,
@@ -69,7 +69,7 @@ void main() {
   group('backup file', () {
     test('carries the notes and the audio in one file', () async {
       final controller = await phoneController('phone');
-      addTearDown(controller.dispose);
+      addTearDown(controller.close);
       final note = controller.createNote();
       controller.editNote(note.id, title: 'With a clip', body: 'text');
       final bytes = clipBytes(4096);
@@ -112,7 +112,7 @@ void main() {
 
     test('is a ZIP the phone can hand to any file manager', () async {
       final controller = await phoneController('phone');
-      addTearDown(controller.dispose);
+      addTearDown(controller.close);
       final note = controller.createNote();
       await addClip(controller, noteId: note.id, fileName: 'r1.m4a', bytes: clipBytes(512));
 
@@ -132,7 +132,7 @@ void main() {
 
     test('leaves out a clip whose file is gone, and says how many', () async {
       final controller = await phoneController('phone');
-      addTearDown(controller.dispose);
+      addTearDown(controller.close);
       final note = controller.createNote();
       await addClip(controller, noteId: note.id, fileName: 'r1.m4a', bytes: clipBytes(256));
       await controller.addRecording(
@@ -164,7 +164,7 @@ void main() {
   group('restore', () {
     test('puts the clips back, and they play again', () async {
       final original = await phoneController('phone');
-      addTearDown(original.dispose);
+      addTearDown(original.close);
       final note = original.createNote();
       original.editNote(note.id, title: 'With a clip', body: 'text');
       final bytes = clipBytes(6000);
@@ -187,11 +187,11 @@ void main() {
       expect(backup.document.notes.single.title, 'With a clip');
       expect(backup.recordings.single.fileName, 'r1.m4a');
 
-      final fresh = NotesController(
+      final fresh = NotesCubit(
         store: MemoryNotesRepository(),
         recordings: restoredPhone,
       );
-      addTearDown(fresh.dispose);
+      addTearDown(fresh.close);
       await fresh.load();
       expect(fresh.importDocument(backup.document), 1);
       expect(await fresh.importRecordings(backup.recordings), 1);
@@ -212,7 +212,7 @@ void main() {
 
     test('restoring the same file twice does not double the clips', () async {
       final original = await phoneController('phone');
-      addTearDown(original.dispose);
+      addTearDown(original.close);
       final note = original.createNote();
       await addClip(original, noteId: note.id, fileName: 'r1.m4a', bytes: clipBytes(300));
 
@@ -225,11 +225,11 @@ void main() {
 
       final restoredPhone = phone('restored');
       final service = BackupService(recordings: restoredPhone);
-      final fresh = NotesController(
+      final fresh = NotesCubit(
         store: MemoryNotesRepository(),
         recordings: restoredPhone,
       );
-      addTearDown(fresh.dispose);
+      addTearDown(fresh.close);
       await fresh.load();
 
       final first = await service.readArchive(target);
@@ -244,7 +244,7 @@ void main() {
 
     test('a clip whose note is not here is not restored', () async {
       final controller = await phoneController('phone');
-      addTearDown(controller.dispose);
+      addTearDown(controller.close);
       await controller.load();
 
       final landed = await controller.importRecordings(<Recording>[
@@ -292,11 +292,11 @@ void main() {
       expect(backup.document.collections.single.name, 'Work');
       expect(backup.document.settings.localeId, 'ar-EG');
 
-      final controller = NotesController(
+      final controller = NotesCubit(
         store: MemoryNotesRepository(),
         recordings: phone('restored'),
       );
-      addTearDown(controller.dispose);
+      addTearDown(controller.close);
       await controller.load();
       expect(controller.importDocument(backup.document), 1);
       expect(await controller.importRecordings(backup.recordings), 0);

@@ -3,14 +3,15 @@ import 'dart:async';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 
 /// Small "Saved" confirmation that fades in after each write.
 class SavedFlash extends StatefulWidget {
   const SavedFlash({super.key, required this.controller});
 
-  final NotesController controller;
+  final NotesCubit controller;
 
   @override
   State<SavedFlash> createState() => _SavedFlashState();
@@ -18,6 +19,7 @@ class SavedFlash extends StatefulWidget {
 
 class _SavedFlashState extends State<SavedFlash> {
   Timer? _timer;
+  StreamSubscription<NotesState>? _sub;
   bool _visible = false;
   DateTime? _lastSeen;
 
@@ -25,7 +27,7 @@ class _SavedFlashState extends State<SavedFlash> {
   void initState() {
     super.initState();
     _lastSeen = widget.controller.lastSavedAt;
-    widget.controller.addListener(_onControllerChanged);
+    _sub = widget.controller.stream.listen((_) => _onControllerChanged());
   }
 
   void _onControllerChanged() {
@@ -48,7 +50,7 @@ class _SavedFlashState extends State<SavedFlash> {
   @override
   void dispose() {
     _timer?.cancel();
-    widget.controller.removeListener(_onControllerChanged);
+    _sub?.cancel();
     super.dispose();
   }
 

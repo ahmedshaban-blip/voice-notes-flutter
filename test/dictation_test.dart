@@ -6,7 +6,7 @@ import 'package:voicenotesflutter/app.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/dictation/presentation/widgets/mic_button.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
@@ -197,7 +197,7 @@ class RefusingRecorder extends AudioRecorderService {
   Future<void> dispose() async {}
 }
 
-Future<NotesController> pumpEditor(
+Future<NotesCubit> pumpEditor(
   WidgetTester tester,
   SpeechService speech, {
   String body = '',
@@ -206,7 +206,7 @@ Future<NotesController> pumpEditor(
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
 
-  final controller = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+  final controller = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
   await controller.load();
   controller.importNotes(<Note>[
     Note(

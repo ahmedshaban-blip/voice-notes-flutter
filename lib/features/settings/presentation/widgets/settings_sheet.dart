@@ -3,13 +3,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/core/app_version.dart';
 import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/dictation/domain/entities/recognition_language.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 import 'package:voicenotesflutter/features/settings/presentation/widgets/sheet_label.dart';
 import 'package:voicenotesflutter/features/settings/presentation/widgets/theme_selector.dart';
 import 'package:voicenotesflutter/features/settings/presentation/widgets/ui_language_selector.dart';
 import 'package:voicenotesflutter/features/settings/presentation/widgets/language_row.dart';
 import 'package:voicenotesflutter/features/settings/presentation/widgets/action_row.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 
 /// Appearance, the language of the app, the language of recognition, and the
 /// backup / restore actions.
@@ -21,13 +23,13 @@ class SettingsSheet extends StatelessWidget {
     required this.onRestore,
   });
 
-  final NotesController controller;
+  final NotesCubit controller;
   final VoidCallback onBackup;
   final VoidCallback onRestore;
 
   static Future<void> show(
     BuildContext context, {
-    required NotesController controller,
+    required NotesCubit controller,
     required VoidCallback onBackup,
     required VoidCallback onRestore,
   }) {
@@ -51,9 +53,8 @@ class SettingsSheet extends StatelessWidget {
     // buttons sit on top of whatever is drawn underneath them.
     final navigationInset = MediaQuery.viewPaddingOf(context).bottom;
     final l10n = AppLocalizations.of(context);
-    return AnimatedBuilder(
-      animation: controller,
-      builder: (context, _) {
+    return BlocBuilder<NotesCubit, NotesState>(
+      builder: (context, state) {
         final colors = AppColors.of(context);
         return ColoredBox(
           color: colors.panel,

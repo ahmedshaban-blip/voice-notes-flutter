@@ -12,7 +12,7 @@ import 'package:voicenotesflutter/features/collections/domain/entities/collectio
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
@@ -46,7 +46,7 @@ void main() {
     final yesterday = today.subtract(const Duration(days: 1));
 
     for (final variant in _variants) {
-      final controller = NotesController(
+      final controller = NotesCubit(
         store: MemoryNotesRepository(),
         recordings: MemoryRecordingsRepository(),
       );
@@ -90,7 +90,7 @@ void main() {
       print('wrote ${file.path} ${image.width}x${image.height}');
       await tester.pumpWidget(const SizedBox.shrink());
       await tester.pump();
-      controller.dispose();
+      controller.close();
     }
   });
 }

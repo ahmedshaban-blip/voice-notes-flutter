@@ -3,11 +3,13 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/core/widgets/app_icon_button.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 
 /// The collection selector: a channel strip of labels with mono counts. The
 /// open one carries a 2px accent rule sitting on the hairline, and the strip
@@ -19,7 +21,7 @@ class CollectionBar extends StatelessWidget {
     required this.onCreateCollection,
   });
 
-  final NotesController controller;
+  final NotesCubit controller;
   final VoidCallback onCreateCollection;
 
   @override
@@ -250,7 +252,7 @@ Future<String?> showCollectionNameDialog(
 /// Rename or delete the collection. Deleting never touches the notes.
 Future<void> showCollectionActions(
   BuildContext context, {
-  required NotesController controller,
+  required NotesCubit controller,
   required Collection collection,
 }) async {
   final colors = AppColors.of(context);
@@ -367,7 +369,7 @@ Future<void> showCollectionActions(
 /// Moves one note into a collection, out of every collection, or into a new one.
 Future<void> showMoveSheet(
   BuildContext context, {
-  required NotesController controller,
+  required NotesCubit controller,
   required Note note,
 }) async {
   final colors = AppColors.of(context);
@@ -376,8 +378,7 @@ Future<void> showMoveSheet(
     context: context,
     useSafeArea: true,
     backgroundColor: colors.panel,
-    builder: (sheetContext) => AnimatedBuilder(
-      animation: controller,
+    builder: (sheetContext) => BlocBuilder<NotesCubit, NotesState>(
       builder: (context, _) => SafeArea(
         top: false,
         child: SingleChildScrollView(

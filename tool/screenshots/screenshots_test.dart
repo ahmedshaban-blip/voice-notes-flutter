@@ -12,7 +12,7 @@ import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
@@ -141,7 +141,7 @@ List<Note> _seed({bool grouped = false}) {
   ];
 }
 
-Future<NotesController> _pump(
+Future<NotesCubit> _pump(
   WidgetTester tester, {
   Size size = const Size(411, 891),
   List<Note> seed = const <Note>[],
@@ -162,7 +162,7 @@ Future<NotesController> _pump(
   }
   addTearDown(tester.view.reset);
 
-  final controller = NotesController(
+  final controller = NotesCubit(
     store: MemoryNotesRepository(),
     recordings: MemoryRecordingsRepository(),
   );

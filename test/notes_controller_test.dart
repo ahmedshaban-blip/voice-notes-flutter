@@ -1,21 +1,21 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 void main() {
   late MemoryNotesRepository store;
-  late NotesController controller;
+  late NotesCubit controller;
 
   setUp(() async {
     store = MemoryNotesRepository();
-    controller = NotesController(store: store, recordings: MemoryRecordingsRepository());
+    controller = NotesCubit(store: store, recordings: MemoryRecordingsRepository());
     await controller.load();
   });
 
-  tearDown(() => controller.dispose());
+  tearDown(() => controller.close());
 
   test('starts empty', () {
     expect(controller.notes, isEmpty);
@@ -91,11 +91,11 @@ void main() {
     controller.setThemeMode(ThemeMode.dark);
     await controller.flush();
 
-    final reloaded = NotesController(store: store, recordings: MemoryRecordingsRepository());
+    final reloaded = NotesCubit(store: store, recordings: MemoryRecordingsRepository());
     await reloaded.load();
     expect(reloaded.settings.localeId, 'en-GB');
     expect(reloaded.themeMode, ThemeMode.dark);
-    reloaded.dispose();
+    reloaded.close();
   });
 
   test('notes survive a reload', () async {
@@ -103,10 +103,10 @@ void main() {
     controller.editNote(note.id, title: 'Persisted', body: 'still here');
     await controller.flush();
 
-    final reloaded = NotesController(store: store, recordings: MemoryRecordingsRepository());
+    final reloaded = NotesCubit(store: store, recordings: MemoryRecordingsRepository());
     await reloaded.load();
     expect(reloaded.notes.single.title, 'Persisted');
     expect(reloaded.notes.single.body, 'still here');
-    reloaded.dispose();
+    reloaded.close();
   });
 }

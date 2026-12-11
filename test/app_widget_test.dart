@@ -5,7 +5,7 @@ import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
 import 'package:voicenotesflutter/app.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
-import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
@@ -44,11 +44,11 @@ Note note(String id, String title, String body, {bool pinned = false}) => Note(
       updated: DateTime(2026, 12, 6, 18, 20),
     );
 
-Future<NotesController> pumpApp(
+Future<NotesCubit> pumpApp(
   WidgetTester tester, {
   List<Note> seed = const <Note>[],
 }) async {
-  final controller = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+  final controller = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
   await controller.load();
   if (seed.isNotEmpty) {
     controller.importNotes(seed);
@@ -76,7 +76,7 @@ void main() {
 
   testWidgets('settings sheet updates immediately when the theme changes', (tester) async {
     final controller = await pumpApp(tester);
-    addTearDown(controller.dispose);
+    addTearDown(controller.close);
 
     await tester.tap(find.byKey(const ValueKey<String>('open-settings')));
     await tester.pumpAndSettle();
