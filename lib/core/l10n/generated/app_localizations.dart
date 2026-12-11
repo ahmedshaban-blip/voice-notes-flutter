@@ -257,6 +257,30 @@ abstract class AppLocalizations {
   /// **'Results'**
   String get sectionResults;
 
+  /// No description provided for @sectionToday.
+  ///
+  /// In en, this message translates to:
+  /// **'Today'**
+  String get sectionToday;
+
+  /// No description provided for @sectionThisWeek.
+  ///
+  /// In en, this message translates to:
+  /// **'This week'**
+  String get sectionThisWeek;
+
+  /// No description provided for @sectionThisMonth.
+  ///
+  /// In en, this message translates to:
+  /// **'This month'**
+  String get sectionThisMonth;
+
+  /// No description provided for @sectionOlder.
+  ///
+  /// In en, this message translates to:
+  /// **'Earlier'**
+  String get sectionOlder;
+
   /// No description provided for @sectionOtherResults.
   ///
   /// In en, this message translates to:

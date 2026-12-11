@@ -60,6 +60,13 @@ class AppColors extends ThemeExtension<AppColors> {
   ///
   /// The accent stays near a tenth of a screen: buttons, the live capture, the
   /// current position, and nothing else.
+  ///
+  /// The home list fills two surfaces with these and nothing else. A pill or a
+  /// key that has to read as filled takes [ink] as its fill and [bg] as its
+  /// words, 16.2 light and 15.9 dark, rather than spending the accent on a
+  /// large area. A card is [panel] on [bg] with a [line] edge; its title is
+  /// [ink], its preview [ink2] (7.6 on a card in light, 5.1 in dark) and its
+  /// date [ink3] (4.9 / 4.6). Nothing in the list sits below 4.5.
   static const light = AppColors(
     brightness: Brightness.light,
     bg: Color(0xFFFAFAF8),

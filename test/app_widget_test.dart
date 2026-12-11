@@ -159,8 +159,10 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(controller.notes.firstWhere((n) => n.id == '2').pinned, isTrue);
-    expect(find.text('PINNED'), findsOneWidget);
-    expect(find.text('NOTES'), findsOneWidget);
+    // The pinned note gets its own heading; the rest of the list is grouped by
+    // when each note was last written, so no fixed label follows it here.
+    expect(find.text('Pinned'), findsOneWidget);
+    expect(find.text('قائمة'), findsOneWidget);
   });
 
   testWidgets('delete asks first, then removes the note', (tester) async {

@@ -116,6 +116,18 @@ class AppLocalizationsAr extends AppLocalizations {
   String get sectionResults => 'نتايج';
 
   @override
+  String get sectionToday => 'اليوم';
+
+  @override
+  String get sectionThisWeek => 'هذا الأسبوع';
+
+  @override
+  String get sectionThisMonth => 'هذا الشهر';
+
+  @override
+  String get sectionOlder => 'أقدم';
+
+  @override
   String get sectionOtherResults => 'نتايج تانية';
 
   @override

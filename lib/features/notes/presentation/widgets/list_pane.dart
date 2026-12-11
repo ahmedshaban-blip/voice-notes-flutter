@@ -7,9 +7,11 @@ import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_bar.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/empty_states.dart';
+import 'package:voicenotesflutter/features/notes/presentation/widgets/list_header.dart';
+import 'package:voicenotesflutter/features/notes/presentation/widgets/new_note_key.dart';
+import 'package:voicenotesflutter/features/notes/presentation/widgets/note_period.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/note_search_field.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/note_tile.dart';
-import 'package:voicenotesflutter/features/notes/presentation/widgets/list_header.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/section_label.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_name_dialog.dart';
 
@@ -53,36 +55,46 @@ class _NotesListPaneState extends State<NotesListPane> {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
     final controller = widget.controller;
     final notes = controller.visibleNotes;
     final searching = controller.query.trim().isNotEmpty;
 
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
+    return Stack(
       children: <Widget>[
-        ListHeader(
-          cubit: controller,
-          onCreate: widget.onCreate,
-          onOpenSettings: widget.onOpenSettings,
+        Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            ListHeader(
+              cubit: controller,
+              onCreateCollection: _newCollection,
+              onOpenSettings: widget.onOpenSettings,
+            ),
+            NoteSearchField(
+              controller: _search,
+              onChanged: controller.setQuery,
+            ),
+            CollectionBar(controller: controller),
+            Expanded(
+              child: notes.isEmpty
+                  ? _empty(controller, searching)
+                  : ListView(
+                      padding: const EdgeInsets.only(bottom: 96),
+                      children: _sections(context, notes, searching),
+                    ),
+            ),
+          ],
         ),
-        Container(height: 1, color: colors.line),
-        CollectionBar(
-          controller: controller,
-          onCreateCollection: _newCollection,
-        ),
-        NoteSearchField(
-          controller: _search,
-          onChanged: controller.setQuery,
-        ),
-        Expanded(
-          child: notes.isEmpty
-              ? _empty(controller, searching)
-              : ListView(
-                  padding: const EdgeInsets.only(bottom: 14),
-                  children: _sections(context, notes, searching),
-                ),
-        ),
+        // One key starts a note. An empty list already offers its own, so the
+        // pill stays away until there is a list for it to float over.
+        if (notes.isNotEmpty)
+          PositionedDirectional(
+            start: Space.gutter,
+            bottom: Space.s16,
+            child: NewNoteKey(
+              label: AppLocalizations.of(context).newNote,
+              onPressed: widget.onCreate,
+            ),
+          ),
       ],
     );
   }
@@ -116,40 +128,61 @@ class _NotesListPaneState extends State<NotesListPane> {
     bool searching,
   ) {
     final l10n = AppLocalizations.of(context);
+
+    // A search answers one question, so it gets one heading rather than a
+    // calendar: what matched, newest first.
+    if (searching) {
+      return <Widget>[
+        SectionLabel(l10n.sectionResults),
+        ..._tiles(notes),
+      ];
+    }
+
     final pinned = notes.where((note) => note.pinned).toList(growable: false);
     final rest = notes.where((note) => !note.pinned).toList(growable: false);
     final children = <Widget>[];
 
     if (pinned.isNotEmpty) {
-      children.add(
-        SectionLabel(searching ? l10n.sectionPinnedResults : l10n.sectionPinned),
-      );
-      children.addAll(_tiles(pinned));
+      children
+        ..add(SectionLabel(l10n.sectionPinned))
+        ..addAll(_tiles(pinned));
     }
-    if (rest.isNotEmpty) {
-      final label = searching
-          ? (pinned.isEmpty ? l10n.sectionResults : l10n.sectionOtherResults)
-          : (pinned.isEmpty ? l10n.sectionAllNotes : l10n.sectionNotes);
-      children.add(SectionLabel(label));
-      children.addAll(_tiles(rest));
+    for (final run in groupByPeriod(rest)) {
+      children
+        ..add(SectionLabel(_periodLabel(l10n, run.period)))
+        ..addAll(_tiles(run.notes));
     }
     return children;
+  }
+
+  String _periodLabel(AppLocalizations l10n, NotePeriod period) {
+    switch (period) {
+      case NotePeriod.today:
+        return l10n.sectionToday;
+      case NotePeriod.yesterday:
+        return l10n.yesterday;
+      case NotePeriod.thisWeek:
+        return l10n.sectionThisWeek;
+      case NotePeriod.thisMonth:
+        return l10n.sectionThisMonth;
+      case NotePeriod.earlier:
+        return l10n.sectionOlder;
+    }
   }
 
   List<Widget> _tiles(List<Note> notes) {
     final controller = widget.controller;
     final showCollection = controller.view.isAll;
     return <Widget>[
-      for (var index = 0; index < notes.length; index++)
+      for (final note in notes)
         NoteTile(
-          note: notes[index],
-          selected: controller.selectedNote?.id == notes[index].id,
-          collectionLabel: showCollection && notes[index].collectionId != null
-              ? controller.collectionName(notes[index].collectionId)
+          note: note,
+          selected: controller.selectedNote?.id == note.id,
+          collectionLabel: showCollection && note.collectionId != null
+              ? controller.collectionName(note.collectionId)
               : null,
-          clipCount: controller.recordingsFor(notes[index].id).length,
-          onTap: () => controller.select(notes[index].id),
-          showDivider: index != notes.length - 1,
+          clipCount: controller.recordingsFor(note.id).length,
+          onTap: () => controller.select(note.id),
         ),
     ];
   }

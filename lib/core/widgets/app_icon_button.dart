@@ -14,6 +14,8 @@ class AppIconButton extends StatefulWidget {
     this.filled = false,
     this.size = 19,
     this.side = 33,
+    this.background,
+    this.radius,
   });
 
   final IconData icon;
@@ -27,6 +29,12 @@ class AppIconButton extends StatefulWidget {
 
   /// The key's square side. The list header uses 33, the editor 38.
   final double side;
+
+  /// A fill of its own, for a key that sits on the page rather than in a bar.
+  final Color? background;
+
+  /// Corner radius. Defaults to the 3px key.
+  final double? radius;
 
   @override
   State<AppIconButton> createState() => _AppIconButtonState();
@@ -67,8 +75,13 @@ class _AppIconButtonState extends State<AppIconButton> {
             width: widget.side,
             height: widget.side,
             decoration: BoxDecoration(
-              color: _down || widget.filled ? colors.panelHi : Colors.transparent,
-              borderRadius: BorderRadius.circular(Radii.key - 1),
+              color: _down
+                  ? colors.panelHi
+                  : (widget.background ??
+                      (widget.filled ? colors.panelHi : Colors.transparent)),
+              borderRadius: BorderRadius.circular(
+                widget.radius ?? (Radii.key - 1),
+              ),
               border: Border.all(color: colors.line2),
             ),
             child: Icon(widget.icon, size: widget.size, color: foreground),

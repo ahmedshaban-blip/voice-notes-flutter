@@ -2,7 +2,10 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 
-/// A small heading over a group of notes, with a hairline running to the edge.
+/// The heading over a group of notes: the stretch of time they come from, in
+/// muted ink, aligned with the cards. No rule and no capitals: the cards
+/// themselves say where one group ends and the next begins, and Arabic has no
+/// capitals to shout with.
 class SectionLabel extends StatelessWidget {
   const SectionLabel(this.label, {super.key});
 
@@ -14,16 +17,19 @@ class SectionLabel extends StatelessWidget {
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
         Space.gutter,
-        Space.s16,
+        Space.s20,
         Space.gutter,
         Space.s8,
       ),
-      child: Row(
-        children: <Widget>[
-          Text(label.toUpperCase(), style: AppText.micro(context)),
-          const SizedBox(width: Space.s12),
-          Expanded(child: Container(height: 1, color: colors.line)),
-        ],
+      child: Text(
+        label,
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
+        style: AppText.metaBase.copyWith(
+          fontSize: 13,
+          fontWeight: FontWeight.w600,
+          color: colors.ink3,
+        ),
       ),
     );
   }

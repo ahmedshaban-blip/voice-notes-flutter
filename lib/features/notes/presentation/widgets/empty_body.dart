@@ -13,6 +13,7 @@ class EmptyBody extends StatelessWidget {
     required this.body,
     this.titleDirection,
     this.actionLabel,
+    this.actionKey,
     this.onAction,
   });
 
@@ -21,6 +22,10 @@ class EmptyBody extends StatelessWidget {
   final String body;
   final TextDirection? titleDirection;
   final String? actionLabel;
+
+  /// The key the one action carries. The list gives it the same key as the
+  /// new-note pill, because only one of the two is ever on screen.
+  final Key? actionKey;
   final VoidCallback? onAction;
 
   @override
@@ -65,7 +70,11 @@ class EmptyBody extends StatelessWidget {
             ),
             if (actionLabel != null) ...<Widget>[
               const SizedBox(height: Space.s24),
-              EmptyKey(label: actionLabel!, onPressed: onAction),
+              EmptyKey(
+                key: actionKey,
+                label: actionLabel!,
+                onPressed: onAction,
+              ),
             ],
           ],
         ),

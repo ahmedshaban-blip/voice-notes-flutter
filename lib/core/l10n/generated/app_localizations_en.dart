@@ -117,6 +117,18 @@ class AppLocalizationsEn extends AppLocalizations {
   String get sectionResults => 'Results';
 
   @override
+  String get sectionToday => 'Today';
+
+  @override
+  String get sectionThisWeek => 'This week';
+
+  @override
+  String get sectionThisMonth => 'This month';
+
+  @override
+  String get sectionOlder => 'Earlier';
+
+  @override
   String get sectionOtherResults => 'Other results';
 
   @override

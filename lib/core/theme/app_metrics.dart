@@ -24,6 +24,13 @@ abstract final class Radii {
   static const double key = 4;
   static const double sheet = 6;
   static const double micKey = 23;
+
+  /// The note card, and the brand's card layer: 20.
+  static const double card = 20;
+
+  /// Stadium. The search field, the collection chips and the new-note key are
+  /// pills, not boxes: their ends are half their height, whatever that is.
+  static const double pill = 999;
 }
 
 abstract final class Motion {

@@ -3,6 +3,9 @@ import 'package:voicenotesflutter/core/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 
+/// One collection as a pill: its name and how many notes it holds. The open
+/// one is filled with ink and takes the page colour for its words, which is
+/// the strongest contrast in the palette without spending the accent.
 class Channel extends StatelessWidget {
   const Channel({
     super.key,
@@ -26,56 +29,46 @@ class Channel extends StatelessWidget {
       label,
       fallback: Directionality.of(context),
     );
+    final foreground = selected ? colors.bg : colors.ink;
+    final radius = BorderRadius.circular(Radii.pill);
 
-    return InkWell(
-      onTap: onTap,
-      onLongPress: onLongPress,
-      child: Padding(
-        padding: const EdgeInsetsDirectional.only(end: Space.s20),
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.end,
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: <Widget>[
-                  ConstrainedBox(
-                    constraints: const BoxConstraints(maxWidth: 150),
-                    child: Text(
-                      label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: direction,
-                      style: AppText.previewBase.copyWith(
-                        fontSize: 14.5,
-                        height: 1.4,
-                        fontWeight:
-                            selected ? FontWeight.w600 : FontWeight.w400,
-                        color: selected ? colors.ink : colors.ink2,
-                      ),
-                    ),
+    return Material(
+      color: selected ? colors.ink : colors.line,
+      borderRadius: radius,
+      child: InkWell(
+        onTap: onTap,
+        onLongPress: onLongPress,
+        borderRadius: radius,
+        child: Container(
+          height: 40,
+          padding: const EdgeInsets.symmetric(horizontal: Space.s16),
+          alignment: Alignment.center,
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: <Widget>[
+              Flexible(
+                child: Text(
+                  label,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: direction,
+                  style: AppText.previewBase.copyWith(
+                    fontSize: 13.5,
+                    height: 1.3,
+                    fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
+                    color: foreground,
                   ),
-                  const SizedBox(width: Space.s8),
-                  Readout(
-                    '$count',
-                    style: AppText.micro(context).copyWith(
-                      color: selected ? colors.ink2 : colors.ink3,
-                    ),
-                  ),
-                ],
+                ),
               ),
-            ),
-            const SizedBox(height: Space.s8),
-            Container(
-              height: 2,
-              color: selected ? colors.signal : Colors.transparent,
-            ),
-          ],
+              const SizedBox(width: Space.s8),
+              Readout(
+                '$count',
+                style: AppText.readout(context).copyWith(color: foreground),
+              ),
+            ],
+          ),
         ),
       ),
     );
   }
 }
-
-/// Asks for a collection name. Returns null when cancelled.

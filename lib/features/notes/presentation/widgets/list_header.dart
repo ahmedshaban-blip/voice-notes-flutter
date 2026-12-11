@@ -2,25 +2,25 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
-import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/core/widgets/app_icon_button.dart';
 import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_actions_sheet.dart';
 
-/// The top of the list: what is open, how many notes it holds, and the three
-/// keys that add a note, open the collection menu or open the settings.
+/// The top of the list: what is open and how many notes it holds, with the
+/// keys that add a collection, open its menu or open the settings beside it.
+/// The key that starts a note is not here; it sits at the foot of the list.
 class ListHeader extends StatelessWidget {
   const ListHeader({
     super.key,
     required this.cubit,
-    required this.onCreate,
+    required this.onCreateCollection,
     required this.onOpenSettings,
   });
 
   final NotesCubit cubit;
-  final VoidCallback onCreate;
+  final VoidCallback onCreateCollection;
   final VoidCallback onOpenSettings;
 
   /// The name of whatever the list is showing.
@@ -44,12 +44,32 @@ class ListHeader extends StatelessWidget {
         ? Directionality.of(context)
         : detectDirection(open.name, fallback: Directionality.of(context));
 
+    Widget key({
+      required Key id,
+      required IconData icon,
+      required String tooltip,
+      required VoidCallback onPressed,
+    }) =>
+        Padding(
+          padding: const EdgeInsetsDirectional.only(start: Space.s8),
+          child: AppIconButton(
+            key: id,
+            icon: icon,
+            tooltip: tooltip,
+            onPressed: onPressed,
+            side: 40,
+            size: 19,
+            background: colors.line,
+            radius: 13,
+          ),
+        );
+
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
         Space.gutter,
-        Space.s16,
-        Space.s12,
-        Space.s12,
+        Space.s20,
+        Space.gutter,
+        Space.s4,
       ),
       child: Row(
         children: <Widget>[
@@ -62,40 +82,43 @@ class ListHeader extends StatelessWidget {
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   textDirection: direction,
-                  style: AppText.h1.copyWith(color: colors.ink),
+                  style: AppText.display.copyWith(
+                    fontSize: 30,
+                    color: colors.ink,
+                  ),
                 ),
                 const SizedBox(height: Space.s4),
-                Readout(
-                  l10n.notesCountReadout(cubit.countFor(cubit.view)),
-                  style: AppText.micro(context),
+                Text(
+                  l10n.notesCount(cubit.countFor(cubit.view)),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: AppText.previewBase.copyWith(
+                    fontSize: 13,
+                    color: colors.ink3,
+                  ),
                 ),
               ],
             ),
           ),
           if (open != null)
-            Padding(
-              padding: const EdgeInsetsDirectional.only(end: Space.s8),
-              child: AppIconButton(
-                key: const ValueKey<String>('collection-menu'),
-                icon: Icons.more_vert_rounded,
-                tooltip: l10n.collectionMenuTooltip,
-                onPressed: () => showCollectionActions(
-                  context,
-                  controller: cubit,
-                  collection: open,
-                ),
+            key(
+              id: const ValueKey<String>('collection-menu'),
+              icon: Icons.more_vert_rounded,
+              tooltip: l10n.collectionMenuTooltip,
+              onPressed: () => showCollectionActions(
+                context,
+                controller: cubit,
+                collection: open,
               ),
             ),
-          AppIconButton(
-            key: const ValueKey<String>('new-note'),
-            icon: Icons.add_rounded,
-            tooltip: l10n.newNote,
-            onPressed: onCreate,
-            filled: true,
+          key(
+            id: const ValueKey<String>('new-collection'),
+            icon: Icons.create_new_folder_outlined,
+            tooltip: l10n.newCollectionTooltip,
+            onPressed: onCreateCollection,
           ),
-          const SizedBox(width: Space.s8),
-          AppIconButton(
-            key: const ValueKey<String>('open-settings'),
+          key(
+            id: const ValueKey<String>('open-settings'),
             icon: Icons.more_horiz_rounded,
             tooltip: l10n.settings,
             onPressed: onOpenSettings,

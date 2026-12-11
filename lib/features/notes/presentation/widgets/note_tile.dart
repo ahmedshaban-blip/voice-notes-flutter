@@ -7,16 +7,15 @@ import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/note_tile_meta.dart';
 
-/// One note in the list: title, two lines of preview, then the time and the
-/// collection. The selected row carries a 2px accent bar on its leading edge,
-/// which is the only mark the list uses.
+/// One note in the list, as a card: its title, two lines of what it says, and
+/// the date at the far end. The open note is marked by the accent on its
+/// border, which is the only mark the list uses.
 class NoteTile extends StatelessWidget {
   const NoteTile({
     super.key,
     required this.note,
     required this.selected,
     required this.onTap,
-    this.showDivider = true,
     this.collectionLabel,
     this.clipCount = 0,
   });
@@ -24,7 +23,6 @@ class NoteTile extends StatelessWidget {
   final Note note;
   final bool selected;
   final VoidCallback onTap;
-  final bool showDivider;
 
   /// Shown after the timestamp when the list mixes several collections.
   final String? collectionLabel;
@@ -40,93 +38,81 @@ class NoteTile extends StatelessWidget {
       '${note.title} ${note.body}',
       fallback: Directionality.of(context),
     );
+    final radius = BorderRadius.circular(Radii.card);
 
-    return Material(
-      color: selected ? colors.panelHi : Colors.transparent,
-      child: InkWell(
-        onTap: onTap,
-        child: Container(
-          decoration: BoxDecoration(
-            border: Border(
-              bottom: BorderSide(
-                color: showDivider ? colors.line : Colors.transparent,
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        Space.gutter,
+        0,
+        Space.gutter,
+        Space.s12,
+      ),
+      child: Material(
+        color: selected ? colors.panelHi : colors.panel,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Container(
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(
+                color: selected ? colors.signal : colors.line,
+                width: selected ? 1.6 : 1,
               ),
             ),
-          ),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              Space.s16,
+              14,
+              Space.s16,
+              14,
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                // The current position: a 2px bar, no other mark.
-                Container(
-                  width: 2,
-                  color: selected ? colors.signal : Colors.transparent,
-                ),
-                Expanded(
-                  child: Padding(
-                    padding: const EdgeInsetsDirectional.fromSTEB(
-                      14,
-                      13,
-                      Space.s16,
-                      13,
-                    ),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            children: <Widget>[
-                              Text(
-                                _title(l10n),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                textDirection: direction,
-                                style: AppText.rowTitle.copyWith(
-                                  color: colors.ink,
-                                ),
-                              ),
-                              const SizedBox(height: Space.s4),
-                              Text(
-                                _preview(l10n),
-                                maxLines: 2,
-                                overflow: TextOverflow.ellipsis,
-                                textDirection: direction,
-                                style: AppText.previewBase.copyWith(
-                                  color: colors.ink2,
-                                ),
-                              ),
-                              const SizedBox(height: Space.s8),
-                              NoteTileMeta(note: note, collectionLabel: collectionLabel),
-                            ],
-                          ),
-                        ),
-                        if (clipCount > 0) ...<Widget>[
-                          const SizedBox(width: Space.s12),
-                          Padding(
-                            padding: const EdgeInsets.only(top: 2),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: <Widget>[
-                                Readout(
-                                  '$clipCount×',
-                                  style: AppText.readout(context).copyWith(
-                                    color: colors.ink3,
-                                  ),
-                                ),
-                                const SizedBox(width: Space.s4),
-                                Icon(
-                                  Icons.graphic_eq_rounded,
-                                  size: 12,
-                                  color: colors.ink3,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ],
-                    ),
+                Text(
+                  _title(l10n),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: direction,
+                  style: AppText.rowTitle.copyWith(
+                    fontSize: 16,
+                    color: colors.ink,
                   ),
+                ),
+                const SizedBox(height: Space.s4),
+                Text(
+                  _preview(l10n),
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  textDirection: direction,
+                  style: AppText.previewBase.copyWith(color: colors.ink2),
+                ),
+                const SizedBox(height: Space.s12),
+                Row(
+                  children: <Widget>[
+                    if (clipCount > 0) ...<Widget>[
+                      Readout(
+                        '$clipCount×',
+                        style: AppText.readout(context).copyWith(
+                          color: colors.ink3,
+                        ),
+                      ),
+                      const SizedBox(width: Space.s4),
+                      Icon(
+                        Icons.graphic_eq_rounded,
+                        size: 12,
+                        color: colors.ink3,
+                      ),
+                    ],
+                    const Spacer(),
+                    Flexible(
+                      child: NoteTileMeta(
+                        note: note,
+                        collectionLabel: collectionLabel,
+                      ),
+                    ),
+                  ],
                 ),
               ],
             ),

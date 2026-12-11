@@ -3,8 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 
-/// The search row: an icon, a bare field and a clear key, sitting on a
-/// hairline. It is a line of a device, not a rounded box.
+/// The search field: a pill on the page, a hint, and the glass at its far
+/// end, where the clear key takes its place once there is something to clear.
 class NoteSearchField extends StatelessWidget {
   const NoteSearchField({
     super.key,
@@ -19,69 +19,94 @@ class NoteSearchField extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
+    final radius = BorderRadius.circular(Radii.pill);
 
-    return Container(
-      height: 46,
-      decoration: BoxDecoration(
-        border: Border(bottom: BorderSide(color: colors.line)),
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        Space.gutter,
+        Space.s12,
+        Space.gutter,
+        Space.s12,
       ),
-      child: Row(
-        children: <Widget>[
-          const SizedBox(width: Space.gutter),
-          Icon(Icons.search_rounded, size: 18, color: colors.ink3),
-          const SizedBox(width: Space.s12),
-          Expanded(
-            child: TextField(
-              key: const ValueKey<String>('search-field'),
-              controller: controller,
-              onChanged: onChanged,
-              textInputAction: TextInputAction.search,
-              style: AppText.previewBase.copyWith(
-                fontSize: 15,
-                height: 1.4,
-                color: colors.ink,
-              ),
-              cursorColor: colors.signal,
-              cursorWidth: 1.4,
-              decoration: InputDecoration(
-                isCollapsed: true,
-                border: InputBorder.none,
-                hintText: l10n.searchNotes,
-                hintStyle: AppText.previewBase.copyWith(
+      child: Container(
+        height: 52,
+        decoration: BoxDecoration(
+          color: colors.panel,
+          borderRadius: radius,
+          border: Border.all(color: colors.line),
+        ),
+        child: Row(
+          children: <Widget>[
+            const SizedBox(width: Space.s20),
+            Expanded(
+              child: TextField(
+                key: const ValueKey<String>('search-field'),
+                controller: controller,
+                onChanged: onChanged,
+                textInputAction: TextInputAction.search,
+                style: AppText.previewBase.copyWith(
                   fontSize: 15,
                   height: 1.4,
-                  color: colors.ink3,
+                  color: colors.ink,
+                ),
+                cursorColor: colors.signal,
+                cursorWidth: 1.4,
+                decoration: InputDecoration(
+                  isCollapsed: true,
+                  border: InputBorder.none,
+                  hintText: l10n.searchNotes,
+                  hintStyle: AppText.previewBase.copyWith(
+                    fontSize: 15,
+                    height: 1.4,
+                    color: colors.ink3,
+                  ),
                 ),
               ),
             ),
-          ),
-          ValueListenableBuilder<TextEditingValue>(
-            valueListenable: controller,
-            builder: (context, value, _) {
-              if (value.text.isEmpty) {
-                return const SizedBox(width: Space.gutter);
-              }
-              return SizedBox(
-                width: 44,
-                height: 44,
-                child: IconButton(
-                  onPressed: () {
-                    controller.clear();
-                    onChanged('');
-                  },
-                  icon: Icon(
-                    Icons.close_rounded,
-                    size: 16,
-                    color: colors.ink2,
+            ValueListenableBuilder<TextEditingValue>(
+              valueListenable: controller,
+              builder: (context, value, _) {
+                if (value.text.isEmpty) {
+                  return Padding(
+                    padding: const EdgeInsetsDirectional.only(
+                      start: Space.s8,
+                      end: Space.s20,
+                    ),
+                    child: Icon(
+                      Icons.search_rounded,
+                      size: 20,
+                      color: colors.ink3,
+                    ),
+                  );
+                }
+                return Padding(
+                  padding: const EdgeInsetsDirectional.only(
+                    start: Space.s4,
+                    end: Space.s8,
                   ),
-                  splashRadius: 16,
-                  tooltip: l10n.clearSearch,
-                  padding: EdgeInsets.zero,
-                ),
-              );
-            },
-          ),
-        ],
+                  child: SizedBox(
+                    width: 40,
+                    height: 40,
+                    child: IconButton(
+                      onPressed: () {
+                        controller.clear();
+                        onChanged('');
+                      },
+                      icon: Icon(
+                        Icons.close_rounded,
+                        size: 17,
+                        color: colors.ink2,
+                      ),
+                      splashRadius: 18,
+                      tooltip: l10n.clearSearch,
+                      padding: EdgeInsets.zero,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ],
+        ),
       ),
     );
   }

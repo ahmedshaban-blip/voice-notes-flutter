@@ -151,6 +151,51 @@ List<Note> _seed({bool grouped = false}) {
   ];
 }
 
+/// Notes stamped relative to today, so the list's date headings are the ones a
+/// person sees on a real phone: today, yesterday, this week, this month. The
+/// clock times are pinned so a golden does not change with the hour.
+List<Note> _seedRecent() {
+  final now = DateTime.now();
+  final today = DateTime(now.year, now.month, now.day);
+  DateTime daysAgo(int days, {int hour = 10}) =>
+      today.subtract(Duration(days: days)).add(Duration(hours: hour));
+  return <Note>[
+    Note(
+      id: 'a',
+      collectionId: 'c1',
+      title: 'اجتماع فريق الموبايل',
+      body: 'أكلم محمد عن الـ release بكرة الصبح. '
+          'محتاجين نراجع الـ performance قبل ما نرفع النسخة على الـ store.',
+      created: daysAgo(2),
+      updated: daysAgo(0, hour: 9),
+    ),
+    Note(
+      id: 'b',
+      collectionId: 'c2',
+      title: 'Shopping list',
+      body: 'milk, bread, olive oil, coffee beans\nولازم أجيب شاحن جديد',
+      created: daysAgo(3),
+      updated: daysAgo(1, hour: 20),
+    ),
+    Note(
+      id: 'c',
+      collectionId: 'c2',
+      title: 'أفكار للسيرة الذاتية',
+      body: 'أضيف مشروع Flutter الأخير، وأكتب عن الـ CI/CD pipeline اللي عملته.',
+      created: daysAgo(9),
+      updated: daysAgo(3, hour: 18),
+    ),
+    Note(
+      id: 'd',
+      title: 'Interview notes',
+      body: 'They asked about state management, testing and how I handle '
+          'offline-first data. Follow up on Thursday.',
+      created: daysAgo(20),
+      updated: daysAgo(12, hour: 11),
+    ),
+  ];
+}
+
 Future<NotesCubit> _pump(
   WidgetTester tester, {
   Size size = const Size(411, 891),
@@ -394,6 +439,54 @@ void main() {
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/phone_settings_ar_light.png'),
+    );
+  });
+
+  testWidgets('phone list recent light', (tester) async {
+    await _pump(tester, seed: _seedRecent(), collections: _collections());
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_list_recent_light.png'),
+    );
+  });
+
+  testWidgets('phone list recent dark', (tester) async {
+    await _pump(
+      tester,
+      seed: _seedRecent(),
+      collections: _collections(),
+      dark: true,
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_list_recent_dark.png'),
+    );
+  });
+
+  testWidgets('phone list recent arabic light', (tester) async {
+    await _pump(
+      tester,
+      seed: _seedRecent(),
+      collections: _collections(),
+      language: 'ar',
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_list_recent_ar_light.png'),
+    );
+  });
+
+  testWidgets('phone list recent arabic dark', (tester) async {
+    await _pump(
+      tester,
+      seed: _seedRecent(),
+      collections: _collections(),
+      dark: true,
+      language: 'ar',
+    );
+    await expectLater(
+      find.byType(MaterialApp),
+      matchesGoldenFile('goldens/phone_list_recent_ar_dark.png'),
     );
   });
 }

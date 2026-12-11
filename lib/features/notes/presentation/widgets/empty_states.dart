@@ -17,6 +17,7 @@ class EmptyNotesList extends StatelessWidget {
       title: l10n.emptyTitle,
       body: l10n.emptyBody,
       actionLabel: l10n.newNote,
+      actionKey: const ValueKey<String>('new-note'),
       onAction: onCreate,
     );
   }
@@ -84,6 +85,7 @@ class EmptyCollection extends StatelessWidget {
       ),
       body: l10n.emptyCollectionBody,
       actionLabel: l10n.newNoteHere,
+      actionKey: const ValueKey<String>('new-note'),
       onAction: onCreate,
     );
   }
