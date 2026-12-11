@@ -33,6 +33,29 @@ jobs:
           fi
           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
 
+      # The release key lives in repository secrets and never in the repo. Write
+      # it out for this run only; the runner is thrown away afterwards. With no
+      # secret the build still runs, and falls back to the debug key.
+      - name: Set up the release signing key
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "No release key in secrets; this build will be signed with the debug key."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+          {
+            echo "storeFile=upload-keystore.jks"
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "keyPassword=$KEY_PASSWORD"
+          } > android/key.properties
+          echo "Release key written for this run."
+
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -51,6 +74,12 @@ jobs:
           cp build/app/outputs/flutter-apk/app-release.apk "voice-notes-${VERSION}-arm64.apk"
           sha256sum "voice-notes-${VERSION}-arm64.apk" | tee "voice-notes-${VERSION}-arm64.apk.sha256"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
+      - name: Show the signing certificate
+        run: |
+          APKSIGNER=$(ls "$ANDROID_HOME"/build-tools/*/apksigner 2>/dev/null | tail -1)
+          if [ -n "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --print-certs build/app/outputs/flutter-apk/app-release.apk || true
+          fi
       - uses: actions/upload-artifact@v4
         with:
           name: voice-notes-apk
