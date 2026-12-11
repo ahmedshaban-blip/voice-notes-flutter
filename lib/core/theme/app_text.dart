@@ -1,0 +1,135 @@
+import 'package:material_ui/material_ui.dart';
+
+import 'package:voicenotesflutter/core/theme/app_colors.dart';
+
+abstract final class AppText {
+  static const family = 'IBMPlexArabic';
+  static const mono = 'IBMPlexMono';
+
+  static const TextStyle display = TextStyle(
+    fontFamily: family,
+    fontSize: 32,
+    height: 1.19,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.5,
+  );
+
+  static const TextStyle h1 = TextStyle(
+    fontFamily: family,
+    fontSize: 20,
+    height: 1.30,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.1,
+  );
+
+  static const TextStyle title = TextStyle(
+    fontFamily: family,
+    fontSize: 24,
+    height: 1.375,
+    fontWeight: FontWeight.w600,
+    letterSpacing: -0.2,
+  );
+
+  static const TextStyle rowTitle = TextStyle(
+    fontFamily: family,
+    fontSize: 15,
+    height: 1.466,
+    fontWeight: FontWeight.w600,
+  );
+
+  static const TextStyle previewBase = TextStyle(
+    fontFamily: family,
+    fontSize: 13.5,
+    height: 1.48,
+  );
+
+  static const TextStyle metaBase = TextStyle(
+    fontFamily: family,
+    fontSize: 11,
+    height: 1.27,
+    fontWeight: FontWeight.w500,
+  );
+
+  /// Arabic needs more leading than Latin at the same size.
+  static TextStyle bodyFor(BuildContext context) => TextStyle(
+        fontFamily: family,
+        fontSize: 16,
+        height: Directionality.of(context) == TextDirection.rtl ? 1.81 : 1.625,
+        color: AppColors.of(context).ink,
+      );
+
+  static TextStyle previewFor(BuildContext context) =>
+      previewBase.copyWith(color: AppColors.of(context).ink2);
+
+  static TextStyle metaFor(BuildContext context) =>
+      metaBase.copyWith(color: AppColors.of(context).ink3);
+
+  /// Latin micro-label: tracked. Arabic must never be tracked (it breaks the
+  /// joining), so an RTL label gets the Plex Arabic face with no tracking.
+  static TextStyle micro(BuildContext context) {
+    final rtl = Directionality.of(context) == TextDirection.rtl;
+    final colors = AppColors.of(context);
+    return rtl
+        ? TextStyle(
+            fontFamily: family,
+            fontSize: 11,
+            height: 1.27,
+            fontWeight: FontWeight.w600,
+            color: colors.ink3,
+          )
+        : TextStyle(
+            fontFamily: mono,
+            fontSize: 10.5,
+            height: 1.33,
+            fontWeight: FontWeight.w500,
+            letterSpacing: 0.9,
+            color: colors.ink3,
+          );
+  }
+
+  static TextStyle readout(BuildContext context) => TextStyle(
+        fontFamily: mono,
+        fontSize: 11.5,
+        height: 1.22,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.3,
+        color: AppColors.of(context).ink,
+        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+      );
+
+  // --- names the older widgets still use -------------------------------
+  static TextStyle brand(AppColors c) => h1.copyWith(color: c.ink);
+  static TextStyle displayTitle(AppColors c) => title.copyWith(color: c.ink);
+  static TextStyle headline(AppColors c) =>
+      h1.copyWith(fontSize: 19, color: c.ink);
+  static TextStyle noteTitle(AppColors c) => rowTitle.copyWith(color: c.ink);
+  static TextStyle body(AppColors c) => TextStyle(
+        fontFamily: family,
+        fontSize: 16,
+        height: 1.85,
+        color: c.ink,
+      );
+  static TextStyle preview(AppColors c) =>
+      previewBase.copyWith(color: c.ink2);
+  static TextStyle label(AppColors c) => metaBase.copyWith(
+        fontSize: 12,
+        height: 1.4,
+        color: c.ink2,
+      );
+  static TextStyle section(AppColors c) => TextStyle(
+        fontFamily: mono,
+        fontSize: 10.5,
+        height: 1.33,
+        fontWeight: FontWeight.w500,
+        letterSpacing: 0.9,
+        color: c.ink3,
+      );
+  static TextStyle meta(AppColors c) => metaBase.copyWith(color: c.ink3);
+  static TextStyle button(AppColors c) => TextStyle(
+        fontFamily: family,
+        fontSize: 14,
+        height: 1.2,
+        fontWeight: FontWeight.w600,
+        color: c.ink,
+      );
+}
