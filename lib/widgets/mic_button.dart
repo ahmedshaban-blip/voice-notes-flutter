@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
 import '../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
 
-/// The dictation control. Tap to start and tap again to stop, or hold it while
-/// speaking. While listening it turns terracotta and shows a level meter.
+/// The dictation key: one 46px circle in the dock. Idle it is an outline with a
+/// mic; while it is listening it is filled with the accent and shows a stop
+/// square, which is the only thing on the screen that says "happening now".
 class MicButton extends StatelessWidget {
   const MicButton({
     super.key,
@@ -31,8 +32,7 @@ class MicButton extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
-    final background = listening ? colors.signal : colors.accent;
-    final foreground = listening ? colors.signalInk : colors.accentInk;
+    final live = listening;
 
     return Semantics(
       button: true,
@@ -41,89 +41,28 @@ class MicButton extends StatelessWidget {
           : (listening ? l10n.micStop : l10n.micStart),
       hint: l10n.micHint,
       child: GestureDetector(
+        key: const ValueKey<String>('dictate'),
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
         onLongPressStart: (_) => onHoldStart(),
         onLongPressEnd: (_) => onHoldEnd(),
         child: AnimatedContainer(
-          duration: const Duration(milliseconds: 180),
-          curve: Curves.easeOut,
-          height: 44,
-          padding: const EdgeInsets.symmetric(horizontal: 16),
+          duration: Motion.state,
+          curve: Motion.curve,
+          width: 46,
+          height: 46,
           decoration: BoxDecoration(
-            color: background,
-            borderRadius: BorderRadius.circular(22),
-            boxShadow: <BoxShadow>[
-              BoxShadow(
-                color: background.withValues(alpha: 0.20),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
+            shape: BoxShape.circle,
+            color: live ? colors.signal : Colors.transparent,
+            border: Border.all(color: live ? colors.signal : colors.line2),
           ),
-          child: Row(
-            mainAxisSize: MainAxisSize.min,
-            children: <Widget>[
-              Icon(
-                listening ? Icons.graphic_eq_rounded : Icons.mic_rounded,
-                size: 18,
-                color: foreground,
-              ),
-              const SizedBox(width: 8),
-              Text(
-                listening
-                    ? (hearingClip
-                        ? l10n.micLabelHearing
-                        : l10n.micLabelListening)
-                    : l10n.micLabelIdle,
-                style: AppText.button(colors).copyWith(
-                  color: foreground,
-                  fontSize: 14,
-                ),
-              ),
-              if (listening) ...<Widget>[
-                const SizedBox(width: 10),
-                _LevelMeter(level: level, color: foreground),
-              ],
-            ],
+          child: Icon(
+            live ? Icons.stop_rounded : Icons.mic_none_rounded,
+            size: live ? 18 : 20,
+            color: live ? colors.onSignal : colors.ink,
           ),
         ),
       ),
-    );
-  }
-}
-
-class _LevelMeter extends StatelessWidget {
-  const _LevelMeter({required this.level, required this.color});
-
-  final ValueListenable<double> level;
-  final Color color;
-
-  @override
-  Widget build(BuildContext context) {
-    return ValueListenableBuilder<double>(
-      valueListenable: level,
-      builder: (context, value, _) {
-        final normalized = (!value.isFinite ? 0.0 : value.clamp(0.0, 12.0)) / 12.0;
-        return Row(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            for (var index = 0; index < 4; index++)
-              Padding(
-                padding: const EdgeInsets.only(right: 2.5),
-                child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 90),
-                  width: 2.5,
-                  height: 4 + normalized * (7 + index * 3),
-                  decoration: BoxDecoration(
-                    color: color.withValues(alpha: 0.9),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-          ],
-        );
-      },
     );
   }
 }

@@ -173,7 +173,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey<String>('delete-note')));
     await tester.pumpAndSettle();
 
-    expect(find.text('Delete this note?'), findsOneWidget);
+    expect(find.textContaining('Delete'), findsWidgets);
     await tester.tap(find.text('Delete'));
     await tester.pumpAndSettle();
 

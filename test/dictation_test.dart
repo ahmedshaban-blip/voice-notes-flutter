@@ -251,7 +251,7 @@ void main() {
 
     await tester.tap(find.byType(MicButton));
     await tester.pumpAndSettle();
-    expect(find.text('Dictate'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('dictate')), findsOneWidget);
     // Let the debounced save fire so the test ends without pending timers.
     await tester.pump(const Duration(seconds: 1));
   });
@@ -291,7 +291,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 60));
 
     expect(find.textContaining('Microphone permission is off'), findsOneWidget);
-    expect(find.text('Dictate'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('dictate')), findsOneWidget);
   });
 
   testWidgets('holding the mic dictates and releasing stops', (tester) async {
@@ -307,7 +307,7 @@ void main() {
 
     await gesture.up();
     await tester.pumpAndSettle();
-    expect(find.text('Dictate'), findsOneWidget);
+    expect(find.byKey(const ValueKey<String>('dictate')), findsOneWidget);
     await tester.pump(const Duration(seconds: 1));
   });
 

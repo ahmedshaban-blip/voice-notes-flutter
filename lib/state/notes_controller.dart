@@ -69,8 +69,11 @@ class NotesController extends ChangeNotifier {
       recordingsRepository.pathFor(recording.fileName);
 
   /// Null when the audio is there and readable, or the line to show on the row.
-  Future<String?> fileProblem(Recording recording) =>
-      recordingsRepository.fileProblem(recording.fileName);
+  Future<String?> fileProblem(
+    Recording recording, {
+    FileProblemText text = const FileProblemText(),
+  }) =>
+      recordingsRepository.fileProblem(recording.fileName, text: text);
   CollectionView get view => _view;
 
   Collection? get openCollection {

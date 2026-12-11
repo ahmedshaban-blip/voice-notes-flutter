@@ -13,6 +13,7 @@ class AppIconButton extends StatefulWidget {
     this.color,
     this.filled = false,
     this.size = 19,
+    this.side = 33,
   });
 
   final IconData icon;
@@ -23,6 +24,9 @@ class AppIconButton extends StatefulWidget {
   /// The primary key of a header (the "+"): a filled surface, still a square.
   final bool filled;
   final double size;
+
+  /// The key's square side. The list header uses 33, the editor 38.
+  final double side;
 
   @override
   State<AppIconButton> createState() => _AppIconButtonState();
@@ -60,8 +64,8 @@ class _AppIconButtonState extends State<AppIconButton> {
             duration: Motion.press,
             curve: Curves.linear,
             transform: Matrix4.translationValues(0, _down ? 1 : 0, 0),
-            width: 33,
-            height: 33,
+            width: widget.side,
+            height: widget.side,
             decoration: BoxDecoration(
               color: _down || widget.filled ? colors.panelHi : Colors.transparent,
               borderRadius: BorderRadius.circular(Radii.key - 1),

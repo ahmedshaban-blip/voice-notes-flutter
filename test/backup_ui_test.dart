@@ -60,18 +60,29 @@ class FakeBackupService extends BackupService {
     NotesDocument document, {
     List<Recording> recordings = const <Recording>[],
     void Function(BackupProgress progress)? onProgress,
+    BackupLabels labels = const BackupLabels(),
   }) {
     final save = onSave;
-    if (save == null) return super.save(document, recordings: recordings, onProgress: onProgress);
+    if (save == null) {
+      return super.save(
+        document,
+        recordings: recordings,
+        onProgress: onProgress,
+        labels: labels,
+      );
+    }
     return save(document, recordings, onProgress ?? (BackupProgress _) {});
   }
 
   @override
   Future<BackupRestore?> pickBackup({
     void Function(BackupProgress progress)? onProgress,
+    BackupLabels labels = const BackupLabels(),
   }) {
     final pick = onPick;
-    if (pick == null) return super.pickBackup(onProgress: onProgress);
+    if (pick == null) {
+      return super.pickBackup(onProgress: onProgress, labels: labels);
+    }
     return pick(onProgress ?? (BackupProgress _) {});
   }
 }

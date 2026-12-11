@@ -119,6 +119,7 @@ class _NotesPageState extends State<NotesPage> {
           widget.controller.document,
           recordings: widget.controller.recordings,
           onProgress: report,
+          labels: BackupLabels.of(l10n),
         ),
       );
       if (!mounted) return;
@@ -148,7 +149,10 @@ class _NotesPageState extends State<NotesPage> {
     try {
       final backup = await _withProgress(
         l10n.restoreTitle,
-        (report) => widget.backupService.pickBackup(onProgress: report),
+        (report) => widget.backupService.pickBackup(
+          onProgress: report,
+          labels: BackupLabels.of(l10n),
+        ),
       );
       if (!mounted) return;
       if (backup == null) {

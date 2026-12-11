@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 
 import '../l10n/generated/app_localizations.dart';
+import '../data/recordings_repository.dart';
 import '../models/note.dart';
 import '../models/recording.dart';
 import '../services/audio_service.dart';
@@ -12,6 +13,7 @@ import '../services/clip_transcriber.dart';
 import '../services/speech_service.dart';
 import '../state/notes_controller.dart';
 import '../theme/app_theme.dart';
+import '../utils/l10n_date.dart';
 import '../utils/text_utils.dart';
 import '../utils/transcript.dart';
 import 'app_icon_button.dart';
@@ -162,7 +164,20 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   int _silentRestarts = 0;
   Timer? _restartTimer;
 
+  /// True while the delete confirmation bar is open under the top bar.
+  bool _confirmDeleteOpen = false;
+
+  /// The words for a clip whose file cannot be read. Captured once the context
+  /// is ready, because initState loads the clips before that.
+  FileProblemText _problemText = const FileProblemText();
+
   AppLocalizations get _l10n => AppLocalizations.of(context);
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _problemText = FileProblemText.of(AppLocalizations.of(context));
+  }
 
   @override
   void initState() {
@@ -269,7 +284,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     // button over a file that is not there.
     final missing = <String>{};
     for (final clip in clips) {
-      final problem = await widget.controller.fileProblem(clip);
+      final problem = await widget.controller.fileProblem(clip, text: _problemText);
       if (problem != null) {
         missing.add(clip.id);
         _rowNotes[clip.id] = problem;
@@ -545,7 +560,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
     try {
       final path = await widget.controller.pathOf(recording);
-      final problem = await widget.controller.fileProblem(recording);
+      final problem = await widget.controller.fileProblem(recording, text: _problemText);
       if (!mounted || run != _transcribeRuns) return;
       if (problem != null) {
         _missing = <String>{..._missing, id};
@@ -749,37 +764,11 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     widget.onMessage(_l10n.copied);
   }
 
-  Future<void> _confirmDelete() async {
-    final colors = AppColors.of(context);
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        backgroundColor: colors.panel,
-        title: Text(_l10n.deleteNoteTitle, style: AppText.h1.copyWith(fontSize: 17, color: colors.ink)),
-        content: Text(_l10n.deleteNoteBody, style: AppText.preview(colors)),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: Text(
-              _l10n.cancel,
-              style: AppText.button(colors).copyWith(color: colors.inkMuted),
-            ),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.signal,
-              foregroundColor: colors.signalInk,
-            ),
-            child: Text(
-              _l10n.delete,
-              style: AppText.button(colors).copyWith(color: colors.signalInk),
-            ),
-          ),
-        ],
-      ),
-    );
-    if (confirmed != true) return;
+  void _requestDelete() {
+    setState(() => _confirmDeleteOpen = true);
+  }
+
+  Future<void> _deleteNow() async {
     await _stopDictation();
     widget.controller.deleteNote(widget.note.id);
     widget.onDeleted();
@@ -984,6 +973,8 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     return Column(
       children: <Widget>[
         _topBar(colors),
+        if (_confirmDeleteOpen) _deleteBar(colors),
+        Container(height: 1, color: colors.line),
         Expanded(
           child: Align(
             alignment: Alignment.topCenter,
@@ -1076,16 +1067,24 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   Widget _topBar(AppColors colors) {
     return Padding(
-      padding: const EdgeInsets.fromLTRB(8, 8, 10, 4),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        Space.s8,
+        Space.s8,
+        Space.s8,
+        Space.s4,
+      ),
       child: Row(
         children: <Widget>[
-          if (widget.onBack != null)
+          if (widget.onBack != null) ...<Widget>[
             AppIconButton(
+              key: const ValueKey<String>('back-to-list'),
               icon: Icons.arrow_back_rounded,
               tooltip: _l10n.tooltipAllNotes,
+              side: 38,
               onPressed: widget.onBack!,
             ),
-          const SizedBox(width: 6),
+            const SizedBox(width: Space.s12),
+          ],
           SavedFlash(controller: widget.controller),
           const Spacer(),
           AppIconButton(
@@ -1094,6 +1093,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                 ? Icons.folder_outlined
                 : Icons.folder_rounded,
             tooltip: _l10n.tooltipMove,
+            side: 38,
             onPressed: () => showMoveSheet(
               context,
               controller: widget.controller,
@@ -1106,6 +1106,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                 ? Icons.push_pin_rounded
                 : Icons.push_pin_outlined,
             tooltip: widget.note.pinned ? _l10n.tooltipUnpin : _l10n.tooltipPin,
+            side: 38,
             color: widget.note.pinned ? colors.signal : null,
             onPressed: () => widget.controller.togglePin(widget.note.id),
           ),
@@ -1113,16 +1114,76 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             key: const ValueKey<String>('copy-note'),
             icon: Icons.copy_rounded,
             tooltip: _l10n.tooltipCopy,
+            side: 38,
             onPressed: _copyNote,
+          ),
+          // A hairline stands between copying and destroying.
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: Space.s4),
+            child: Container(width: 1, height: 18, color: colors.line),
           ),
           AppIconButton(
             key: const ValueKey<String>('delete-note'),
             icon: Icons.delete_outline_rounded,
             tooltip: _l10n.tooltipDeleteNote,
+            side: 38,
             color: colors.signal,
-            onPressed: _confirmDelete,
+            onPressed: _requestDelete,
           ),
         ],
+      ),
+    );
+  }
+
+  /// The delete confirmation: a bar under the top bar, not a dialog. It names
+  /// what will go, and only the filled key does it.
+  Widget _deleteBar(AppColors colors) {
+    final l10n = _l10n;
+    return Container(
+      decoration: BoxDecoration(
+        color: colors.panelHi,
+        border: Border(bottom: BorderSide(color: colors.line)),
+      ),
+      child: IntrinsicHeight(
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Container(width: 2, color: colors.signal),
+            Expanded(
+              child: Padding(
+                padding: const EdgeInsetsDirectional.fromSTEB(
+                  Space.s12,
+                  Space.s12,
+                  Space.s8,
+                  Space.s12,
+                ),
+                child: Text(
+                  l10n.deleteNoteConfirm(widget.note.displayTitle, _clips.length),
+                  style: AppText.previewBase.copyWith(
+                    fontSize: 13,
+                    color: colors.ink,
+                  ),
+                ),
+              ),
+            ),
+            Center(
+              child: _BarKey(
+                label: l10n.cancel,
+                onPressed: () => setState(() => _confirmDeleteOpen = false),
+              ),
+            ),
+            const SizedBox(width: Space.s8),
+            Center(
+              child: _BarKey(
+                label: l10n.delete,
+                onPressed: () => unawaited(_deleteNow()),
+                background: colors.signal,
+                foreground: colors.onSignal,
+              ),
+            ),
+            const SizedBox(width: Space.s12),
+          ],
+        ),
       ),
     );
   }
@@ -1174,12 +1235,18 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             .where((w) => w.isNotEmpty)
             .length;
     final words = count == 0 ? '' : _l10n.wordCount(count);
+
     return Container(
       decoration: BoxDecoration(
-        color: colors.surface,
+        color: colors.bg,
         border: Border(top: BorderSide(color: colors.line)),
       ),
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        Space.s16,
+        Space.s12,
+        Space.s16,
+        Space.s12,
+      ),
       child: Column(
         mainAxisSize: MainAxisSize.min,
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -1194,52 +1261,48 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                 onHoldStart: _onHoldStart,
                 onHoldEnd: _onHoldEnd,
               ),
-              const SizedBox(width: 10),
+              const SizedBox(width: Space.s12),
               LanguageChip(
                 localeId: widget.controller.settings.localeId,
                 onTap: _pickLanguage,
               ),
-              const SizedBox(width: 8),
+              const Spacer(),
               if (words.isNotEmpty)
-                Expanded(
-                  child: Text(
-                    words,
-                    textAlign: TextAlign.end,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: AppText.meta(colors),
+                Flexible(
+                  child: Align(
+                    alignment: AlignmentDirectional.centerEnd,
+                    child: Readout(
+                      words,
+                      style: AppText.metaBase.copyWith(color: colors.ink2),
+                    ),
                   ),
-                )
-              else
-                const Spacer(),
+                ),
             ],
           ),
           AnimatedSize(
-            duration: const Duration(milliseconds: 160),
+            duration: Motion.state,
             alignment: Alignment.topCenter,
             child: _status == null
                 ? const SizedBox(width: double.infinity)
                 : Padding(
-                    padding: const EdgeInsets.only(top: 8),
+                    padding: const EdgeInsets.only(top: Space.s8),
                     child: Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: <Widget>[
-                        Icon(
-                          _statusIsError
-                              ? Icons.error_outline_rounded
-                              : Icons.info_outline_rounded,
-                          size: 14,
-                          color: _statusIsError ? colors.signal : colors.inkFaint,
-                        ),
-                        const SizedBox(width: 6),
                         Expanded(
                           child: Text(
                             _status!,
-                            textDirection: detectDirection(_status!),
+                            textDirection: detectDirection(
+                              _status!,
+                              fallback: direction,
+                            ),
                             textAlign: TextAlign.start,
-                            style: AppText.meta(colors).copyWith(
-                              height: 1.45,
-                              color: _statusIsError ? colors.signal : colors.inkMuted,
+                            style: AppText.previewBase.copyWith(
+                              fontSize: 12.5,
+                              height: 1.4,
+                              color: _statusIsError
+                                  ? colors.signal
+                                  : colors.ink2,
                             ),
                           ),
                         ),
@@ -1252,3 +1315,51 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     );
   }
 }
+
+/// A key in the delete bar: hairline by default, filled for the one that acts.
+class _BarKey extends StatelessWidget {
+  const _BarKey({
+    required this.label,
+    required this.onPressed,
+    this.background,
+    this.foreground,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final Color? background;
+  final Color? foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final filled = background != null;
+    return Material(
+      color: background ?? Colors.transparent,
+      borderRadius: BorderRadius.circular(Radii.key - 1),
+      child: InkWell(
+        onTap: onPressed,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 34),
+          padding: const EdgeInsets.symmetric(horizontal: Space.s12),
+          alignment: Alignment.center,
+          decoration: filled
+              ? null
+              : BoxDecoration(
+                  borderRadius: BorderRadius.circular(Radii.key - 1),
+                  border: Border.all(color: colors.line2),
+                ),
+          child: Text(
+            label,
+            style: AppText.metaBase.copyWith(
+              fontSize: 13,
+              fontWeight: FontWeight.w600,
+              color: foreground ?? colors.ink,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+

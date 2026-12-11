@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import '../l10n/generated/app_localizations.dart';
+
 import 'package:flutter/foundation.dart';
 import 'package:path_provider/path_provider.dart';
 
@@ -22,7 +24,29 @@ abstract interface class RecordingsRepository {
   /// Whether the audio behind a recording is still usable, and if not, the
   /// short line the row should show instead of a play button that does
   /// nothing.
-  Future<String?> fileProblem(String fileName);
+  Future<String?> fileProblem(
+    String fileName, {
+    FileProblemText text = const FileProblemText(),
+  });
+}
+
+/// The reasons a clip cannot be played, in the language of the interface.
+@immutable
+class FileProblemText {
+  const FileProblemText({
+    this.missing = 'The audio file is missing from this phone.',
+    this.empty = 'The audio file is empty, so there is nothing to play.',
+  });
+
+  factory FileProblemText.of(AppLocalizations l10n) => FileProblemText(
+        missing: l10n.audioMissing,
+        empty: l10n.audioEmpty,
+      );
+
+  final String missing;
+  final String empty;
+
+  String unreadable(Object error) => 'The audio file could not be read: $error';
 }
 
 /// `recordings.json` next to `notes.json`, audio in an `audio/` folder beside
@@ -96,18 +120,17 @@ class FileRecordingsRepository implements RecordingsRepository {
   }
 
   @override
-  Future<String?> fileProblem(String fileName) async {
+  Future<String?> fileProblem(
+    String fileName, {
+    FileProblemText text = const FileProblemText(),
+  }) async {
     try {
       final file = File(await pathFor(fileName));
-      if (!await file.exists()) {
-        return 'The audio file is missing from this phone.';
-      }
-      if (await file.length() == 0) {
-        return 'The audio file is empty, so there is nothing to play.';
-      }
+      if (!await file.exists()) return text.missing;
+      if (await file.length() == 0) return text.empty;
       return null;
     } catch (error) {
-      return 'The audio file could not be read: $error';
+      return text.unreadable(error);
     }
   }
 
@@ -160,5 +183,9 @@ class MemoryRecordingsRepository implements RecordingsRepository {
   Future<List<String>> listFiles() async => files.toList(growable: false);
 
   @override
-  Future<String?> fileProblem(String fileName) async => null;
+  Future<String?> fileProblem(
+    String fileName, {
+    FileProblemText text = const FileProblemText(),
+  }) async =>
+      null;
 }

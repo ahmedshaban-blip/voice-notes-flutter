@@ -7,9 +7,31 @@ import 'package:path_provider/path_provider.dart';
 
 import '../data/recordings_repository.dart';
 import '../models/note.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../models/notes_document.dart';
 import '../models/recording.dart';
 import 'backup_archive.dart';
+
+/// The words the progress line uses. English by default so the service stands
+/// on its own; the app passes the localized set.
+@immutable
+class BackupLabels {
+  const BackupLabels({
+    this.checking = 'Checking voice clips',
+    this.packing = 'Packing voice clips',
+    this.unpacking = 'Unpacking voice clips',
+  });
+
+  factory BackupLabels.of(AppLocalizations l10n) => BackupLabels(
+        checking: l10n.backupChecking,
+        packing: l10n.backupPacking,
+        unpacking: l10n.backupUnpacking,
+      );
+
+  final String checking;
+  final String packing;
+  final String unpacking;
+}
 
 /// How far a backup or a restore has got, for the line under the progress bar.
 @immutable
@@ -159,6 +181,7 @@ class BackupService {
     NotesDocument document, {
     List<Recording> recordings = const <Recording>[],
     void Function(BackupProgress progress)? onProgress,
+    BackupLabels labels = const BackupLabels(),
   }) async {
     final stamp = _dateStamp(DateTime.now());
     final fileName = 'voice-notes-$stamp.zip';
@@ -171,6 +194,7 @@ class BackupService {
         recordings: recordings,
         target: temp,
         onProgress: onProgress,
+        labels: labels,
       );
     } on FileSystemException catch (error) {
       await _deleteQuietly(temp);
@@ -211,6 +235,7 @@ class BackupService {
     List<Recording> recordings = const <Recording>[],
     required File target,
     void Function(BackupProgress progress)? onProgress,
+    BackupLabels labels = const BackupLabels(),
   }) async {
     final repository = _audio;
     final packed = <Recording>[];
@@ -218,7 +243,7 @@ class BackupService {
     var missing = 0;
     var total = 0;
 
-    onProgress?.call(const BackupProgress(label: 'Checking voice clips'));
+    onProgress?.call(BackupProgress(label: labels.checking));
     for (final recording in recordings) {
       final name = recording.fileName;
       if (!_safeFileName(name)) {
@@ -256,7 +281,7 @@ class BackupService {
       var done = 0;
       var bytes = 0;
       onProgress?.call(
-        BackupProgress(label: 'Packing voice clips', done: 0, total: packed.length),
+        BackupProgress(label: labels.packing, done: 0, total: packed.length),
       );
       for (final recording in packed) {
         final file = sources[recording.fileName]!;
@@ -265,7 +290,7 @@ class BackupService {
         bytes += await file.length();
         onProgress?.call(
           BackupProgress(
-            label: 'Packing voice clips',
+            label: labels.packing,
             done: done,
             total: packed.length,
             bytes: bytes,
@@ -296,6 +321,7 @@ class BackupService {
   /// not a notes backup.
   Future<BackupRestore?> pickBackup({
     void Function(BackupProgress progress)? onProgress,
+    BackupLabels labels = const BackupLabels(),
   }) async {
     final path = await FlutterFileDialog.pickFile(
       params: const OpenFileDialogParams(
@@ -304,7 +330,7 @@ class BackupService {
       ),
     );
     if (path == null) return null;
-    return readArchive(File(path), onProgress: onProgress);
+    return readArchive(File(path), onProgress: onProgress, labels: labels);
   }
 
   /// Reads a backup: a ZIP with the audio, or the JSON file the builds before
@@ -312,6 +338,7 @@ class BackupService {
   Future<BackupRestore> readArchive(
     File file, {
     void Function(BackupProgress progress)? onProgress,
+    BackupLabels labels = const BackupLabels(),
   }) async {
     if (!await file.exists()) {
       throw const FormatException('That file is not on this phone any more.');
@@ -348,7 +375,7 @@ class BackupService {
       var done = 0;
       onProgress?.call(
         BackupProgress(
-          label: 'Unpacking voice clips',
+          label: labels.unpacking,
           done: 0,
           total: index.recordings.length,
         ),
@@ -376,7 +403,7 @@ class BackupService {
         }
         onProgress?.call(
           BackupProgress(
-            label: 'Unpacking voice clips',
+            label: labels.unpacking,
             done: done,
             total: index.recordings.length,
             bytes: bytes,

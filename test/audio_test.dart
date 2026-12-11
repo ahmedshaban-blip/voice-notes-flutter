@@ -177,8 +177,11 @@ class ScriptedTranscriber extends ClipTranscriber {
 /// A repository whose audio files have gone missing from the phone.
 class LossyRecordings extends MemoryRecordingsRepository {
   @override
-  Future<String?> fileProblem(String fileName) async =>
-      'The audio file is missing from this phone.';
+  Future<String?> fileProblem(
+    String fileName, {
+    FileProblemText text = const FileProblemText(),
+  }) async =>
+      text.missing;
 }
 
 class ScriptedSpeech extends SpeechService {
@@ -487,7 +490,7 @@ void main() {
       expect(find.byKey(ValueKey<String>('clip-play-r1')), findsOneWidget);
       expect(find.byKey(ValueKey<String>('clip-play-r2')), findsOneWidget);
       // Newest first, and its length is known before anything is played.
-      expect(find.textContaining('0:00 / 0:09'), findsOneWidget);
+      expect(find.text('0:09'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey<String>('clip-play-r1')));
       await tester.pumpAndSettle();
@@ -510,7 +513,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       expect(recorder.starts, 1);
       // The button turns into Stop with a running clock.
-      expect(find.textContaining('Stop  ·'), findsOneWidget);
+      expect(find.text('Stop'), findsOneWidget);
 
       await tester.tap(find.byKey(const ValueKey<String>('clip-record')));
       await tester.pumpAndSettle();
@@ -534,7 +537,7 @@ void main() {
         speech: speech,
       );
 
-      await tester.tap(find.text('Dictate'));
+      await tester.tap(find.byKey(const ValueKey<String>('dictate')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
 
@@ -547,7 +550,7 @@ void main() {
       await tester.pumpAndSettle();
       expect(controller.notes.single.body, contains('أكلم محمد بكرة'));
 
-      await tester.tap(find.text('Listening'));
+      await tester.tap(find.byKey(const ValueKey<String>('dictate')));
       await tester.pumpAndSettle();
 
       // Nothing was recorded, nothing was saved, and the note holds words only.
@@ -585,7 +588,7 @@ void main() {
       // Still recording, with the recorder really running.
       expect(recorder.starts, 1);
       expect(recorder.running, isTrue);
-      expect(find.textContaining('Stop  ·'), findsOneWidget);
+      expect(find.text('Stop'), findsOneWidget);
 
       recorder.fakeElapsed = const Duration(seconds: 3);
       await tester.pump(const Duration(milliseconds: 600));
@@ -630,7 +633,7 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('clip-record')));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 100));
-      expect(find.textContaining('Stop  ·'), findsOneWidget);
+      expect(find.text('Stop'), findsOneWidget);
 
       recorder.onStopped?.call(
         'the phone ended the recording: the microphone was taken',
