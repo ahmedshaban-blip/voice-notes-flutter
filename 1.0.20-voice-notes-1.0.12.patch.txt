@@ -1,0 +1,1913 @@
+diff --git a/README.md b/README.md
+index 2fbd501..e1906b3 100644
+--- a/README.md
++++ b/README.md
+@@ -83,13 +83,15 @@ lib/
+                             search, sort, settings
+   services/speech_service.dart native recogniser wrapper + error mapping
+   services/audio_service.dart  recorder (AAC-LC mono) and playback
+-  services/backup_service.dart JSON export/import via the system picker
++  services/backup_service.dart  backup/restore: one ZIP with the notes and
++                            the audio, through the system picker
++  services/backup_archive.dart  the ZIP reader/writer that file is built on
+   utils/                    Arabic-aware search normalisation, text direction,
+                             transcript insertion at the caret
+   screens/notes_page.dart   list + editor, side by side above 900 px
+   widgets/                  list pane, collection bar, editor, mic button,
+                             language picker, sheets
+-test/                       98 unit + widget tests
++test/                       unit + widget tests (134 of them)
+ tool/screenshots/           golden-based screenshots of the real UI
+ assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
+ ```
+@@ -118,12 +120,14 @@ assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
+   مجموعة جديدة`); collection names typed in Arabic render right-to-left.
+ - Per-note text direction detected from the content, so a mostly-Arabic note
+   reads right-to-left and an English one left-to-right, mixed text included.
+-- Backup to a JSON file and restore from one, through the Android system file
+-  picker, so it can land in Downloads or Drive. Restore merges by note id and
+-  keeps the newer copy of a note, and brings collections with it (matched by
+-  id). A backup written by this build still restores in the 1.0.x build: the
+-  file keeps `notes` as a plain list and only adds `collections` and
+-  `version`.
++- Backup to one `.zip` file and restore from it, through the Android system
++  file picker, so it can land in Downloads or Drive. The file holds the notes,
++  the collections, the settings and the audio of every voice clip: a fresh
++  install can restore the clips and play them again. Restore merges by note id
++  and keeps the newer copy of a note, brings collections with it (matched by
++  id), and puts back the clips of the notes it kept. Backups written by the
++  builds before 1.0.20 (plain JSON, notes only) still restore. A backup made
++  now needs 1.0.20 or later to restore, because the older builds only read JSON.
+ - Dark mode (follows the system by default, switchable in settings).
+ - Layout: list and editor side by side on wide screens, list then editor on a
+   phone. Bottom sheets keep their content above the system navigation bar
+@@ -134,7 +138,7 @@ assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
+ ## Tests
+ 
+ ```bash
+-flutter test                                   # 98 tests
++flutter test                                   # 134 tests
+ flutter test tool/screenshots/screenshots_test.dart --update-goldens
+ ```
+ 
+@@ -143,6 +147,15 @@ insertion at the caret, autosave and pin ordering, JSON backup round trip,
+ widget smoke tests, and the dictation flow against a scripted fake recogniser
+ (insert at cursor, permission denied surfaced to the user, press-and-hold).
+ 
++The backup has its own tests (`test/backup_audio_test.dart`,
++`test/backup_ui_test.dart`): a backup packs real bytes from the audio folder and
++reads them back into an empty one, a restored clip is playable and stays in
++`recordings.json`, restoring the same file twice does not double the rows, a
++clip whose note is gone is not brought back, a clip whose file is gone is left
++out and counted, an old JSON backup (and the web app's plain array) still
++restores, a ZIP that is not a backup is refused, and the screen shows the
++progress line and then what the file holds.
++
+ Collections have their own tests, mostly about not losing notes: a version 1
+ file (written before collections existed) loads with every note and no
+ collections; a note pointing at a collection that is not in the file keeps the
+@@ -185,10 +198,16 @@ The honest part:
+   voice clip stops before dictation starts, and dictation stops before a clip
+   is recorded.
+ 
+-The JSON backup carries notes, collections and settings. **It does not carry
+-audio.** The audio stays in the app's private folder on that phone, is deleted
+-with its note, and is not restored by a restore. The app says so in the backup
+-confirmation and in the settings sheet.
++The backup carries notes, collections, settings and **the audio of every voice
++clip**, in one `.zip` file. The packing streams one clip at a time into the
++file, and the restore streams it back out, so a phone with an hour of audio
++does not need that hour in memory. A clip whose file has already gone missing
++on this phone is left out of the backup, and the app says how many were left
++out instead of failing.
++
++The honest part: a backup made before 1.0.20 was JSON and carried no audio at
++all, and nothing can bring those clips back once the app was uninstalled. What
++the old files still do is restore the notes.
+ 
+ ## Stored file format
+ 
+diff --git a/lib/screens/notes_page.dart b/lib/screens/notes_page.dart
+index 97a179c..e40c256 100644
+--- a/lib/screens/notes_page.dart
++++ b/lib/screens/notes_page.dart
+@@ -1,3 +1,6 @@
++import 'dart:async';
++
++import 'package:flutter/foundation.dart';
+ import 'package:material_ui/material_ui.dart';
+ 
+ import '../services/audio_service.dart';
+@@ -40,13 +43,13 @@ class _NotesPageState extends State<NotesPage> {
+   late final SpeechService _speech = widget.speechService ?? SpeechService();
+   bool _autoSelected = false;
+ 
+-  void _showMessage(String message) {
++  void _showMessage(String message, {Duration duration = const Duration(seconds: 2)}) {
+     final messenger = ScaffoldMessenger.maybeOf(context);
+     if (messenger == null) return;
+     messenger
+       ..hideCurrentSnackBar()
+       ..showSnackBar(
+-        SnackBar(content: Text(message), duration: const Duration(seconds: 2)),
++        SnackBar(content: Text(message), duration: duration),
+       );
+   }
+ 
+@@ -54,47 +57,106 @@ class _NotesPageState extends State<NotesPage> {
+     widget.controller.createNote();
+   }
+ 
++  /// Runs [work] behind a small progress sheet, so a backup of a lot of audio
++  /// says what it is doing instead of looking frozen.
++  Future<T> _withProgress<T>(
++    String title,
++    Future<T> Function(void Function(BackupProgress progress) report) work,
++  ) async {
++    final progress = ValueNotifier<BackupProgress>(BackupProgress(label: title));
++    var shown = false;
++    if (mounted) {
++      shown = true;
++      unawaited(showDialog<void>(
++        context: context,
++        barrierDismissible: false,
++        builder: (_) => _BackupProgressSheet(progress: progress, title: title),
++      ));
++    }
++    try {
++      return await work((value) => progress.value = value);
++    } finally {
++      if (shown && mounted) {
++        Navigator.of(context, rootNavigator: true).pop();
++      }
++    }
++  }
++
+   Future<void> _backup() async {
+     try {
+-      final result =
+-          await widget.backupService.save(widget.controller.document);
++      final result = await _withProgress(
++        'Backing up',
++        (report) => widget.backupService.save(
++          widget.controller.document,
++          recordings: widget.controller.recordings,
++          onProgress: report,
++        ),
++      );
+       if (!mounted) return;
+       if (result.cancelled) {
+         _showMessage('Backup cancelled');
+         return;
+       }
+-      // The file carries notes and collections only; say so at the moment it
+-      // is written, so nobody thinks the audio travelled with it.
++      final size = describeBytes(result.bytes);
++      final clips = result.clips == 0
++          ? 'All notes; there were no voice clips to pack.'
++          : 'All notes and ${result.clips} voice clip${result.clips == 1 ? '' : 's'}.';
++      final missing = result.missingClips == 0
++          ? ''
++          : ' ${result.missingClips} clip${result.missingClips == 1 ? ' was' : 's were'} left out: their audio is not on this phone.';
+       _showMessage(
+-        'Backup saved as ${result.fileName} — notes and collections. Audio stays on this phone.',
++        'Backup saved as ${result.fileName} ($size). $clips$missing',
++        duration: const Duration(seconds: 5),
+       );
+     } catch (error) {
+       if (!mounted) return;
+-      _showMessage('Backup failed: $error');
++      _showMessage('Backup failed: $error', duration: const Duration(seconds: 4));
+     }
+   }
+ 
+   Future<void> _restore() async {
+     try {
+-      final backup = await widget.backupService.pickBackup();
++      final backup = await _withProgress(
++        'Restoring',
++        (report) => widget.backupService.pickBackup(onProgress: report),
++      );
+       if (!mounted) return;
+       if (backup == null) {
+         _showMessage('Restore cancelled');
+         return;
+       }
+-      final added = widget.controller.importDocument(backup);
+-      if (added == 0) {
++      final added = widget.controller.importDocument(backup.document);
++      final clips = await widget.controller.importRecordings(backup.recordings);
++      if (!mounted) return;
++      if (added == 0 && clips == 0) {
+         _showMessage('Nothing new in that backup');
+-      } else {
+-        _showMessage('Restored $added ${added == 1 ? 'note' : 'notes'}');
++        return;
+       }
++      _showMessage(_restoreMessage(added, clips, backup), duration: const Duration(seconds: 5));
+     } on FormatException {
+       if (!mounted) return;
+       _showMessage('That file is not a notes backup');
+     } catch (error) {
+       if (!mounted) return;
+-      _showMessage('Restore failed: $error');
++      _showMessage('Restore failed: $error', duration: const Duration(seconds: 4));
++    }
++  }
++
++  /// What a restore did, in one line, including the honest part: an old JSON
++  /// backup never carried audio, and a clip the file mentioned can be missing.
++  String _restoreMessage(int notes, int clips, BackupRestore backup) {
++    final parts = <String>[
++      if (notes > 0) '$notes note${notes == 1 ? '' : 's'}',
++      if (clips > 0) '$clips voice clip${clips == 1 ? '' : 's'}',
++    ];
++    final head = 'Restored ${parts.join(' and ')}';
++    if (backup.legacy) {
++      return '$head. That backup was made before audio was kept in it, so it has no voice clips.';
+     }
++    if (backup.skippedAudio > 0) {
++      return '$head. ${backup.skippedAudio} clip${backup.skippedAudio == 1 ? ' was' : 's were'} missing from the file.';
++    }
++    return head;
+   }
+ 
+   void _openSettings() {
+@@ -208,3 +270,50 @@ class _NotesPageState extends State<NotesPage> {
+     );
+   }
+ }
++
++/// A small sheet that says what the backup or the restore is doing, with a bar
++/// that fills as each clip is packed or unpacked. It cannot be dismissed: the
++/// work finishes in a moment and then the sheet closes itself.
++class _BackupProgressSheet extends StatelessWidget {
++  const _BackupProgressSheet({required this.progress, required this.title});
++
++  final ValueListenable<BackupProgress> progress;
++  final String title;
++
++  @override
++  Widget build(BuildContext context) {
++    final colors = AppColors.of(context);
++    return PopScope(
++      canPop: false,
++      child: AlertDialog(
++        backgroundColor: colors.surface,
++        title: Text(
++          title,
++          style: AppText.headline(colors).copyWith(fontSize: 17),
++        ),
++        content: ValueListenableBuilder<BackupProgress>(
++          valueListenable: progress,
++          builder: (context, value, _) {
++            return Column(
++              mainAxisSize: MainAxisSize.min,
++              crossAxisAlignment: CrossAxisAlignment.start,
++              children: <Widget>[
++                ClipRRect(
++                  borderRadius: BorderRadius.circular(3),
++                  child: LinearProgressIndicator(
++                    value: value.fraction,
++                    minHeight: 5,
++                    backgroundColor: colors.paper,
++                    color: colors.accent,
++                  ),
++                ),
++                const SizedBox(height: 14),
++                Text(value.detail, style: AppText.meta(colors)),
++              ],
++            );
++          },
++        ),
++      ),
++    );
++  }
++}
+diff --git a/lib/services/backup_archive.dart b/lib/services/backup_archive.dart
+new file mode 100644
+index 0000000..3573c44
+--- /dev/null
++++ b/lib/services/backup_archive.dart
+@@ -0,0 +1,414 @@
++import 'dart:convert';
++import 'dart:io';
++import 'dart:typed_data';
++
++/// The container a backup is written in: one ZIP file holding `manifest.json`
++/// (the notes, collections and settings, exactly the JSON this app has always
++/// written) next to an `audio/` folder with the voice clips those notes point
++/// at.
++///
++/// Writing stores every entry uncompressed. The clips are AAC, which is already
++/// compressed, and the manifest is a few kilobytes, so deflating would cost
++/// time on the phone and save nothing worth the risk. Reading accepts stored
++/// and deflated entries, so an archive that was opened and re-zipped by a file
++/// manager on the way to the phone still restores.
++///
++/// Both directions stream: the writer copies one clip at a time into the
++/// archive, and the reader copies one entry at a time out of it, so a backup of
++/// a hundred clips never has to sit in memory at once.
++class BackupArchiveWriter {
++  BackupArchiveWriter._(this._handle);
++
++  final RandomAccessFile _handle;
++  final List<_ArchiveEntry> _written = <_ArchiveEntry>[];
++  int _offset = 0;
++  bool _closed = false;
++
++  /// ZIP without ZIP64 cannot describe a file or an archive bigger than this.
++  static const int _zip32Limit = 0xFFFFFFFF;
++  static const int _maxEntries = 0xFFFE;
++
++  static Future<BackupArchiveWriter> open(File file) async {
++    final handle = await file.open(mode: FileMode.write);
++    return BackupArchiveWriter._(handle);
++  }
++
++  /// Bytes written so far.
++  int get length => _offset;
++
++  int get entryCount => _written.length;
++
++  Future<void> addBytes(String name, List<int> bytes) {
++    final data = bytes is Uint8List ? bytes : Uint8List.fromList(bytes);
++    return _add(name, data.length, Stream<List<int>>.value(data));
++  }
++
++  /// Copies [source] into the archive, a chunk at a time.
++  Future<void> addFile(String name, File source) async {
++    final size = await source.length();
++    await _add(name, size, source.openRead());
++  }
++
++  Future<void> _add(String name, int size, Stream<List<int>> data) async {
++    if (_closed) throw const BackupArchiveException('This backup is already closed.');
++    if (name.isEmpty) {
++      throw ArgumentError.value(name, 'name', 'An archive entry needs a name');
++    }
++    if (_written.length >= _maxEntries) {
++      throw const BackupArchiveException(
++        'A backup can hold 65,534 files at most.',
++      );
++    }
++    if (size > _zip32Limit) {
++      throw const BackupArchiveException(
++        'One file is bigger than a single backup can hold.',
++      );
++    }
++    final nameBytes = utf8.encode(name);
++    final start = _offset;
++    if (start > _zip32Limit) {
++      throw const BackupArchiveException(
++        'This backup is bigger than a single file can hold.',
++      );
++    }
++    await _write(_localHeader(nameBytes));
++    final crc = _Crc32();
++    var written = 0;
++    await for (final chunk in data) {
++      if (chunk.isEmpty) continue;
++      crc.add(chunk);
++      written += chunk.length;
++      await _handle.writeFrom(chunk);
++      _offset += chunk.length;
++    }
++    if (written != size) {
++      throw BackupArchiveException('$name changed while the backup was being written.');
++    }
++    // The checksum and the sizes are only known once the bytes are on disk, so
++    // they go into the header that is already written, and the position goes
++    // back to the end of the archive.
++    await _handle.setPosition(start + 14);
++    await _handle.writeFrom(_u32(crc.value));
++    await _handle.writeFrom(_u32(written));
++    await _handle.writeFrom(_u32(written));
++    await _handle.setPosition(_offset);
++    _written.add(
++      _ArchiveEntry(name: name, crc: crc.value, size: written, offset: start),
++    );
++  }
++
++  /// Writes the central directory and closes the file.
++  Future<void> close() async {
++    if (_closed) return;
++    _closed = true;
++    final directoryStart = _offset;
++    for (final entry in _written) {
++      await _write(_centralHeader(entry, utf8.encode(entry.name)));
++    }
++    final directorySize = _offset - directoryStart;
++    await _write(_endOfCentralDirectory(_written.length, directoryStart, directorySize));
++    await _handle.flush();
++    await _handle.close();
++  }
++
++  Future<void> _write(List<int> bytes) async {
++    await _handle.writeFrom(bytes);
++    _offset += bytes.length;
++  }
++
++  List<int> _localHeader(List<int> name) {
++    final (time, date) = _dosStamp(DateTime.now());
++    return <int>[
++      ..._u32(0x04034b50),
++      ..._u16(20), // version needed to unpack
++      ..._u16(0x0800), // the names are UTF-8
++      ..._u16(0), // stored, no compression
++      ..._u16(time),
++      ..._u16(date),
++      ..._u32(0), // crc, filled in once the entry is written
++      ..._u32(0), // compressed size, same
++      ..._u32(0), // size, same
++      ..._u16(name.length),
++      ..._u16(0), // no extra field
++      ...name,
++    ];
++  }
++
++  List<int> _centralHeader(_ArchiveEntry entry, List<int> name) {
++    final (time, date) = _dosStamp(DateTime.now());
++    return <int>[
++      ..._u32(0x02014b50),
++      ..._u16(20), // version made by
++      ..._u16(20), // version needed
++      ..._u16(0x0800),
++      ..._u16(0),
++      ..._u16(time),
++      ..._u16(date),
++      ..._u32(entry.crc),
++      ..._u32(entry.size),
++      ..._u32(entry.size),
++      ..._u16(name.length),
++      ..._u16(0), // extra
++      ..._u16(0), // comment
++      ..._u16(0), // first disk
++      ..._u16(0), // internal attributes
++      ..._u32(0), // external attributes
++      ..._u32(entry.offset),
++      ...name,
++    ];
++  }
++
++  List<int> _endOfCentralDirectory(int count, int offset, int size) => <int>[
++        ..._u32(0x06054b50),
++        ..._u16(0), // this disk
++        ..._u16(0), // disk with the directory
++        ..._u16(count),
++        ..._u16(count),
++        ..._u32(size),
++        ..._u32(offset),
++        ..._u16(0), // no comment
++      ];
++}
++
++/// Reads a backup archive. Every entry is read on demand, so only the one
++/// being unpacked is in memory.
++class BackupArchive {
++  BackupArchive._(this._handle, this._entries);
++
++  final RandomAccessFile _handle;
++  final Map<String, _ArchiveEntry> _entries;
++
++  static Future<BackupArchive> open(File file) async {
++    final handle = await file.open();
++    try {
++      return BackupArchive._(handle, await _readDirectory(handle));
++    } catch (error) {
++      await handle.close();
++      rethrow;
++    }
++  }
++
++  /// Whether the first bytes of a file are a ZIP header, which is how a backup
++  /// is told apart from the JSON file the earlier builds wrote.
++  static bool looksLikeZip(List<int> head) =>
++      head.length >= 4 &&
++      head[0] == 0x50 && // P
++      head[1] == 0x4B && // K
++      (head[2] == 3 || head[2] == 5 || head[2] == 7) &&
++      (head[3] == 4 || head[3] == 6 || head[3] == 8);
++
++  List<String> get names => List<String>.unmodifiable(_entries.keys);
++
++  bool has(String name) => _entries.containsKey(name);
++
++  int sizeOf(String name) => _entries[name]?.size ?? 0;
++
++  Future<List<int>> readBytes(String name) async {
++    final entry = _entries[name];
++    if (entry == null) throw FormatException('$name is not in this backup.');
++    final offset = await _dataOffset(entry);
++    final raw = await _readAt(offset, entry.compressed);
++    return switch (entry.method) {
++      0 => raw,
++      8 => ZLibCodec(raw: true).decode(raw),
++      _ => throw FormatException(
++          'This backup is compressed in a way the app cannot read (method ${entry.method}).',
++        ),
++    };
++  }
++
++  /// Writes one entry to [target]. A stored entry, which is how this app writes
++  /// them, is copied in chunks straight from the archive to the file.
++  Future<void> extractTo(String name, File target) async {
++    final entry = _entries[name];
++    if (entry == null) throw FormatException('$name is not in this backup.');
++    final offset = await _dataOffset(entry);
++    if (entry.method != 0) {
++      await target.writeAsBytes(await readBytes(name), flush: true);
++      return;
++    }
++    await _handle.setPosition(offset);
++    final out = await target.open(mode: FileMode.write);
++    try {
++      var left = entry.compressed;
++      while (left > 0) {
++        final chunk = await _handle.read(left < 1 << 16 ? left : 1 << 16);
++        if (chunk.isEmpty) {
++          throw const FormatException('This backup ends before that clip does.');
++        }
++        await out.writeFrom(chunk);
++        left -= chunk.length;
++      }
++      await out.flush();
++    } finally {
++      await out.close();
++    }
++  }
++
++  Future<void> close() => _handle.close();
++
++  Future<int> _dataOffset(_ArchiveEntry entry) async {
++    await _handle.setPosition(entry.offset);
++    final header = await _handle.read(30);
++    if (header.length < 30 || _readU32(header, 0) != 0x04034b50) {
++      throw const FormatException('This backup file is damaged.');
++    }
++    return entry.offset + 30 + _readU16(header, 26) + _readU16(header, 28);
++  }
++
++  Future<List<int>> _readAt(int offset, int length) async {
++    await _handle.setPosition(offset);
++    final out = <int>[];
++    var left = length;
++    while (left > 0) {
++      final chunk = await _handle.read(left < 1 << 16 ? left : 1 << 16);
++      if (chunk.isEmpty) {
++        throw const FormatException('This backup file ends early.');
++      }
++      out.addAll(chunk);
++      left -= chunk.length;
++    }
++    return out;
++  }
++
++  static Future<Map<String, _ArchiveEntry>> _readDirectory(
++    RandomAccessFile handle,
++  ) async {
++    final length = await handle.length();
++    if (length < 22) throw const FormatException('Not a notes backup');
++    final tailSize = length < 0xFFFF + 22 ? length : 0xFFFF + 22;
++    await handle.setPosition(length - tailSize);
++    final tail = await handle.read(tailSize);
++    var end = -1;
++    for (var at = tail.length - 22; at >= 0; at--) {
++      if (_readU32(tail, at) == 0x06054b50) {
++        end = at;
++        break;
++      }
++    }
++    if (end < 0) throw const FormatException('Not a notes backup');
++    final count = _readU16(tail, end + 10);
++    final size = _readU32(tail, end + 12);
++    final offset = _readU32(tail, end + 16);
++    if (offset + size > length) {
++      throw const FormatException('This backup file is damaged.');
++    }
++    await handle.setPosition(offset);
++    final directory = await handle.read(size);
++    final entries = <String, _ArchiveEntry>{};
++    var at = 0;
++    for (var i = 0; i < count; i++) {
++      if (at + 46 > directory.length || _readU32(directory, at) != 0x02014b50) {
++        throw const FormatException('This backup file is damaged.');
++      }
++      final method = _readU16(directory, at + 10);
++      final crc = _readU32(directory, at + 16);
++      final compressed = _readU32(directory, at + 20);
++      final plain = _readU32(directory, at + 24);
++      final nameLength = _readU16(directory, at + 28);
++      final extraLength = _readU16(directory, at + 30);
++      final commentLength = _readU16(directory, at + 32);
++      final localOffset = _readU32(directory, at + 42);
++      final nameStart = at + 46;
++      if (nameStart + nameLength > directory.length) {
++        throw const FormatException('This backup file is damaged.');
++      }
++      final name = utf8.decode(
++        directory.sublist(nameStart, nameStart + nameLength),
++        allowMalformed: true,
++      );
++      at = nameStart + nameLength + extraLength + commentLength;
++      if (name.endsWith('/')) continue; // a folder, not a file
++      entries[name] = _ArchiveEntry(
++        name: name,
++        crc: crc,
++        size: plain,
++        offset: localOffset,
++        method: method,
++        compressed: compressed,
++      );
++    }
++    return entries;
++  }
++}
++
++/// A backup could not be written or read, with a line that can be shown as is.
++class BackupArchiveException implements Exception {
++  const BackupArchiveException(this.message);
++
++  final String message;
++
++  @override
++  String toString() => message;
++}
++
++class _ArchiveEntry {
++  const _ArchiveEntry({
++    required this.name,
++    required this.crc,
++    required this.size,
++    required this.offset,
++    this.method = 0,
++    int? compressed,
++  }) : compressed = compressed ?? size;
++
++  final String name;
++  final int crc;
++  final int size;
++  final int offset;
++
++  /// 0 is stored, 8 is deflate.
++  final int method;
++  final int compressed;
++}
++
++class _Crc32 {
++  static final Uint32List _table = _buildTable();
++
++  int _value = 0xFFFFFFFF;
++
++  void add(List<int> bytes) {
++    var crc = _value;
++    for (final byte in bytes) {
++      crc = _table[(crc ^ byte) & 0xFF] ^ (crc >> 8);
++    }
++    _value = crc;
++  }
++
++  int get value => (_value ^ 0xFFFFFFFF) & 0xFFFFFFFF;
++
++  static Uint32List _buildTable() {
++    final table = Uint32List(256);
++    for (var i = 0; i < 256; i++) {
++      var value = i;
++      for (var bit = 0; bit < 8; bit++) {
++        value = (value & 1) == 1 ? 0xEDB88320 ^ (value >> 1) : value >> 1;
++      }
++      table[i] = value;
++    }
++    return table;
++  }
++}
++
++(int, int) _dosStamp(DateTime date) {
++  final time = (date.hour << 11) | (date.minute << 5) | (date.second ~/ 2);
++  final day = ((date.year - 1980) << 9) | (date.month << 5) | date.day;
++  return (time & 0xFFFF, day & 0xFFFF);
++}
++
++List<int> _u16(int value) => <int>[value & 0xFF, (value >> 8) & 0xFF];
++
++List<int> _u32(int value) => <int>[
++      value & 0xFF,
++      (value >> 8) & 0xFF,
++      (value >> 16) & 0xFF,
++      (value >> 24) & 0xFF,
++    ];
++
++int _readU16(List<int> bytes, int at) => bytes[at] | (bytes[at + 1] << 8);
++
++int _readU32(List<int> bytes, int at) =>
++    bytes[at] |
++    (bytes[at + 1] << 8) |
++    (bytes[at + 2] << 16) |
++    (bytes[at + 3] << 24);
+diff --git a/lib/services/backup_service.dart b/lib/services/backup_service.dart
+index e4be70b..c08c957 100644
+--- a/lib/services/backup_service.dart
++++ b/lib/services/backup_service.dart
+@@ -1,61 +1,427 @@
+ import 'dart:convert';
+ import 'dart:io';
+ 
++import 'package:flutter/foundation.dart';
+ import 'package:flutter_file_dialog/flutter_file_dialog.dart';
++import 'package:path_provider/path_provider.dart';
+ 
++import '../data/recordings_repository.dart';
+ import '../models/note.dart';
+ import '../models/notes_document.dart';
++import '../models/recording.dart';
++import 'backup_archive.dart';
++
++/// How far a backup or a restore has got, for the line under the progress bar.
++@immutable
++class BackupProgress {
++  const BackupProgress({
++    required this.label,
++    this.done = 0,
++    this.total = 0,
++    this.bytes = 0,
++  });
++
++  /// What is happening: "Packing voice clips", "Unpacking voice clips".
++  final String label;
++
++  /// Clips handled so far, and how many there are.
++  final int done;
++  final int total;
++
++  /// How much audio has been written so far.
++  final int bytes;
++
++  /// 0 to 1, or null when the work cannot say how long it is (one file, or
++  /// nothing to count yet).
++  double? get fraction =>
++      total <= 0 ? null : (done / total).clamp(0.0, 1.0);
++
++  String get detail {
++    if (total <= 0) return label;
++    final size = bytes > 0 ? ' · ${describeBytes(bytes)}' : '';
++    return '$label $done of $total$size';
++  }
++}
++
++/// What a finished backup wrote.
++class BackupPack {
++  const BackupPack({
++    required this.file,
++    required this.bytes,
++    required this.clips,
++    required this.missingClips,
++  });
++
++  final File file;
++  final int bytes;
++
++  /// Clips that went into the file.
++  final int clips;
++
++  /// Clips listed in the notes whose audio is not on this phone any more.
++  final int missingClips;
++}
+ 
+ class BackupResult {
+-  const BackupResult._({this.fileName, this.cancelled = false});
++  const BackupResult._({
++    this.fileName,
++    this.cancelled = false,
++    this.clips = 0,
++    this.missingClips = 0,
++    this.bytes = 0,
++  });
+ 
+   const BackupResult.cancelled() : this._(cancelled: true);
+-  const BackupResult.saved(String name) : this._(fileName: name);
++
++  const BackupResult.saved(
++    String name, {
++    int clips = 0,
++    int missingClips = 0,
++    int bytes = 0,
++  }) : this._(
++          fileName: name,
++          clips: clips,
++          missingClips: missingClips,
++          bytes: bytes,
++        );
+ 
+   final String? fileName;
+   final bool cancelled;
++  final int clips;
++  final int missingClips;
++  final int bytes;
++}
++
++/// What a backup file held.
++class BackupRestore {
++  const BackupRestore({
++    required this.document,
++    this.recordings = const <Recording>[],
++    this.audioFiles = 0,
++    this.skippedAudio = 0,
++    this.legacy = false,
++  });
++
++  final NotesDocument document;
++
++  /// The clips the file carried, already unpacked onto this phone.
++  final List<Recording> recordings;
++
++  /// Clips written to the audio folder by this restore.
++  final int audioFiles;
++
++  /// Clips the file mentioned that could not be unpacked.
++  final int skippedAudio;
++
++  /// An old JSON backup: notes only, no audio in it.
++  final bool legacy;
+ }
+ 
+ /// Backup and restore through the Android system file dialogs (SAF), so the
+-/// JSON lands wherever he chooses, usually Downloads, and can be read back.
++/// file lands wherever he chooses, usually Downloads, and can be read back.
++///
++/// A backup is one ZIP: `manifest.json` with the notes, collections and
++/// settings, and `audio/` with every voice clip those notes point at. It is
++/// packed into the app's own temp folder first and then copied to the chosen
++/// place, so a big backup never has to be held in memory.
+ class BackupService {
+-  const BackupService();
++  const BackupService({this.recordings});
++
++  /// Where the audio lives. Left null in the app, where it is the real folder
++  /// beside the notes; a test passes a repository pointed at a temp folder.
++  final RecordingsRepository? recordings;
++
++  static const String manifestName = 'manifest.json';
++  static const String audioFolder = 'audio';
++
++  /// One ZIP cannot describe more than 4 GB, and the phone has to have the
++  /// room to hold the packed copy before it is handed to the picker.
++  static const int maxAudioBytes = 1500 * 1024 * 1024;
++
++  static const List<String> _zipMimeTypes = <String>[
++    'application/zip',
++    'application/octet-stream',
++  ];
+ 
+-  static const List<String> _jsonMimeTypes = <String>[
++  static const List<String> _pickMimeTypes = <String>[
++    'application/zip',
+     'application/json',
+     'text/plain',
++    'application/octet-stream',
+   ];
+ 
+-  /// Writes the whole document: notes, the collections they sit in, and the
+-  /// preferences. The shape keeps `notes` as a plain list, so a backup taken
+-  /// here still restores in the older build, which only ever reads `notes`.
+-  Future<BackupResult> save(NotesDocument document) async {
+-    final payload =
+-        const JsonEncoder.withIndent('  ').convert(document.toJson());
+-    final fileName = 'voice-notes-${_dateStamp(DateTime.now())}.json';
+-    final path = await FlutterFileDialog.saveFile(
+-      params: SaveFileDialogParams(
+-        data: utf8.encode(payload),
+-        fileName: fileName,
+-        mimeTypesFilter: _jsonMimeTypes,
+-      ),
+-    );
++  RecordingsRepository get _audio => recordings ?? FileRecordingsRepository();
++
++  /// Packs the notes and the audio into a ZIP in the app's temp folder and
++  /// hands it to the save dialog. Nothing is kept in memory whole: the clips
++  /// are copied one at a time.
++  Future<BackupResult> save(
++    NotesDocument document, {
++    List<Recording> recordings = const <Recording>[],
++    void Function(BackupProgress progress)? onProgress,
++  }) async {
++    final stamp = _dateStamp(DateTime.now());
++    final fileName = 'voice-notes-$stamp.zip';
++    final directory = await getTemporaryDirectory();
++    final temp = File('${directory.path}/$fileName');
++    final BackupPack pack;
++    try {
++      pack = await writeArchive(
++        document: document,
++        recordings: recordings,
++        target: temp,
++        onProgress: onProgress,
++      );
++    } on FileSystemException catch (error) {
++      await _deleteQuietly(temp);
++      throw BackupArchiveException(
++        'The backup could not be written on this phone: '
++        '${error.osError?.message ?? error.message}. Check there is room in storage.',
++      );
++    } catch (_) {
++      await _deleteQuietly(temp);
++      rethrow;
++    }
++    String? path;
++    try {
++      path = await FlutterFileDialog.saveFile(
++        params: SaveFileDialogParams(
++          sourceFilePath: temp.path,
++          fileName: fileName,
++          mimeTypesFilter: _zipMimeTypes,
++        ),
++      );
++    } finally {
++      await _deleteQuietly(temp);
++    }
+     if (path == null) return const BackupResult.cancelled();
+-    return BackupResult.saved(fileName);
++    return BackupResult.saved(
++      fileName,
++      clips: pack.clips,
++      missingClips: pack.missingClips,
++      bytes: pack.bytes,
++    );
++  }
++
++  /// Packs [document] and the audio of [recordings] into [target]. A clip whose
++  /// file is not on the phone any more is left out and counted, instead of
++  /// failing the whole backup.
++  Future<BackupPack> writeArchive({
++    required NotesDocument document,
++    List<Recording> recordings = const <Recording>[],
++    required File target,
++    void Function(BackupProgress progress)? onProgress,
++  }) async {
++    final repository = _audio;
++    final packed = <Recording>[];
++    final sources = <String, File>{};
++    var missing = 0;
++    var total = 0;
++
++    onProgress?.call(const BackupProgress(label: 'Checking voice clips'));
++    for (final recording in recordings) {
++      final name = recording.fileName;
++      if (!_safeFileName(name)) {
++        missing++;
++        continue;
++      }
++      try {
++        final file = File(await repository.pathFor(name));
++        if (!await file.exists() || await file.length() == 0) {
++          missing++;
++          continue;
++        }
++        total += await file.length();
++        sources[name] = file;
++        packed.add(recording);
++      } catch (error) {
++        debugPrint('Could not read the audio of ${recording.id}: $error');
++        missing++;
++      }
++    }
++    if (total > maxAudioBytes) {
++      throw BackupArchiveException(
++        'The voice clips add up to ${describeBytes(total)}, more than one backup '
++        'can hold comfortably. Delete a few long clips, or back up the notes only.',
++      );
++    }
++
++    final writer = await BackupArchiveWriter.open(target);
++    var failed = false;
++    try {
++      await writer.addBytes(
++        manifestName,
++        utf8.encode(_manifest(document, packed)),
++      );
++      var done = 0;
++      var bytes = 0;
++      onProgress?.call(
++        BackupProgress(label: 'Packing voice clips', done: 0, total: packed.length),
++      );
++      for (final recording in packed) {
++        final file = sources[recording.fileName]!;
++        await writer.addFile('$audioFolder/${recording.fileName}', file);
++        done++;
++        bytes += await file.length();
++        onProgress?.call(
++          BackupProgress(
++            label: 'Packing voice clips',
++            done: done,
++            total: packed.length,
++            bytes: bytes,
++          ),
++        );
++      }
++      await writer.close();
++    } catch (_) {
++      failed = true;
++      rethrow;
++    } finally {
++      if (failed) {
++        try {
++          await writer.close();
++        } catch (_) {}
++        await _deleteQuietly(target);
++      }
++    }
++    return BackupPack(
++      file: target,
++      bytes: await target.length(),
++      clips: packed.length,
++      missingClips: missing,
++    );
+   }
+ 
+   /// Returns null when he cancels. Throws [FormatException] when the file is
+   /// not a notes backup.
+-  Future<NotesDocument?> pickBackup() async {
++  Future<BackupRestore?> pickBackup({
++    void Function(BackupProgress progress)? onProgress,
++  }) async {
+     final path = await FlutterFileDialog.pickFile(
+       params: const OpenFileDialogParams(
+-        mimeTypesFilter: _jsonMimeTypes,
++        mimeTypesFilter: _pickMimeTypes,
+         localOnly: false,
+       ),
+     );
+     if (path == null) return null;
+-    final raw = await File(path).readAsString();
+-    return decodeBackup(raw);
++    return readArchive(File(path), onProgress: onProgress);
++  }
++
++  /// Reads a backup: a ZIP with the audio, or the JSON file the builds before
++  /// 1.0.20 wrote. Throws [FormatException] when it is neither.
++  Future<BackupRestore> readArchive(
++    File file, {
++    void Function(BackupProgress progress)? onProgress,
++  }) async {
++    if (!await file.exists()) {
++      throw const FormatException('That file is not on this phone any more.');
++    }
++    if (!BackupArchive.looksLikeZip(await _readHead(file, 4))) {
++      return BackupRestore(
++        document: decodeBackup(_stripByteOrderMark(await file.readAsString())),
++        legacy: true,
++      );
++    }
++
++    final archive = await BackupArchive.open(file);
++    try {
++      if (!archive.has(manifestName)) {
++        throw const FormatException('Not a notes backup');
++      }
++      final decoded = jsonDecode(
++        utf8.decode(await archive.readBytes(manifestName), allowMalformed: true),
++      );
++      if (decoded is! Map) throw const FormatException('Not a notes backup');
++      final manifest = decoded.cast<String, dynamic>();
++      final document = NotesDocument.fromJson(manifest);
++      final index = manifest['recordings'] is Map
++          ? RecordingsIndex.fromJson(
++              (manifest['recordings'] as Map).cast<String, dynamic>(),
++            )
++          : const RecordingsIndex();
++
++      final repository = _audio;
++      final restored = <Recording>[];
++      var unpacked = 0;
++      var skipped = 0;
++      var bytes = 0;
++      var done = 0;
++      onProgress?.call(
++        BackupProgress(
++          label: 'Unpacking voice clips',
++          done: 0,
++          total: index.recordings.length,
++        ),
++      );
++      for (final recording in index.recordings) {
++        done++;
++        if (!_safeFileName(recording.fileName) ||
++            !archive.has('$audioFolder/${recording.fileName}')) {
++          skipped++;
++        } else {
++          try {
++            final target = File(await repository.pathFor(recording.fileName));
++            final there = await target.exists() && await target.length() > 0;
++            if (!there) {
++              await target.parent.create(recursive: true);
++              await archive.extractTo('$audioFolder/${recording.fileName}', target);
++              unpacked++;
++              bytes += await target.length();
++            }
++            restored.add(recording);
++          } catch (error) {
++            debugPrint('Could not unpack ${recording.fileName}: $error');
++            skipped++;
++          }
++        }
++        onProgress?.call(
++          BackupProgress(
++            label: 'Unpacking voice clips',
++            done: done,
++            total: index.recordings.length,
++            bytes: bytes,
++          ),
++        );
++      }
++      return BackupRestore(
++        document: document,
++        recordings: restored,
++        audioFiles: unpacked,
++        skippedAudio: skipped,
++      );
++    } finally {
++      await archive.close();
++    }
++  }
++
++  /// The manifest is the JSON backup this app has always written, plus the
++  /// recordings index, so the notes in it read back with the same code.
++  static String _manifest(NotesDocument document, List<Recording> packed) {
++    final json = <String, dynamic>{
++      ...document.toJson(),
++      'format': 'voice-notes-backup',
++      'backupVersion': 3,
++      'created': DateTime.now().millisecondsSinceEpoch,
++      'recordings': RecordingsIndex(recordings: packed).toJson(),
++    };
++    return const JsonEncoder.withIndent('  ').convert(json);
++  }
++
++  static Future<List<int>> _readHead(File file, int count) async {
++    final handle = await file.open();
++    try {
++      return await handle.read(count);
++    } finally {
++      await handle.close();
++    }
++  }
++
++  static Future<void> _deleteQuietly(File file) async {
++    try {
++      if (await file.exists()) await file.delete();
++    } catch (error) {
++      debugPrint('Could not delete ${file.path}: $error');
++    }
+   }
+ 
+   static String _dateStamp(DateTime date) {
+@@ -64,11 +430,36 @@ class BackupService {
+   }
+ }
+ 
++/// A name that can be used inside the archive and on disk: no folders, no
++/// `..`, nothing that could write outside the audio folder.
++bool _safeFileName(String name) =>
++    name.isNotEmpty &&
++    !name.contains('/') &&
++    !name.contains('\\') &&
++    name != '.' &&
++    name != '..' &&
++    !name.startsWith('.');
++
++String _stripByteOrderMark(String raw) =>
++    raw.startsWith('\uFEFF') ? raw.substring(1) : raw;
++
++/// Bytes as a person reads them, for the progress line and the messages.
++String describeBytes(int bytes) {
++  if (bytes < 1024) return '$bytes B';
++  if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
++  if (bytes < 1024 * 1024 * 1024) {
++    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
++  }
++  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
++}
++
+ /// Reads every backup shape the app has ever written, and the web version's
+ /// export:
+ ///   * a plain array of notes (the web app),
+ ///   * `{ "notes": [...] }` (this app, version 1),
+-///   * `{ "version": 2, "notes": [...], "collections": [...], "settings": {} }`.
++///   * `{ "version": 2, "notes": [...], "collections": [...], "settings": {} }`,
++///   * the `manifest.json` inside a 1.0.20 ZIP, which is the same object plus
++///     a `recordings` list.
+ NotesDocument decodeBackup(String raw) {
+   final decoded = jsonDecode(raw);
+   if (decoded is List) {
+diff --git a/lib/state/notes_controller.dart b/lib/state/notes_controller.dart
+index 48ad516..08387f2 100644
+--- a/lib/state/notes_controller.dart
++++ b/lib/state/notes_controller.dart
+@@ -399,6 +399,32 @@ class NotesController extends ChangeNotifier {
+     return addedNotes.length;
+   }
+ 
++  /// The recordings index as it is on disk, so a backup can pack it with the
++  /// notes.
++  RecordingsIndex get recordingsIndex =>
++      RecordingsIndex(recordings: _recordings);
++
++  /// Adds the clips a restore brought back. A clip is kept only when its note
++  /// is here, and a clip already in the index (or a file already listed) is
++  /// skipped, so restoring the same file twice does not double the rows.
++  Future<int> importRecordings(Iterable<Recording> incoming) async {
++    final knownIds = _recordings.map((r) => r.id).toSet();
++    final knownFiles = _recordings.map((r) => r.fileName).toSet();
++    final noteIds = _notes.map((n) => n.id).toSet();
++    final added = <Recording>[];
++    for (final recording in incoming) {
++      if (!noteIds.contains(recording.noteId)) continue;
++      if (!knownIds.add(recording.id)) continue;
++      if (!knownFiles.add(recording.fileName)) continue;
++      added.add(recording);
++    }
++    if (added.isEmpty) return 0;
++    _recordings = <Recording>[..._recordings, ...added];
++    notifyListeners();
++    await recordingsRepository.save(RecordingsIndex(recordings: _recordings));
++    return added.length;
++  }
++
+   void setLocale(String localeId) {
+     if (_settings.localeId == localeId) return;
+     _settings = _settings.copyWith(localeId: localeId);
+diff --git a/lib/widgets/settings_sheet.dart b/lib/widgets/settings_sheet.dart
+index c4b5001..6be9da5 100644
+--- a/lib/widgets/settings_sheet.dart
++++ b/lib/widgets/settings_sheet.dart
+@@ -88,7 +88,7 @@ class SettingsSheet extends StatelessWidget {
+               _ActionRow(
+                 icon: Icons.upload_file_rounded,
+                 title: 'Back up to a file',
+-                subtitle: 'JSON with your notes and collections. Audio stays on this phone.',
++                subtitle: 'One file with your notes, collections and voice clips (.zip).',
+                 onTap: () {
+                   Navigator.of(context).pop();
+                   onBackup();
+@@ -97,7 +97,7 @@ class SettingsSheet extends StatelessWidget {
+               _ActionRow(
+                 icon: Icons.file_open_rounded,
+                 title: 'Restore from a file',
+-                subtitle: 'Adds notes and collections that are not here yet. Audio is not in the file.',
++                subtitle: 'Brings back notes, collections and voice clips. Older JSON backups still work.',
+                 onTap: () {
+                   Navigator.of(context).pop();
+                   onRestore();
+@@ -106,7 +106,7 @@ class SettingsSheet extends StatelessWidget {
+               const SizedBox(height: 20),
+               Container(height: 1, color: colors.line),
+               const SizedBox(height: 14),
+-              Text('Voice Notes 1.0.6 · Flutter', style: AppText.meta(colors)),
++              Text('Voice Notes 1.0.20 · Flutter', style: AppText.meta(colors)),
+               const SizedBox(height: 3),
+               Text(
+                 'Notes are stored on this phone, inside the app.',
+diff --git a/pubspec.yaml b/pubspec.yaml
+index b1ea10b..6f9c8fa 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: voicenotesflutter
+ description: "Voice Notes — dictate, write and keep notes on this device."
+ publish_to: 'none'
+-version: 1.0.19+20
++version: 1.0.20+21
+ 
+ environment:
+   sdk: ^3.14.2
+diff --git a/test/backup_audio_test.dart b/test/backup_audio_test.dart
+new file mode 100644
+index 0000000..0cf7f75
+--- /dev/null
++++ b/test/backup_audio_test.dart
+@@ -0,0 +1,348 @@
++import 'dart:convert';
++import 'dart:io';
++
++import 'package:flutter_test/flutter_test.dart';
++import 'package:voicenotesflutter/data/notes_store.dart';
++import 'package:voicenotesflutter/data/recordings_repository.dart';
++import 'package:voicenotesflutter/models/recording.dart';
++import 'package:voicenotesflutter/services/backup_archive.dart';
++import 'package:voicenotesflutter/services/backup_service.dart';
++import 'package:voicenotesflutter/state/notes_controller.dart';
++
++/// A backup has to carry the audio, not only the words: the clips are the part
++/// that cannot be typed again. These tests pack a real phone folder, read the
++/// file back into a second, empty one, and check the clip is there and playable.
++void main() {
++  late Directory root;
++
++  setUp(() async {
++    root = await Directory.systemTemp.createTemp('voice-notes-backup-');
++  });
++
++  tearDown(() async {
++    if (await root.exists()) await root.delete(recursive: true);
++  });
++
++  /// A phone's audio folder, pointed at a temp folder instead of the app's.
++  FileRecordingsRepository phone(String name) {
++    final directory = Directory('${root.path}/$name');
++    return FileRecordingsRepository(directory: () async => directory);
++  }
++
++  Future<NotesController> phoneController(String name) async {
++    final controller = NotesController(
++      store: MemoryNotesStore(),
++      recordings: phone(name),
++    );
++    await controller.load();
++    return controller;
++  }
++
++  /// Writes real bytes into the audio folder and puts the clip in the index,
++  /// the way the Record button does.
++  Future<Recording> addClip(
++    NotesController controller, {
++    required String noteId,
++    required String fileName,
++    required List<int> bytes,
++    String? id,
++    RecordingSource source = RecordingSource.standalone,
++  }) async {
++    final path = await controller.newRecordingPath(fileName);
++    await File(path).writeAsBytes(bytes, flush: true);
++    final recording = Recording(
++      id: id ?? 'r-$fileName',
++      noteId: noteId,
++      fileName: fileName,
++      durationMs: 4200,
++      created: DateTime(2026, 12, 11, 8),
++      source: source,
++    );
++    await controller.addRecording(recording);
++    return recording;
++  }
++
++  /// A few kilobytes that compress badly on purpose, so a broken copy shows.
++  List<int> clipBytes(int length) =>
++      List<int>.generate(length, (i) => (i * 37 + 11) % 251);
++
++  group('backup file', () {
++    test('carries the notes and the audio in one file', () async {
++      final controller = await phoneController('phone');
++      addTearDown(controller.dispose);
++      final note = controller.createNote();
++      controller.editNote(note.id, title: 'With a clip', body: 'text');
++      final bytes = clipBytes(4096);
++      await addClip(controller, noteId: note.id, fileName: 'r1.m4a', bytes: bytes);
++      await controller.flush();
++
++      final target = File('${root.path}/backup.zip');
++      final progress = <BackupProgress>[];
++      final pack = await BackupService(recordings: phone('phone')).writeArchive(
++        document: controller.document,
++        recordings: controller.recordings,
++        target: target,
++        onProgress: progress.add,
++      );
++
++      expect(pack.clips, 1);
++      expect(pack.missingClips, 0);
++      expect(pack.bytes, greaterThan(bytes.length));
++      // The progress line has something to say, and it ends on the last clip.
++      expect(progress, isNotEmpty);
++      expect(progress.last.done, 1);
++      expect(progress.last.total, 1);
++      expect(progress.last.fraction, 1.0);
++
++      final archive = await BackupArchive.open(target);
++      addTearDown(archive.close);
++      expect(
++        archive.names,
++        containsAll(<String>['manifest.json', 'audio/r1.m4a']),
++      );
++
++      final manifest = jsonDecode(
++        utf8.decode(await archive.readBytes('manifest.json')),
++      ) as Map<String, dynamic>;
++      expect(manifest['format'], 'voice-notes-backup');
++      expect(manifest['notes'], hasLength(1));
++      expect((manifest['recordings'] as Map)['recordings'], hasLength(1));
++      expect(await archive.readBytes('audio/r1.m4a'), bytes);
++    });
++
++    test('is a ZIP the phone can hand to any file manager', () async {
++      final controller = await phoneController('phone');
++      addTearDown(controller.dispose);
++      final note = controller.createNote();
++      await addClip(controller, noteId: note.id, fileName: 'r1.m4a', bytes: clipBytes(512));
++
++      final target = File('${root.path}/backup.zip');
++      await BackupService(recordings: phone('phone')).writeArchive(
++        document: controller.document,
++        recordings: controller.recordings,
++        target: target,
++      );
++
++      final head = await target.openRead(0, 4).first;
++      expect(BackupArchive.looksLikeZip(head), isTrue);
++      // A JSON file from an older build is not a ZIP, and must not be read as
++      // one.
++      expect(BackupArchive.looksLikeZip(utf8.encode('{"notes":[]}')), isFalse);
++    });
++
++    test('leaves out a clip whose file is gone, and says how many', () async {
++      final controller = await phoneController('phone');
++      addTearDown(controller.dispose);
++      final note = controller.createNote();
++      await addClip(controller, noteId: note.id, fileName: 'r1.m4a', bytes: clipBytes(256));
++      await controller.addRecording(
++        Recording(
++          id: 'r-gone',
++          noteId: note.id,
++          fileName: 'gone.m4a',
++          durationMs: 1000,
++          created: DateTime(2026, 12, 11, 9),
++        ),
++      );
++
++      final target = File('${root.path}/backup.zip');
++      final pack = await BackupService(recordings: phone('phone')).writeArchive(
++        document: controller.document,
++        recordings: controller.recordings,
++        target: target,
++      );
++
++      expect(pack.clips, 1);
++      expect(pack.missingClips, 1);
++      final archive = await BackupArchive.open(target);
++      addTearDown(archive.close);
++      expect(archive.has('audio/r1.m4a'), isTrue);
++      expect(archive.has('audio/gone.m4a'), isFalse);
++    });
++  });
++
++  group('restore', () {
++    test('puts the clips back, and they play again', () async {
++      final original = await phoneController('phone');
++      addTearDown(original.dispose);
++      final note = original.createNote();
++      original.editNote(note.id, title: 'With a clip', body: 'text');
++      final bytes = clipBytes(6000);
++      await addClip(original, noteId: note.id, fileName: 'r1.m4a', bytes: bytes);
++      await original.flush();
++
++      final target = File('${root.path}/backup.zip');
++      await BackupService(recordings: phone('phone')).writeArchive(
++        document: original.document,
++        recordings: original.recordings,
++        target: target,
++      );
++
++      // A fresh install: nothing on it yet.
++      final restoredPhone = phone('restored');
++      final backup = await BackupService(recordings: restoredPhone).readArchive(target);
++      expect(backup.legacy, isFalse);
++      expect(backup.audioFiles, 1);
++      expect(backup.skippedAudio, 0);
++      expect(backup.document.notes.single.title, 'With a clip');
++      expect(backup.recordings.single.fileName, 'r1.m4a');
++
++      final fresh = NotesController(
++        store: MemoryNotesStore(),
++        recordings: restoredPhone,
++      );
++      addTearDown(fresh.dispose);
++      await fresh.load();
++      expect(fresh.importDocument(backup.document), 1);
++      expect(await fresh.importRecordings(backup.recordings), 1);
++
++      final clip = fresh.latestRecordingFor(note.id);
++      expect(clip, isNotNull);
++      expect(clip!.fileName, 'r1.m4a');
++      expect(clip.isStandalone, isTrue);
++      // No "audio is missing" line on the row: the file is back.
++      expect(await fresh.fileProblem(clip), isNull);
++      expect(
++        await File(await restoredPhone.pathFor('r1.m4a')).readAsBytes(),
++        bytes,
++      );
++      // The index on disk knows the clip, so a restart keeps it.
++      expect((await restoredPhone.load()).recordings.single.id, clip.id);
++    });
++
++    test('restoring the same file twice does not double the clips', () async {
++      final original = await phoneController('phone');
++      addTearDown(original.dispose);
++      final note = original.createNote();
++      await addClip(original, noteId: note.id, fileName: 'r1.m4a', bytes: clipBytes(300));
++
++      final target = File('${root.path}/backup.zip');
++      await BackupService(recordings: phone('phone')).writeArchive(
++        document: original.document,
++        recordings: original.recordings,
++        target: target,
++      );
++
++      final restoredPhone = phone('restored');
++      final service = BackupService(recordings: restoredPhone);
++      final fresh = NotesController(
++        store: MemoryNotesStore(),
++        recordings: restoredPhone,
++      );
++      addTearDown(fresh.dispose);
++      await fresh.load();
++
++      final first = await service.readArchive(target);
++      expect(fresh.importDocument(first.document), 1);
++      expect(await fresh.importRecordings(first.recordings), 1);
++
++      final second = await service.readArchive(target);
++      expect(fresh.importDocument(second.document), 0);
++      expect(await fresh.importRecordings(second.recordings), 0);
++      expect(fresh.recordings, hasLength(1));
++    });
++
++    test('a clip whose note is not here is not restored', () async {
++      final controller = await phoneController('phone');
++      addTearDown(controller.dispose);
++      await controller.load();
++
++      final landed = await controller.importRecordings(<Recording>[
++        Recording(
++          id: 'r-orphan',
++          noteId: 'a-note-from-another-phone',
++          fileName: 'r-orphan.m4a',
++          durationMs: 1000,
++          created: DateTime(2026, 12, 11, 9),
++        ),
++      ]);
++      expect(landed, 0);
++      expect(controller.recordings, isEmpty);
++    });
++  });
++
++  group('older backups', () {
++    test('a JSON backup from 1.0.19 still restores, notes only', () async {
++      final legacy = File('${root.path}/voice-notes-2026-12-09.json');
++      await legacy.writeAsString(jsonEncode(<String, dynamic>{
++        'version': 2,
++        'notes': <Map<String, dynamic>>[
++          <String, dynamic>{
++            'id': 'n-old',
++            'title': 'Old note',
++            'body': 'from the old backup',
++            'pin': 0,
++            'created': 1765000000000,
++            'updated': 1765000000000,
++          },
++        ],
++        'collections': <Map<String, dynamic>>[
++          <String, dynamic>{'id': 'c-old', 'name': 'Work', 'created': 1765000000000},
++        ],
++        'settings': <String, dynamic>{'localeId': 'ar-EG', 'themeMode': 'dark'},
++      }));
++
++      final service = BackupService(recordings: phone('restored'));
++      final backup = await service.readArchive(legacy);
++
++      expect(backup.legacy, isTrue);
++      expect(backup.recordings, isEmpty);
++      expect(backup.audioFiles, 0);
++      expect(backup.document.notes.single.body, 'from the old backup');
++      expect(backup.document.collections.single.name, 'Work');
++      expect(backup.document.settings.localeId, 'ar-EG');
++
++      final controller = NotesController(
++        store: MemoryNotesStore(),
++        recordings: phone('restored'),
++      );
++      addTearDown(controller.dispose);
++      await controller.load();
++      expect(controller.importDocument(backup.document), 1);
++      expect(await controller.importRecordings(backup.recordings), 0);
++      expect(controller.notes.single.id, 'n-old');
++    });
++
++    test('the web app export (a plain array) still reads', () async {
++      final legacy = File('${root.path}/notes.json');
++      await legacy.writeAsString(
++        '\uFEFF${jsonEncode(<Map<String, dynamic>>[
++          <String, dynamic>{
++            'id': 'n-web',
++            'title': 'From the web app',
++            'body': 'still here',
++            'pin': 1,
++            'created': 1765000000000,
++            'updated': 1765000000000,
++          },
++        ])}',
++      );
++
++      final backup = await BackupService(recordings: phone('restored')).readArchive(legacy);
++      expect(backup.legacy, isTrue);
++      expect(backup.document.notes.single.pinned, isTrue);
++      expect(backup.document.notes.single.body, 'still here');
++    });
++
++    test('a ZIP that is not a notes backup is refused', () async {
++      final other = File('${root.path}/holiday-photos.zip');
++      final writer = await BackupArchiveWriter.open(other);
++      await writer.addBytes('readme.txt', utf8.encode('not notes'));
++      await writer.close();
++
++      await expectLater(
++        BackupService(recordings: phone('restored')).readArchive(other),
++        throwsFormatException,
++      );
++    });
++
++    test('a file that is neither JSON nor a ZIP is refused', () async {
++      final junk = File('${root.path}/notes.txt');
++      await junk.writeAsString('just some text');
++      await expectLater(
++        BackupService(recordings: phone('restored')).readArchive(junk),
++        throwsFormatException,
++      );
++    });
++  });
++}
+diff --git a/test/backup_ui_test.dart b/test/backup_ui_test.dart
+new file mode 100644
+index 0000000..6958118
+--- /dev/null
++++ b/test/backup_ui_test.dart
+@@ -0,0 +1,272 @@
++import 'dart:async';
++
++import 'package:flutter_test/flutter_test.dart';
++import 'package:material_ui/material_ui.dart';
++import 'package:speech_to_text/speech_recognition_result.dart';
++import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
++import 'package:voicenotesflutter/data/notes_store.dart';
++import 'package:voicenotesflutter/data/recordings_repository.dart';
++import 'package:voicenotesflutter/models/note.dart';
++import 'package:voicenotesflutter/models/notes_document.dart';
++import 'package:voicenotesflutter/models/recording.dart';
++import 'package:voicenotesflutter/screens/notes_page.dart';
++import 'package:voicenotesflutter/services/backup_service.dart';
++import 'package:voicenotesflutter/services/speech_service.dart';
++import 'package:voicenotesflutter/state/notes_controller.dart';
++import 'package:voicenotesflutter/theme/app_theme.dart';
++
++class FakeSpeech extends SpeechService {
++  @override
++  Future<bool> ensureReady() async => true;
++
++  @override
++  Future<List<LocaleName>> availableLocales() async => const <LocaleName>[];
++
++  @override
++  Future<bool> startListening({
++    required String localeId,
++    required void Function(SpeechRecognitionResult result) onResult,
++    required void Function(SpeechProblem problem) onProblem,
++    void Function(double level)? onLevel,
++    void Function(String status)? onStatus,
++  }) async =>
++      false;
++
++  @override
++  Future<void> stop() async {}
++
++  @override
++  Future<void> cancel() async {}
++}
++
++/// Stands in for the system file dialogs: the packing and unpacking work is
++/// covered in backup_audio_test.dart, this is about what the screen shows.
++class FakeBackupService extends BackupService {
++  FakeBackupService({this.onSave, this.onPick});
++
++  final Future<BackupResult> Function(
++    NotesDocument document,
++    List<Recording> recordings,
++    void Function(BackupProgress progress) report,
++  )? onSave;
++
++  final Future<BackupRestore?> Function(
++    void Function(BackupProgress progress) report,
++  )? onPick;
++
++  @override
++  Future<BackupResult> save(
++    NotesDocument document, {
++    List<Recording> recordings = const <Recording>[],
++    void Function(BackupProgress progress)? onProgress,
++  }) {
++    final save = onSave;
++    if (save == null) return super.save(document, recordings: recordings, onProgress: onProgress);
++    return save(document, recordings, onProgress ?? (BackupProgress _) {});
++  }
++
++  @override
++  Future<BackupRestore?> pickBackup({
++    void Function(BackupProgress progress)? onProgress,
++  }) {
++    final pick = onPick;
++    if (pick == null) return super.pickBackup(onProgress: onProgress);
++    return pick(onProgress ?? (BackupProgress _) {});
++  }
++}
++
++Future<NotesController> pumpPage(
++  WidgetTester tester,
++  BackupService backupService, {
++  List<Note> seed = const <Note>[],
++}) async {
++  final controller = NotesController(
++    store: MemoryNotesStore(),
++    recordings: MemoryRecordingsRepository(),
++  );
++  await controller.load();
++  if (seed.isNotEmpty) {
++    controller.importNotes(seed);
++    await controller.flush();
++  }
++  await tester.pumpWidget(
++    MaterialApp(
++      theme: AppTheme.light(),
++      darkTheme: AppTheme.dark(),
++      home: NotesPage(
++        controller: controller,
++        backupService: backupService,
++        speechService: FakeSpeech(),
++      ),
++    ),
++  );
++  await tester.pumpAndSettle();
++  return controller;
++}
++
++Future<void> openSettings(WidgetTester tester) async {
++  await tester.tap(find.byKey(const ValueKey<String>('open-settings')));
++  await tester.pumpAndSettle();
++}
++
++void main() {
++  setUp(() {
++    final binding = TestWidgetsFlutterBinding.ensureInitialized();
++    binding.platformDispatcher.implicitView!.physicalSize = const Size(1080, 2340);
++    binding.platformDispatcher.implicitView!.devicePixelRatio = 2.625;
++  });
++
++  testWidgets('a backup shows what it is doing, then what the file holds',
++      (tester) async {
++    final gate = Completer<void>();
++    var recorded = 0;
++    final service = FakeBackupService(
++      onSave: (document, recordings, report) async {
++        recorded = recordings.length;
++        report(const BackupProgress(
++          label: 'Packing voice clips',
++          done: 1,
++          total: 2,
++          bytes: 1024,
++        ));
++        await gate.future;
++        return const BackupResult.saved(
++          'voice-notes-2026-12-11.zip',
++          clips: 2,
++          bytes: 3 * 1024 * 1024,
++        );
++      },
++    );
++    final controller = await pumpPage(tester, service);
++    addTearDown(controller.dispose);
++
++    await openSettings(tester);
++    await tester.tap(find.text('Back up to a file'));
++    await tester.pump();
++    await tester.pump();
++
++    // While the clips are being packed the sheet says so, and it cannot be
++    // dismissed out from under the work.
++    expect(find.text('Backing up'), findsOneWidget);
++    expect(find.text('Packing voice clips 1 of 2 · 1 KB'), findsOneWidget);
++
++    gate.complete();
++    await tester.pumpAndSettle();
++
++    expect(find.text('Backing up'), findsNothing);
++    expect(
++      find.textContaining('Backup saved as voice-notes-2026-12-11.zip (3.0 MB)'),
++      findsOneWidget,
++    );
++    expect(find.textContaining('2 voice clips'), findsOneWidget);
++    // The clips on this phone were handed to the backup, not just the notes.
++    expect(recorded, controller.recordings.length);
++  });
++
++  testWidgets('a clip left out of the backup is said out loud', (tester) async {
++    final service = FakeBackupService(
++      onSave: (document, recordings, report) async => const BackupResult.saved(
++        'voice-notes-2026-12-11.zip',
++        clips: 1,
++        missingClips: 1,
++        bytes: 2048,
++      ),
++    );
++    final controller = await pumpPage(tester, service);
++    addTearDown(controller.dispose);
++
++    await openSettings(tester);
++    await tester.tap(find.text('Back up to a file'));
++    await tester.pumpAndSettle();
++
++    expect(
++      find.textContaining('1 clip was left out: their audio is not on this phone.'),
++      findsOneWidget,
++    );
++  });
++
++  testWidgets('a restore brings the notes and the clips back', (tester) async {
++    final note = Note(
++      id: 'n1',
++      title: 'With a clip',
++      created: DateTime(2026, 12, 11, 8),
++      updated: DateTime(2026, 12, 11, 8),
++    );
++    final clip = Recording(
++      id: 'r1',
++      noteId: 'n1',
++      fileName: 'r1.m4a',
++      durationMs: 4200,
++      created: DateTime(2026, 12, 11, 8),
++      source: RecordingSource.standalone,
++    );
++    final service = FakeBackupService(
++      onPick: (report) async {
++        report(const BackupProgress(
++          label: 'Unpacking voice clips',
++          done: 1,
++          total: 1,
++          bytes: 4096,
++        ));
++        return BackupRestore(
++          document: NotesDocument(notes: <Note>[note]),
++          recordings: <Recording>[clip],
++          audioFiles: 1,
++        );
++      },
++    );
++    final controller = await pumpPage(tester, service);
++    addTearDown(controller.dispose);
++
++    await openSettings(tester);
++    await tester.tap(find.text('Restore from a file'));
++    await tester.pumpAndSettle();
++
++    expect(find.text('Restored 1 note and 1 voice clip'), findsOneWidget);
++    expect(controller.notes.single.id, 'n1');
++    expect(controller.latestRecordingFor('n1')?.fileName, 'r1.m4a');
++  });
++
++  testWidgets('an old JSON backup says it has no audio in it', (tester) async {
++    final service = FakeBackupService(
++      onPick: (report) async => BackupRestore(
++        document: NotesDocument(notes: <Note>[
++          Note(
++            id: 'n1',
++            title: 'Old note',
++            created: DateTime(2026, 12, 9, 8),
++            updated: DateTime(2026, 12, 9, 8),
++          ),
++        ]),
++        legacy: true,
++      ),
++    );
++    final controller = await pumpPage(tester, service);
++    addTearDown(controller.dispose);
++
++    await openSettings(tester);
++    await tester.tap(find.text('Restore from a file'));
++    await tester.pumpAndSettle();
++
++    expect(
++      find.textContaining('made before audio was kept in it'),
++      findsOneWidget,
++    );
++    expect(controller.notes.single.id, 'n1');
++    expect(controller.recordings, isEmpty);
++  });
++
++  testWidgets('a file that is not a backup is refused calmly', (tester) async {
++    final service = FakeBackupService(
++      onPick: (report) async => throw const FormatException('Not a notes backup'),
++    );
++    final controller = await pumpPage(tester, service);
++    addTearDown(controller.dispose);
++
++    await openSettings(tester);
++    await tester.tap(find.text('Restore from a file'));
++    await tester.pumpAndSettle();
++
++    expect(find.text('That file is not a notes backup'), findsOneWidget);
++  });
++}
