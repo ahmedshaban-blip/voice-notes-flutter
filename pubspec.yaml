@@ -1,7 +1,7 @@
 name: voicenotesflutter
 description: "Voice Notes — dictate, write and keep notes on this device."
 publish_to: 'none'
-version: 1.0.22+23
+version: 1.1.0+24
 
 environment:
   sdk: ^3.14.2
@@ -37,10 +37,20 @@ dev_dependencies:
   flutter_test:
     sdk: flutter
   flutter_lints: ^6.0.0
+  flutter_native_splash: ^2.4.8
 
 flutter:
   uses-material-design: true
+  generate: true
+  assets:
+    - assets/splash/
   fonts:
+    - family: IBMPlexMono
+      fonts:
+        - asset: assets/fonts/IBMPlexMono-Regular.ttf
+          weight: 400
+        - asset: assets/fonts/IBMPlexMono-Medium.ttf
+          weight: 500
     - family: IBMPlexArabic
       fonts:
         - asset: assets/fonts/IBMPlexSansArabic-Regular.ttf
@@ -57,3 +67,21 @@ flutter:
 # so the project builds with a stock Flutter install and no NDK.
 dependency_overrides:
   path_provider_android: 2.2.7
+
+# The native splash is the same surface as the app: same background colour and
+# the wordmark, so the first frame does not flash a different screen.
+flutter_native_splash:
+  color: "#E8E5DD"
+  color_dark: "#0F1010"
+  image: assets/splash/wordmark.png
+  image_dark: assets/splash/wordmark_dark.png
+  android: true
+  ios: false
+  web: false
+  android_12:
+    color: "#E8E5DD"
+    color_dark: "#0F1010"
+    image: assets/splash/wordmark_12.png
+    image_dark: assets/splash/wordmark_12_dark.png
+    icon_background_color: "#E8E5DD"
+    icon_background_color_dark: "#0F1010"
