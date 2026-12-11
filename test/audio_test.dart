@@ -15,6 +15,7 @@ import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_decode.dart';
+import 'package:voicenotesflutter/features/dictation/data/speech_problem.dart';
 
 class FakeRecorder extends AudioRecorderService {
   FakeRecorder({this.accepts = true});

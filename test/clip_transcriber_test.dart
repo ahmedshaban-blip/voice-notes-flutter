@@ -4,6 +4,7 @@ import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
 import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart';
 import 'package:voicenotesflutter/features/recordings/data/speaker_audio.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
+import 'package:voicenotesflutter/features/dictation/data/speech_problem.dart';
 
 /// Reading a recording is the part that fails on a real phone in the most
 /// confusing ways: a headset takes the sound, the clip does not play, the

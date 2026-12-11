@@ -10,6 +10,7 @@ import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.
 import 'package:voicenotesflutter/features/dictation/presentation/widgets/mic_button.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
+import 'package:voicenotesflutter/features/dictation/data/speech_problem.dart';
 
 /// Stands in for the Android recogniser: reports a partial result, then a
 /// final one, the way the plugin does.

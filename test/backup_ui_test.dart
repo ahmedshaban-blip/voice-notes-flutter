@@ -16,6 +16,7 @@ import 'package:voicenotesflutter/core/theme/app_theme.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import 'package:voicenotesflutter/features/dictation/data/speech_problem.dart';
 
 class FakeSpeech extends SpeechService {
   @override

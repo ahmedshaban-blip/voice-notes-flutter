@@ -24,6 +24,7 @@ import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/int
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/editor_dock.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/editor_clip_recorder.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/recorder_text.dart';
+import 'package:voicenotesflutter/features/dictation/data/speech_problem.dart';
 
 /// One note open for editing. Dictation inserts at the caret, so he can speak,
 /// fix a word by hand, and carry on speaking.
