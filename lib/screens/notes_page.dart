@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../services/audio_service.dart';
 import '../services/backup_service.dart';
-import '../services/file_transcription_service.dart';
+import '../services/clip_transcriber.dart';
 import '../services/speech_service.dart';
 import '../state/notes_controller.dart';
 import '../theme/app_theme.dart';
@@ -30,7 +30,7 @@ class NotesPage extends StatefulWidget {
   final SpeechService? speechService;
   final AudioRecorderService? recorder;
   final AudioPlayerService? player;
-  final FileTranscriptionService? transcriber;
+  final ClipTranscriber? transcriber;
   final BackupService backupService;
 
   @override

@@ -53,7 +53,8 @@ class _SilentPlayer extends AudioPlayerService {
   }
 
   @override
-  Future<String?> play() async => null;
+  Future<String?> play({Duration confirmWindow = const Duration(milliseconds: 2500)}) async =>
+      null;
 
   @override
   Future<void> stop() async {}

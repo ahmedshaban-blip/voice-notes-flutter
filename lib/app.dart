@@ -5,7 +5,7 @@ import 'package:flutter_localizations/flutter_localizations.dart'
 
 import 'screens/notes_page.dart';
 import 'services/audio_service.dart';
-import 'services/file_transcription_service.dart';
+import 'services/clip_transcriber.dart';
 import 'services/speech_service.dart';
 import 'state/notes_controller.dart';
 import 'theme/app_theme.dart';
@@ -24,7 +24,7 @@ class VoiceNotesApp extends StatelessWidget {
   final SpeechService? speechService;
   final AudioRecorderService? recorder;
   final AudioPlayerService? player;
-  final FileTranscriptionService? transcriber;
+  final ClipTranscriber? transcriber;
 
   @override
   Widget build(BuildContext context) {

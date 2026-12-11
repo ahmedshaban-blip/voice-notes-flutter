@@ -7,7 +7,7 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import '../models/note.dart';
 import '../models/recording.dart';
 import '../services/audio_service.dart';
-import '../services/file_transcription_service.dart';
+import '../services/clip_transcriber.dart';
 import '../services/speech_service.dart';
 import '../state/notes_controller.dart';
 import '../theme/app_theme.dart';
@@ -47,7 +47,7 @@ class NoteEditor extends StatefulWidget {
   /// Injected in tests; the app lets the editor build its own.
   final AudioRecorderService? recorder;
   final AudioPlayerService? player;
-  final FileTranscriptionService? transcriber;
+  final ClipTranscriber? transcriber;
 
   @override
   State<NoteEditor> createState() => _NoteEditorState();
@@ -65,14 +65,27 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   // which keeps the editor harmless in tests and on a phone with no mic.
   AudioRecorderService? _recorderInstance;
   AudioPlayerService? _playerInstance;
-  FileTranscriptionService? _transcriberInstance;
+  AudioPlayerService? _transcribePlayerInstance;
+  ClipTranscriber? _transcriberInstance;
 
   AudioRecorderService get _recorder =>
       _recorderInstance ??= widget.recorder ?? AudioRecorderService();
   AudioPlayerService get _player =>
       _playerInstance ??= widget.player ?? AudioPlayerService();
-  FileTranscriptionService get _transcriber =>
-      _transcriberInstance ??= widget.transcriber ?? FileTranscriptionService();
+
+  /// The player a transcribe uses. It is a player of its own because it must
+  /// ignore the audio focus the recogniser's service asks for when it opens the
+  /// microphone; the ordinary player keeps obeying it, so a phone call still
+  /// pauses a clip that is only being listened to by him.
+  AudioPlayerService get _transcribePlayer => _transcribePlayerInstance ??=
+      AudioPlayerService(
+        handleInterruptions: false,
+        handleAudioSessionActivation: false,
+      );
+
+  ClipTranscriber get _transcriber => _transcriberInstance ??=
+      widget.transcriber ??
+          ClipTranscriber(speech: widget.speech, player: _transcribePlayer);
 
   /// Every recording kept for this note, newest first, and which one the
   /// player holds.
@@ -209,6 +222,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     unawaited(widget.speech.cancel());
     unawaited(_recorderInstance?.release());
     unawaited(_playerInstance?.dispose());
+    unawaited(_transcribePlayerInstance?.dispose());
     _level.dispose();
     _title.dispose();
     _body.dispose();
@@ -479,16 +493,14 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
   /// Adds the words of a recording to the note and keeps the audio where it is.
   ///
-  /// The clip is handed to the phone's recogniser as a file. It is never played
-  /// out loud and the microphone is never opened: Android's recogniser takes
-  /// the audio session away from our own playback the moment it opens the mic,
-  /// which is why the old play-it-out-loud route went quiet after a fraction
-  /// of a second on his phone. Reading the file means headphones, Bluetooth,
-  /// silent mode and a noisy room make no difference.
+  /// The clip is played out loud through the phone's own speaker, at the top of
+  /// the media volume, and the recogniser hears it through the microphone: the
+  /// route dictation already uses, which works on this phone. No audio is handed
+  /// to the recogniser; it listens, exactly as it does when he speaks.
   ///
-  /// Nothing here deletes the recording, and nothing can leave the row
-  /// waiting: a watchdog armed before the first await always ends it with a
-  /// reason.
+  /// Nothing here deletes the recording, and nothing can leave the row waiting:
+  /// the transcriber always comes back with words or a reason, and a watchdog
+  /// armed before the first await ends the row even when it does not.
   Future<void> _transcribeClip(Recording recording) async {
     if (_audioBusy) return;
     final id = recording.id;
@@ -509,15 +521,17 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     // Armed before the first await, so nothing below (the file lookup, the
     // decode, the recogniser) can leave the row on "Working…" without a reason.
     _transcribeWatchdog?.cancel();
-    _transcribeWatchdog = Timer(
-      _transcribeBudget(recording),
-      () => _endTranscribe(
+    _transcribeWatchdog = Timer(_transcribeBudget(recording), () {
+      // The run is over whatever the transcriber is still doing: stop the sound
+      // and the microphone before the row is cleared.
+      unawaited(_transcriber.cancel());
+      _endTranscribe(
         run,
         id,
-        'Stopped: the phone did not answer in time.$_kKept',
+        'Stopped: the phone did not finish in time.$_kKept',
         isError: true,
-      ),
-    );
+      );
+    });
 
     try {
       final path = await widget.controller.pathOf(recording);
@@ -528,12 +542,15 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         _endTranscribe(run, id, problem, isError: true);
         return;
       }
-      // A clip that is still being written cannot be read, and dictation is
+      // A clip that is still being written cannot be played, and dictation is
       // not a thing to talk over.
       if (_clipRecording) await _stopClip();
       if (_wantsListening) await _stopDictation();
       if (!mounted || run != _transcribeRuns) return;
-      await _transcribeFromFile(recording, path, run);
+      // One clip plays at a time: the ordinary player lets go of the file
+      // before the transcribe player takes it.
+      await _player.stop();
+      await _transcribeOutLoud(recording, path, run);
     } catch (error) {
       if (!mounted || run != _transcribeRuns) return;
       _endTranscribe(
@@ -603,10 +620,14 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     });
   }
 
-  /// How long one transcribe may take: reading a file is quicker than playing
-  /// it, but a long clip still takes a while to decode and recognise.
-  static Duration _transcribeBudget(Recording recording) =>
-      Duration(milliseconds: (recording.durationMs + 45000).clamp(60000, 240000));
+  /// How long one transcribe may take: the clip is played at its own pace, so
+  /// it needs about its own length, plus room for the recogniser to open, to
+  /// settle after the sound stops, and to hand back its last words.
+  static Duration _transcribeBudget(Recording recording) {
+    final int ms = recording.durationMs <= 0 ? 60000 : recording.durationMs;
+    final int budget = (ms * 1.5 + 90000).round().clamp(120000, 1200000).toInt();
+    return Duration(milliseconds: budget);
+  }
 
   void _phase(String text) {
     if (!mounted) return;
@@ -616,47 +637,38 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     });
   }
 
-  /// Reads the file through the phone's recogniser and writes the words into
-  /// the note. A session the recogniser drops on its own is tried once more.
-  Future<void> _transcribeFromFile(
+  /// Plays the recording out loud and lets the recogniser hear it, writing what
+  /// it hears into the note. The words arrive one recogniser session at a time.
+  Future<void> _transcribeOutLoud(
     Recording recording,
     String path,
     int run,
   ) async {
     _closeSegment();
-    var result = const FileTranscriptionResult.failed('other', '');
-    for (var attempt = 1; attempt <= 2; attempt++) {
-      if (!mounted || run != _transcribeRuns) return;
-      _phase(attempt == 1
-          ? 'Transcribing the recording…'
-          : 'Trying the recording once more…');
-      result = await _transcriber.transcribe(
-        path: path,
-        localeId: widget.controller.settings.localeId,
-      );
-      if (!mounted || run != _transcribeRuns) return;
-      if (result.ok || !result.isRetryable || attempt == 2) break;
-      await Future<void>.delayed(const Duration(milliseconds: 700));
-      if (!mounted || run != _transcribeRuns) return;
-    }
+    final result = await _transcriber.transcribe(
+      path: path,
+      expected: Duration(milliseconds: recording.durationMs),
+      localeId: widget.controller.settings.localeId,
+      cancelled: () => run != _transcribeRuns,
+      onStatus: (String text) {
+        if (!mounted || run != _transcribeRuns) return;
+        _phase(text);
+      },
+      onWords: (String words) {
+        if (!mounted || run != _transcribeRuns) return;
+        _writeSegment(words);
+        _closeSegment();
+      },
+    );
+    if (!mounted || run != _transcribeRuns) return;
 
     if (!result.ok) {
-      final reason = result.message.replaceFirst(RegExp(r'\.$'), '');
-      _endTranscribe(run, recording.id, '$reason.$_kKept', isError: true);
+      final reason = (result.error ?? 'Transcribing failed')
+          .replaceFirst(RegExp(r'\.$'), '');
+      final facts = result.facts.isEmpty ? '' : ' (${result.facts})';
+      _endTranscribe(run, recording.id, '$reason.$facts$_kKept', isError: true);
       return;
     }
-    final words = (result.text ?? '').trim();
-    if (words.isEmpty) {
-      _endTranscribe(
-        run,
-        recording.id,
-        'The recogniser heard no words in the recording.$_kKept',
-        isError: true,
-      );
-      return;
-    }
-    _writeSegment(words);
-    _closeSegment();
     _endTranscribe(
       run,
       recording.id,

@@ -107,6 +107,27 @@ class SpeechService {
     required void Function(SpeechProblem problem) onProblem,
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
+  }) =>
+      startSession(
+        localeId: localeId,
+        onResult: onResult,
+        onProblem: onProblem,
+        onLevel: onLevel,
+        onStatus: onStatus,
+      );
+
+  /// The same session with its own limits. [pauseFor] is how long a silence has
+  /// to last before the recogniser ends the session, and [listenFor] its own
+  /// ceiling on one session. Dictation keeps the defaults; a transcribe widens
+  /// both, because a clip can hold a long pause and is played at its own pace.
+  Future<bool> startSession({
+    required String localeId,
+    required void Function(SpeechRecognitionResult result) onResult,
+    required void Function(SpeechProblem problem) onProblem,
+    void Function(double level)? onLevel,
+    void Function(String status)? onStatus,
+    Duration pauseFor = const Duration(seconds: 4),
+    Duration listenFor = const Duration(minutes: 5),
   }) async {
     _onResult = onResult;
     _onProblem = onProblem;
@@ -140,8 +161,8 @@ class SpeechService {
           partialResults: true,
           cancelOnError: false,
           listenMode: ListenMode.dictation,
-          pauseFor: const Duration(seconds: 4),
-          listenFor: const Duration(minutes: 5),
+          pauseFor: pauseFor,
+          listenFor: listenFor,
           localeId: localeId,
         ),
       );

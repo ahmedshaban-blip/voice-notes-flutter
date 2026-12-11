@@ -11,7 +11,7 @@ import 'package:voicenotesflutter/models/note.dart';
 import 'package:voicenotesflutter/models/recording.dart';
 import 'package:voicenotesflutter/services/audio_service.dart';
 import 'package:voicenotesflutter/services/backup_service.dart';
-import 'package:voicenotesflutter/services/file_transcription_service.dart';
+import 'package:voicenotesflutter/services/clip_transcriber.dart';
 import 'package:voicenotesflutter/services/speech_service.dart';
 import 'package:voicenotesflutter/state/notes_controller.dart';
 
@@ -123,9 +123,10 @@ class FakePlayer extends AudioPlayerService {
 }
 
 /// A phone whose recogniser answers on demand, so a test can decide what a
-/// transcribe of a saved recording returns and when.
-class ScriptedTranscriber extends FileTranscriptionService {
-  ScriptedTranscriber({this.available = true, this.reason});
+/// transcribe of a saved recording hears and when.
+class ScriptedTranscriber extends ClipTranscriber {
+  ScriptedTranscriber({this.available = true, this.reason})
+      : super(speech: SpeechService(), player: AudioPlayerService());
 
   final bool available;
   final String? reason;
@@ -135,27 +136,42 @@ class ScriptedTranscriber extends FileTranscriptionService {
   int calls = 0;
 
   /// When set, a call waits for it instead of answering straight away.
-  Completer<FileTranscriptionResult>? pending;
+  Completer<ClipTranscriptionResult>? pending;
 
-  FileTranscriptionResult answer =
-      const FileTranscriptionResult.ready('words from the file');
+  /// What the recogniser is supposed to have heard.
+  String words = 'words heard from the speaker';
+
+  /// When set, the answer is a failure carrying this reason.
+  String? failure;
 
   @override
   Future<TranscribeSupport> support() async => available
       ? const TranscribeSupport.supported()
-      : TranscribeSupport.unavailable(reason ?? 'androidVersion');
+      : TranscribeSupport.unavailable(reason ?? 'noRecognizer');
 
   @override
-  Future<FileTranscriptionResult> transcribe({
+  Future<ClipTranscriptionResult> transcribe({
     required String path,
-    String? localeId,
+    required Duration expected,
+    required void Function(String words) onWords,
+    required String localeId,
+    void Function(String status)? onStatus,
+    bool Function()? cancelled,
   }) async {
     calls++;
     asked.add(path);
     final waiting = pending;
     if (waiting != null) return waiting.future;
-    return answer;
+    final why = failure;
+    if (why != null) {
+      return ClipTranscriptionResult.failed(why, facts: 'played 0.0 s in 1 part');
+    }
+    onWords(words);
+    return const ClipTranscriptionResult.ok();
   }
+
+  @override
+  Future<void> cancel() async {}
 }
 
 /// A repository whose audio files have gone missing from the phone.
@@ -643,16 +659,14 @@ void main() {
       controller.dispose();
     });
 
-    testWidgets('transcribe reads the file and keeps the words', (tester) async {
+    testWidgets('transcribe plays the clip and keeps the words', (tester) async {
       final player = FakePlayer();
-      final speech = ScriptedSpeech();
       final transcriber = ScriptedTranscriber()
-        ..answer = const FileTranscriptionResult.ready('words read from the file');
+        ..words = 'words heard from the speaker';
       final controller = await openNote(
         tester,
         recordings: <Recording>[clip('r1', 'seed', ms: 400)],
         player: player,
-        speech: speech,
         transcriber: transcriber,
         body: 'keep this',
       );
@@ -664,34 +678,28 @@ void main() {
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
-      // The clip is read as a file: the microphone is never opened and the
-      // speaker is never used.
+      // The clip the row belongs to is the one that is played out loud.
       expect(transcriber.calls, 1);
       expect(transcriber.asked.single, endsWith('r2.m4a'));
-      expect(speech.starts, 0);
-      expect(player.plays, 0);
 
       await tester.pumpAndSettle();
 
-      // The row and the status line say the words came from the file.
+      // The row and the status line say the words came from the recording.
       expect(find.textContaining('Transcribed from the recording'), findsWidgets);
 
       final body = controller.notes.single.body;
       expect(body, contains('keep this'));
-      expect(body, contains('words read from the file'));
+      expect(body, contains('words heard from the speaker'));
       // The audio stayed exactly where it was.
       expect(controller.recordings.map((r) => r.id), contains('r2'));
       expect(find.text('Working…'), findsNothing);
       controller.dispose();
     });
 
-    testWidgets('a session the recogniser dropped is retried once',
+    testWidgets('a transcribe that hears nothing says why on the row',
         (tester) async {
       final transcriber = ScriptedTranscriber()
-        ..answer = const FileTranscriptionResult.failed(
-          'session',
-          'The recogniser dropped the session before it started',
-        );
+        ..failure = 'The phone played the clip but the recogniser heard no words';
       final controller = await openNote(
         tester,
         recordings: <Recording>[clip('r1', 'seed', ms: 400)],
@@ -704,9 +712,10 @@ void main() {
       await tester.pump(const Duration(milliseconds: 900));
       await tester.pumpAndSettle();
 
-      // One retry, then the reason goes on the row and nothing is left working.
-      expect(transcriber.calls, 2);
-      expect(find.textContaining('dropped the session'), findsWidgets);
+      // The reason goes on the row, nothing is left working, and the audio and
+      // the note are untouched.
+      expect(transcriber.calls, 1);
+      expect(find.textContaining('heard no words'), findsWidgets);
       expect(find.textContaining('Nothing was transcribed'), findsOneWidget);
       expect(find.text('Working…'), findsNothing);
       expect(controller.recordings.map((r) => r.id), contains('r1'));
@@ -716,10 +725,7 @@ void main() {
 
     testWidgets('a phone that cannot read a recording is never offered the button',
         (tester) async {
-      final transcriber = ScriptedTranscriber(
-        available: false,
-        reason: 'androidVersion',
-      );
+      final transcriber = ScriptedTranscriber(available: false);
       final controller = await openNote(
         tester,
         recordings: <Recording>[clip('r1', 'seed', ms: 400)],
@@ -727,7 +733,7 @@ void main() {
       );
 
       expect(find.byKey(const ValueKey<String>('clip-transcribe-r1')), findsNothing);
-      expect(find.textContaining('needs Android 13'), findsOneWidget);
+      expect(find.textContaining('no speech recogniser'), findsOneWidget);
       controller.dispose();
     });
 
@@ -774,7 +780,7 @@ void main() {
     testWidgets('a transcribe that never answers ends with a reason',
         (tester) async {
       final transcriber = ScriptedTranscriber()
-        ..pending = Completer<FileTranscriptionResult>();
+        ..pending = Completer<ClipTranscriptionResult>();
       final controller = await openNote(
         tester,
         recordings: <Recording>[clip('r1', 'seed')],
@@ -788,11 +794,11 @@ void main() {
 
       // The watchdog is armed before the first await, so the row cannot stay
       // on Working for ever even though the phone never answers.
-      await tester.pump(const Duration(seconds: 70));
+      await tester.pump(const Duration(seconds: 130));
       await tester.pump();
 
       expect(find.text('Working…'), findsNothing);
-      expect(find.textContaining('did not answer in time'), findsWidgets);
+      expect(find.textContaining('did not finish in time'), findsWidgets);
       controller.dispose();
     });
 
@@ -819,10 +825,7 @@ void main() {
         (tester) async {
       final player = FakePlayer();
       final transcriber = ScriptedTranscriber()
-        ..answer = const FileTranscriptionResult.failed(
-          'audio',
-          'The recogniser could not read the audio in this recording',
-        );
+        ..failure = 'The recogniser could not read the audio in this recording';
       final controller = await openNote(
         tester,
         recordings: <Recording>[clip('r1', 'seed')],

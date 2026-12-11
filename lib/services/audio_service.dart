@@ -165,6 +165,20 @@ class PlaybackResult {
 /// output is held, a file that is gone, a player that never starts. The editor
 /// puts that line on the row.
 class AudioPlayerService {
+  /// [handleInterruptions] false keeps the player going when something else
+  /// asks for the audio focus, and [handleAudioSessionActivation] false stops
+  /// it from asking for the focus itself. The transcribe needs both: the
+  /// recogniser's service takes the focus when it opens the microphone, and a
+  /// player that obeys that goes quiet a fraction of a second into the clip.
+  AudioPlayerService({
+    bool handleInterruptions = true,
+    bool handleAudioSessionActivation = true,
+  })  : _handleInterruptions = handleInterruptions,
+        _handleAudioSessionActivation = handleAudioSessionActivation;
+
+  final bool _handleInterruptions;
+  final bool _handleAudioSessionActivation;
+
   AudioPlayer? _player;
   StreamSubscription<PlayerState>? _stateSub;
   StreamSubscription<Duration>? _positionSub;
@@ -183,7 +197,10 @@ class AudioPlayerService {
   /// The last failure in words a row can show, or null.
   String? lastError;
 
-  AudioPlayer get _instance => _player ??= AudioPlayer();
+  AudioPlayer get _instance => _player ??= AudioPlayer(
+        handleInterruptions: _handleInterruptions,
+        handleAudioSessionActivation: _handleAudioSessionActivation,
+      );
 
   /// True when the player holds a file it can play. Stays true across [stop],
   /// because just_audio keeps the source loaded and reactivates it on play.
@@ -283,6 +300,80 @@ class AudioPlayerService {
     return lastError ??
         'The clip did not start playing, so the phone heard nothing. '
             '(${diagnostics()})';
+  }
+
+  /// Plays from wherever the clip is and comes back when it ends, when
+  /// [window] has passed, or when [until] completes. True means the clip
+  /// reached its own end.
+  ///
+  /// Nothing is allowed to pause this playback quietly: a pause that came from
+  /// somewhere else is started again, so a clip the recogniser is listening to
+  /// is not cut off a fraction of a second in.
+  Future<bool> playFor(Duration window, {Future<void>? until}) async {
+    final player = _instance;
+    if (!_hasSource) return false;
+    if (player.processingState == ProcessingState.completed) {
+      try {
+        await player.seek(Duration.zero);
+      } catch (_) {}
+    }
+
+    var completed = false;
+    var resumes = 0;
+    final done = Completer<void>();
+    final subs = <StreamSubscription<PlayerState>>[];
+
+    void finish() {
+      if (!done.isCompleted) done.complete();
+    }
+
+    subs.add(player.playerStateStream.listen((state) {
+      if (state.processingState == ProcessingState.completed) {
+        completed = true;
+        finish();
+        return;
+      }
+      if (done.isCompleted) return;
+      if (!state.playing &&
+          resumes < 8 &&
+          state.processingState != ProcessingState.idle &&
+          state.processingState != ProcessingState.loading) {
+        resumes++;
+        unawaited(player.play().catchError((Object error) {
+          lastError = _describe(error);
+        }));
+      }
+    }));
+
+    final guard = Timer(window, finish);
+    playing = true;
+    _onChange?.call();
+    unawaited(player.play().catchError((Object error) {
+      lastError = _describe(error);
+      finish();
+    }));
+    if (until != null) unawaited(until.then((_) => finish()));
+
+    await done.future;
+    guard.cancel();
+    for (final sub in subs) {
+      await sub.cancel();
+    }
+    if (!completed) {
+      try {
+        await player.pause();
+      } catch (_) {}
+    }
+    playing = false;
+    _onChange?.call();
+    return completed;
+  }
+
+  /// Moves the play head, so a part of the clip can be played on its own.
+  Future<void> seekTo(Duration position) async {
+    try {
+      await _instance.seek(position).timeout(const Duration(seconds: 4));
+    } catch (_) {}
   }
 
   /// True when the player holds nothing it can play right now.
