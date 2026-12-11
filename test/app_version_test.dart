@@ -1,7 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voicenotesflutter/app_version.dart';
+import 'package:voicenotesflutter/core/app_version.dart';
 
 /// The splash and the settings sheet print the version from a constant. This
 /// keeps that constant honest: it must be the version in pubspec.yaml, which

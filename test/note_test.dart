@@ -1,9 +1,9 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voicenotesflutter/models/note.dart';
-import 'package:voicenotesflutter/models/notes_document.dart';
-import 'package:voicenotesflutter/services/backup_service.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
+import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
 
 void main() {
   final created = DateTime(2026, 12, 1, 8, 30);

@@ -1,13 +1,13 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voicenotesflutter/data/notes_store.dart';
-import 'package:voicenotesflutter/data/recordings_repository.dart';
-import 'package:voicenotesflutter/models/collection.dart';
-import 'package:voicenotesflutter/models/note.dart';
-import 'package:voicenotesflutter/models/notes_document.dart';
-import 'package:voicenotesflutter/services/backup_service.dart';
-import 'package:voicenotesflutter/state/notes_controller.dart';
+import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
+import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 Note note(String id, String title, {String? collectionId, String body = ''}) =>
     Note(
@@ -134,11 +134,11 @@ void main() {
   });
 
   group('controller', () {
-    late MemoryNotesStore store;
+    late MemoryNotesRepository store;
     late NotesController controller;
 
     setUp(() async {
-      store = MemoryNotesStore();
+      store = MemoryNotesRepository();
       controller = NotesController(store: store, recordings: MemoryRecordingsRepository());
       await controller.load();
     });
@@ -290,7 +290,7 @@ void main() {
       await controller.flush();
       final backup = controller.document;
 
-      final fresh = NotesController(store: MemoryNotesStore(), recordings: MemoryRecordingsRepository());
+      final fresh = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
       await fresh.load();
       final added = fresh.importDocument(backup);
       expect(added, 0);

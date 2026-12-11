@@ -4,17 +4,17 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
-import 'package:voicenotesflutter/data/notes_store.dart';
-import 'package:voicenotesflutter/l10n/generated/app_localizations.dart';
-import 'package:voicenotesflutter/data/recordings_repository.dart';
-import 'package:voicenotesflutter/models/note.dart';
-import 'package:voicenotesflutter/models/notes_document.dart';
-import 'package:voicenotesflutter/models/recording.dart';
-import 'package:voicenotesflutter/screens/notes_page.dart';
-import 'package:voicenotesflutter/services/backup_service.dart';
-import 'package:voicenotesflutter/services/speech_service.dart';
-import 'package:voicenotesflutter/state/notes_controller.dart';
-import 'package:voicenotesflutter/theme/app_theme.dart';
+import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
+import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
+import 'package:voicenotesflutter/features/notes/presentation/pages/notes_page.dart';
+import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
+import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 class FakeSpeech extends SpeechService {
   @override
@@ -93,7 +93,7 @@ Future<NotesController> pumpPage(
   List<Note> seed = const <Note>[],
 }) async {
   final controller = NotesController(
-    store: MemoryNotesStore(),
+    store: MemoryNotesRepository(),
     recordings: MemoryRecordingsRepository(),
   );
   await controller.load();

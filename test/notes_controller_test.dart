@@ -1,16 +1,16 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voicenotesflutter/data/notes_store.dart';
-import 'package:voicenotesflutter/data/recordings_repository.dart';
-import 'package:voicenotesflutter/models/note.dart';
-import 'package:voicenotesflutter/state/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 void main() {
-  late MemoryNotesStore store;
+  late MemoryNotesRepository store;
   late NotesController controller;
 
   setUp(() async {
-    store = MemoryNotesStore();
+    store = MemoryNotesRepository();
     controller = NotesController(store: store, recordings: MemoryRecordingsRepository());
     await controller.load();
   });

@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
 import 'package:voicenotesflutter/app.dart';
-import 'package:voicenotesflutter/data/notes_store.dart';
-import 'package:voicenotesflutter/data/recordings_repository.dart';
-import 'package:voicenotesflutter/models/note.dart';
-import 'package:voicenotesflutter/services/speech_service.dart';
-import 'package:voicenotesflutter/state/notes_controller.dart';
-import 'package:voicenotesflutter/theme/app_theme.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
+import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 class FakeSpeechService extends SpeechService {
   @override
@@ -48,7 +48,7 @@ Future<NotesController> pumpApp(
   WidgetTester tester, {
   List<Note> seed = const <Note>[],
 }) async {
-  final controller = NotesController(store: MemoryNotesStore(), recordings: MemoryRecordingsRepository());
+  final controller = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
   await controller.load();
   if (seed.isNotEmpty) {
     controller.importNotes(seed);

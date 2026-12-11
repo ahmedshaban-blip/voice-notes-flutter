@@ -1,12 +1,13 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:voicenotesflutter/data/notes_store.dart';
-import 'package:voicenotesflutter/data/recordings_repository.dart';
-import 'package:voicenotesflutter/models/collection.dart';
-import 'package:voicenotesflutter/models/note.dart';
-import 'package:voicenotesflutter/models/notes_document.dart';
-import 'package:voicenotesflutter/models/recording.dart';
-import 'package:voicenotesflutter/state/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/domain/repositories/notes_repository.dart';
+import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
+import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 /// The controller is what every screen talks to. These pin the rules it has
 /// always had: what the list shows, what a collection does, and what happens
@@ -35,11 +36,11 @@ void main() {
   NotesController build({
     NotesDocument document = const NotesDocument(),
     RecordingsIndex index = const RecordingsIndex(),
-    NotesStore? store,
+    NotesRepository? store,
     MemoryRecordingsRepository? recordings,
   }) =>
       NotesController(
-        store: store ?? MemoryNotesStore(document),
+        store: store ?? MemoryNotesRepository(document),
         recordings: recordings ?? MemoryRecordingsRepository(index),
       );
 
@@ -356,7 +357,7 @@ void main() {
 
   group('settings', () {
     test('theme and language round trip through the stored names', () async {
-      final store = MemoryNotesStore();
+      final store = MemoryNotesRepository();
       final controller = build(store: store);
       await controller.load();
       controller.setThemeMode(ThemeMode.dark);
@@ -385,7 +386,7 @@ void main() {
 
   group('saving', () {
     test('flush writes the document and the index', () async {
-      final store = MemoryNotesStore();
+      final store = MemoryNotesRepository();
       final recordings = MemoryRecordingsRepository();
       final controller = build(store: store, recordings: recordings);
       await controller.load();
@@ -422,7 +423,7 @@ void main() {
 }
 
 /// A store that writes once and then refuses, the way a full disk would.
-class _RefusingStore implements NotesStore {
+class _RefusingStore implements NotesRepository {
   var _writes = 0;
 
   @override

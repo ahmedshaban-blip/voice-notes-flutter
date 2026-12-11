@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voicenotesflutter/utils/text_utils.dart';
+import 'package:voicenotesflutter/core/utils/text_utils.dart';
 
 /// The search, the direction of a line and the stamps on a row are all plain
 /// functions. They are pinned here so a refactor cannot quietly change what a

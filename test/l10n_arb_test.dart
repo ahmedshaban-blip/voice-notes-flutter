@@ -8,9 +8,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// a blank line in it, and a placeholder that only one of them has is a crash
 /// the moment that screen is opened in that language.
 void main() {
-  final en = jsonDecode(File('lib/l10n/app_en.arb').readAsStringSync())
+  final en = jsonDecode(File('lib/core/l10n/app_en.arb').readAsStringSync())
       as Map<String, dynamic>;
-  final ar = jsonDecode(File('lib/l10n/app_ar.arb').readAsStringSync())
+  final ar = jsonDecode(File('lib/core/l10n/app_ar.arb').readAsStringSync())
       as Map<String, dynamic>;
 
   List<String> messages(Map<String, dynamic> file) =>
@@ -62,7 +62,7 @@ void main() {
 
   test('the generated class carries every key', () {
     final generated =
-        File('lib/l10n/generated/app_localizations.dart').readAsStringSync();
+        File('lib/core/l10n/generated/app_localizations.dart').readAsStringSync();
     for (final key in messages(en)) {
       expect(generated.contains(key), isTrue, reason: key);
     }

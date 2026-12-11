@@ -1,10 +1,10 @@
 import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voicenotesflutter/models/collection.dart';
-import 'package:voicenotesflutter/models/note.dart';
-import 'package:voicenotesflutter/models/notes_document.dart';
-import 'package:voicenotesflutter/models/recording.dart';
+import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
+import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 
 /// The file on the phone is the one thing this app cannot lose. Every shape it
 /// has ever written, and every shape it has to survive, is pinned here.

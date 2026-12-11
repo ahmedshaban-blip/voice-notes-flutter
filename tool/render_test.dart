@@ -8,13 +8,13 @@ import 'package:flutter/services.dart' show FontLoader, rootBundle;
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/app.dart';
-import 'package:voicenotesflutter/data/notes_store.dart';
-import 'package:voicenotesflutter/data/recordings_repository.dart';
-import 'package:voicenotesflutter/models/collection.dart';
-import 'package:voicenotesflutter/models/note.dart';
-import 'package:voicenotesflutter/models/notes_document.dart';
-import 'package:voicenotesflutter/models/recording.dart';
-import 'package:voicenotesflutter/state/notes_controller.dart';
+import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
+import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 Future<void> _loadFonts() async {
   final arabic = FontLoader('IBMPlexArabic');
@@ -47,7 +47,7 @@ void main() {
 
     for (final variant in _variants) {
       final controller = NotesController(
-        store: MemoryNotesStore(),
+        store: MemoryNotesRepository(),
         recordings: MemoryRecordingsRepository(),
       );
       await controller.load();

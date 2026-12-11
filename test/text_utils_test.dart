@@ -1,6 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voicenotesflutter/utils/text_utils.dart';
+import 'package:voicenotesflutter/core/utils/text_utils.dart';
 
 void main() {
   group('normalizeForSearch', () {

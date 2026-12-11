@@ -3,12 +3,12 @@ import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
 import 'package:voicenotesflutter/app.dart';
-import 'package:voicenotesflutter/data/notes_store.dart';
-import 'package:voicenotesflutter/data/recordings_repository.dart';
-import 'package:voicenotesflutter/models/collection.dart';
-import 'package:voicenotesflutter/models/note.dart';
-import 'package:voicenotesflutter/services/speech_service.dart';
-import 'package:voicenotesflutter/state/notes_controller.dart';
+import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
+import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 class _FakeSpeech extends SpeechService {
   @override
@@ -68,7 +68,7 @@ void main() {
   });
 
   testWidgets('the bar starts with All notes and creates a collection', (tester) async {
-    final controller = NotesController(store: MemoryNotesStore(), recordings: MemoryRecordingsRepository());
+    final controller = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
     await controller.load();
     controller.importNotes(<Note>[_note('n1', 'Loose note')]);
     await _pump(tester, controller);
@@ -94,7 +94,7 @@ void main() {
 
   testWidgets('tapping a chip filters the list and the bucket holds the rest',
       (tester) async {
-    final controller = NotesController(store: MemoryNotesStore(), recordings: MemoryRecordingsRepository());
+    final controller = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
     await controller.load();
     final work = controller.createCollection('Work');
     controller.importNotes(<Note>[
@@ -125,7 +125,7 @@ void main() {
   });
 
   testWidgets('a note is moved into a collection from the editor', (tester) async {
-    final controller = NotesController(store: MemoryNotesStore(), recordings: MemoryRecordingsRepository());
+    final controller = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
     await controller.load();
     final work = controller.createCollection('Work');
     controller.importNotes(<Note>[_note('n1', 'Loose note')]);
@@ -144,7 +144,7 @@ void main() {
   });
 
   testWidgets('deleting a collection keeps its notes', (tester) async {
-    final controller = NotesController(store: MemoryNotesStore(), recordings: MemoryRecordingsRepository());
+    final controller = NotesController(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
     await controller.load();
     final work = controller.createCollection('Work');
     controller.importNotes(<Note>[_note('n1', 'Inside note', collectionId: work.id)]);

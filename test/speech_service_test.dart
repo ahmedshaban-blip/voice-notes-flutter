@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
-import 'package:voicenotesflutter/services/speech_service.dart';
+import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
 
 /// The phone's recogniser, scripted: it opens a session when asked and lets go
 /// only when this test says so, which is how the plugin behaves on Android.

@@ -6,15 +6,15 @@ import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
 import 'package:voicenotesflutter/app.dart';
-import 'package:voicenotesflutter/data/notes_store.dart';
-import 'package:voicenotesflutter/data/recordings_repository.dart';
-import 'package:voicenotesflutter/models/collection.dart';
-import 'package:voicenotesflutter/models/note.dart';
-import 'package:voicenotesflutter/models/notes_document.dart';
-import 'package:voicenotesflutter/models/recording.dart';
-import 'package:voicenotesflutter/services/audio_service.dart';
-import 'package:voicenotesflutter/services/speech_service.dart';
-import 'package:voicenotesflutter/state/notes_controller.dart';
+import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
+import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
+import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
+import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 /// Renders the app to PNGs so the layout can be reviewed without a device.
 /// Lives outside test/ so `flutter test` does not run it.
@@ -163,7 +163,7 @@ Future<NotesController> _pump(
   addTearDown(tester.view.reset);
 
   final controller = NotesController(
-    store: MemoryNotesStore(),
+    store: MemoryNotesRepository(),
     recordings: MemoryRecordingsRepository(),
   );
   await controller.load();

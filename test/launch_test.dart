@@ -1,9 +1,9 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/app.dart';
-import 'package:voicenotesflutter/data/notes_store.dart';
-import 'package:voicenotesflutter/data/recordings_repository.dart';
-import 'package:voicenotesflutter/state/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 /// The launch is one surface: the native launch screen hands over to the list
 /// itself, so the frame the app draws on the way in has to be the list, laid
@@ -21,7 +21,7 @@ void main() {
     testWidgets('the first frame is the list, inside the screen ($language)',
         (tester) async {
       final controller = NotesController(
-        store: MemoryNotesStore(),
+        store: MemoryNotesRepository(),
         recordings: MemoryRecordingsRepository(),
       );
       await controller.load();

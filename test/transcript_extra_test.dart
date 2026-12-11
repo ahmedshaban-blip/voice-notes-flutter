@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voicenotesflutter/utils/transcript.dart';
+import 'package:voicenotesflutter/core/utils/transcript.dart';
 
 /// Dictation writes a growing guess into the note. Every way that guess can
 /// arrive is pinned here: the words the user already saw must stay, and a

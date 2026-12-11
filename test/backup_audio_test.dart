@@ -2,12 +2,12 @@ import 'dart:convert';
 import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voicenotesflutter/data/notes_store.dart';
-import 'package:voicenotesflutter/data/recordings_repository.dart';
-import 'package:voicenotesflutter/models/recording.dart';
-import 'package:voicenotesflutter/services/backup_archive.dart';
-import 'package:voicenotesflutter/services/backup_service.dart';
-import 'package:voicenotesflutter/state/notes_controller.dart';
+import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
+import 'package:voicenotesflutter/features/backup/data/backup_archive.dart';
+import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 /// A backup has to carry the audio, not only the words: the clips are the part
 /// that cannot be typed again. These tests pack a real phone folder, read the
@@ -31,7 +31,7 @@ void main() {
 
   Future<NotesController> phoneController(String name) async {
     final controller = NotesController(
-      store: MemoryNotesStore(),
+      store: MemoryNotesRepository(),
       recordings: phone(name),
     );
     await controller.load();
@@ -188,7 +188,7 @@ void main() {
       expect(backup.recordings.single.fileName, 'r1.m4a');
 
       final fresh = NotesController(
-        store: MemoryNotesStore(),
+        store: MemoryNotesRepository(),
         recordings: restoredPhone,
       );
       addTearDown(fresh.dispose);
@@ -226,7 +226,7 @@ void main() {
       final restoredPhone = phone('restored');
       final service = BackupService(recordings: restoredPhone);
       final fresh = NotesController(
-        store: MemoryNotesStore(),
+        store: MemoryNotesRepository(),
         recordings: restoredPhone,
       );
       addTearDown(fresh.dispose);
@@ -293,7 +293,7 @@ void main() {
       expect(backup.document.settings.localeId, 'ar-EG');
 
       final controller = NotesController(
-        store: MemoryNotesStore(),
+        store: MemoryNotesRepository(),
         recordings: phone('restored'),
       );
       addTearDown(controller.dispose);

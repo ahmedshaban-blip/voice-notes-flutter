@@ -1,6 +1,6 @@
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:voicenotesflutter/utils/transcript.dart';
+import 'package:voicenotesflutter/core/utils/transcript.dart';
 
 void main() {
   group('insertTranscript', () {

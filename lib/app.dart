@@ -1,12 +1,12 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'l10n/generated/app_localizations.dart';
-import 'screens/notes_page.dart';
-import 'services/audio_service.dart';
-import 'services/clip_transcriber.dart';
-import 'services/speech_service.dart';
-import 'state/notes_controller.dart';
-import 'theme/app_theme.dart';
+import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
+import 'package:voicenotesflutter/features/notes/presentation/pages/notes_page.dart';
+import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
+import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart';
+import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/core/theme/app_theme.dart';
 
 class VoiceNotesApp extends StatelessWidget {
   const VoiceNotesApp({

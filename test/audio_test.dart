@@ -5,15 +5,16 @@ import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
 import 'package:voicenotesflutter/app.dart';
-import 'package:voicenotesflutter/data/notes_store.dart';
-import 'package:voicenotesflutter/data/recordings_repository.dart';
-import 'package:voicenotesflutter/models/note.dart';
-import 'package:voicenotesflutter/models/recording.dart';
-import 'package:voicenotesflutter/services/audio_service.dart';
-import 'package:voicenotesflutter/services/backup_service.dart';
-import 'package:voicenotesflutter/services/clip_transcriber.dart';
-import 'package:voicenotesflutter/services/speech_service.dart';
-import 'package:voicenotesflutter/state/notes_controller.dart';
+import 'package:voicenotesflutter/features/recordings/domain/repositories/recordings_repository.dart';
+import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
+import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
+import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
+import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
+import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart';
+import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 class FakeRecorder extends AudioRecorderService {
   FakeRecorder({this.accepts = true});
@@ -296,12 +297,12 @@ void main() {
   });
 
   group('controller', () {
-    late MemoryNotesStore store;
+    late MemoryNotesRepository store;
     late MemoryRecordingsRepository audio;
     late NotesController controller;
 
     setUp(() async {
-      store = MemoryNotesStore();
+      store = MemoryNotesRepository();
       audio = MemoryRecordingsRepository();
       controller = NotesController(store: store, recordings: audio);
       await controller.load();
@@ -378,7 +379,7 @@ void main() {
 
       // The note disappears from the notes file behind the app's back.
       final fresh = NotesController(
-        store: MemoryNotesStore(),
+        store: MemoryNotesRepository(),
         recordings: audio,
       );
       await fresh.load();
@@ -403,7 +404,7 @@ void main() {
 
   group('backup', () {
     test('the JSON backup carries notes and collections, not audio', () {
-      final document = NotesController(store: MemoryNotesStore()).document;
+      final document = NotesController(store: MemoryNotesRepository()).document;
       final encoded = document.toJson().toString();
       expect(encoded.contains('m4a'), isFalse);
       expect(encoded.contains('recordings'), isFalse);
@@ -430,7 +431,7 @@ void main() {
       binding.platformDispatcher.implicitView!.devicePixelRatio = 2.625;
 
       final controller = NotesController(
-        store: MemoryNotesStore(),
+        store: MemoryNotesRepository(),
         recordings: repository ?? MemoryRecordingsRepository(),
       );
       await controller.load();

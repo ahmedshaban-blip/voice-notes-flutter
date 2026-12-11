@@ -1,9 +1,9 @@
 import 'package:audio_session/audio_session.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'app.dart';
-import 'data/notes_store.dart';
-import 'state/notes_controller.dart';
+import 'package:voicenotesflutter/app.dart';
+import 'package:voicenotesflutter/features/notes/presentation/controllers/notes_controller.dart';
+import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,7 +14,7 @@ Future<void> main() async {
     await _configureAudio().timeout(const Duration(seconds: 2));
   } catch (_) {}
 
-  final controller = NotesController(store: FileNotesStore());
+  final controller = NotesController(store: FileNotesRepository());
   await controller.load();
 
   // The native launch screen is the app's only splash. It stays up until this
