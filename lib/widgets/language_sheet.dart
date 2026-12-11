@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import '../models/recognition_language.dart';
 import '../state/notes_controller.dart';
 import '../theme/app_theme.dart';
@@ -16,6 +17,7 @@ Future<void> showLanguageSheet(
       animation: controller,
       builder: (context, _) {
         final colors = AppColors.of(context);
+        final l10n = AppLocalizations.of(context);
         return SafeArea(
           top: false,
           child: Padding(
@@ -36,12 +38,12 @@ Future<void> showLanguageSheet(
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Recognition language',
+                  l10n.recognitionLanguage,
                   style: AppText.headline(colors).copyWith(fontSize: 17),
                 ),
                 const SizedBox(height: 4),
                 Text(
-                  'Handed to the phone’s speech service. Switch it any time.',
+                  l10n.languageSheetBody,
                   style: AppText.meta(colors).copyWith(height: 1.5),
                 ),
                 const SizedBox(height: 10),
@@ -60,7 +62,7 @@ Future<void> showLanguageSheet(
                             child: Row(
                               children: <Widget>[
                                 Text(
-                                  language.label,
+                                  language.label(l10n),
                                   style: AppText.label(colors).copyWith(
                                     fontSize: 14,
                                     fontWeight: FontWeight.w500,

@@ -1,10 +1,13 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../app_version.dart';
+import '../l10n/generated/app_localizations.dart';
 import '../models/recognition_language.dart';
 import '../state/notes_controller.dart';
 import '../theme/app_theme.dart';
 
-/// Appearance, recognition language, and the backup / restore actions.
+/// Appearance, the language of the app, the language of recognition, and the
+/// backup / restore actions.
 class SettingsSheet extends StatelessWidget {
   const SettingsSheet({
     super.key,
@@ -42,58 +45,60 @@ class SettingsSheet extends StatelessWidget {
     // stop above the system navigation bar: the gesture pill or the three
     // buttons sit on top of whatever is drawn underneath them.
     final navigationInset = MediaQuery.viewPaddingOf(context).bottom;
+    final l10n = AppLocalizations.of(context);
     return AnimatedBuilder(
       animation: controller,
       builder: (context, _) {
-        final isDark = controller.themeMode == ThemeMode.dark ||
-            (controller.themeMode == ThemeMode.system &&
-                MediaQuery.platformBrightnessOf(context) == Brightness.dark);
-        final colors = isDark ? AppColors.dark : AppColors.light;
+        final colors = AppColors.of(context);
         return ColoredBox(
-          color: colors.surface,
+          color: colors.panel,
           child: SingleChildScrollView(
-            padding: EdgeInsets.fromLTRB(20, 10, 20, 20 + navigationInset),
+            padding: EdgeInsets.fromLTRB(
+              Space.gutter,
+              Space.s12,
+              Space.gutter,
+              Space.s20 + navigationInset,
+            ),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colors.line,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
+                  child: Container(width: 32, height: 2, color: colors.line2),
                 ),
-                const SizedBox(height: 18),
+                const SizedBox(height: Space.s20),
                 Text(
-                  'Settings',
-                  style: AppText.headline(colors).copyWith(fontSize: 19),
+                  l10n.settings,
+                  style: AppText.h1.copyWith(fontSize: 19, color: colors.ink),
                 ),
-                const SizedBox(height: 22),
-                _SheetLabel('Appearance'),
+                const SizedBox(height: Space.s24),
+                _SheetLabel(l10n.settingsAppearance),
                 _ThemeSelector(controller: controller),
-                const SizedBox(height: 24),
-                _SheetLabel('Recognition language'),
+                const SizedBox(height: Space.s24),
+                _SheetLabel(l10n.uiLanguage),
+                _UiLanguageSelector(controller: controller),
+                const SizedBox(height: Space.s24),
+                _SheetLabel(l10n.recognitionLanguage),
                 for (final language in RecognitionLanguage.all)
                   _LanguageRow(
                     language: language,
                     selected: controller.settings.localeId == language.id,
                     onTap: () => controller.setLocale(language.id),
                   ),
-                const SizedBox(height: 6),
+                const SizedBox(height: Space.s4),
                 Text(
-                  'Uses the phone’s own speech service. If Egyptian Arabic is not installed on the device, Arabic (MSA) usually is.',
-                  style: AppText.meta(colors).copyWith(height: 1.55),
+                  l10n.speechServiceNote,
+                  style: AppText.metaBase.copyWith(
+                    height: 1.55,
+                    color: colors.ink3,
+                  ),
                 ),
-                const SizedBox(height: 24),
-                _SheetLabel('Notes'),
+                const SizedBox(height: Space.s24),
+                _SheetLabel(l10n.settingsNotes),
                 _ActionRow(
                   icon: Icons.upload_file_rounded,
-                  title: 'Back up to a file',
-                  subtitle: 'One file with your notes, collections and voice clips (.zip).',
+                  title: l10n.backupAction,
+                  subtitle: l10n.backupSubtitle,
                   onTap: () {
                     Navigator.of(context).pop();
                     onBackup();
@@ -101,21 +106,28 @@ class SettingsSheet extends StatelessWidget {
                 ),
                 _ActionRow(
                   icon: Icons.file_open_rounded,
-                  title: 'Restore from a file',
-                  subtitle: 'Brings back notes, collections and voice clips. Older JSON backups still work.',
+                  title: l10n.restoreAction,
+                  subtitle: l10n.restoreSubtitle,
                   onTap: () {
                     Navigator.of(context).pop();
                     onRestore();
                   },
                 ),
-                const SizedBox(height: 20),
+                const SizedBox(height: Space.s20),
                 Container(height: 1, color: colors.line),
-                const SizedBox(height: 14),
-                Text('Voice Notes 1.0.22 · Flutter', style: AppText.meta(colors)),
-                const SizedBox(height: 3),
+                const SizedBox(height: Space.s12),
+                Row(
+                  children: <Widget>[
+                    Text(
+                      l10n.settingsVersion(appVersion),
+                      style: AppText.metaBase.copyWith(color: colors.ink3),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: Space.s4),
                 Text(
-                  'Notes are stored on this phone, inside the app.',
-                  style: AppText.meta(colors),
+                  l10n.settingsStorage,
+                  style: AppText.metaBase.copyWith(color: colors.ink3),
                 ),
               ],
             ),
@@ -135,12 +147,19 @@ class _SheetLabel extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return Padding(
-      padding: const EdgeInsets.only(bottom: 10),
-      child: Text(text.toUpperCase(), style: AppText.section(colors)),
+      padding: const EdgeInsets.only(bottom: Space.s12),
+      child: Row(
+        children: <Widget>[
+          Text(text.toUpperCase(), style: AppText.micro(context)),
+          const SizedBox(width: Space.s12),
+          Expanded(child: Container(height: 1, color: colors.line)),
+        ],
+      ),
     );
   }
 }
 
+/// Three plates; the chosen one is filled with ink, never with the accent.
 class _ThemeSelector extends StatelessWidget {
   const _ThemeSelector({required this.controller});
 
@@ -149,20 +168,16 @@ class _ThemeSelector extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    const options = <(ThemeMode, String, IconData)>[
-      (ThemeMode.system, 'System', Icons.brightness_auto_rounded),
-      (ThemeMode.light, 'Light', Icons.light_mode_rounded),
-      (ThemeMode.dark, 'Dark', Icons.dark_mode_rounded),
+    final l10n = AppLocalizations.of(context);
+    final options = <(ThemeMode, String)>[
+      (ThemeMode.system, l10n.themeSystem),
+      (ThemeMode.light, l10n.themeLight),
+      (ThemeMode.dark, l10n.themeDark),
     ];
     final current = controller.themeMode;
 
     return Container(
-      padding: const EdgeInsets.all(3),
-      decoration: BoxDecoration(
-        color: colors.paper,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.line),
-      ),
+      decoration: BoxDecoration(border: Border.all(color: colors.line2)),
       child: Row(
         children: <Widget>[
           for (final option in options)
@@ -171,35 +186,85 @@ class _ThemeSelector extends StatelessWidget {
                 behavior: HitTestBehavior.opaque,
                 onTap: () => controller.setThemeMode(option.$1),
                 child: AnimatedContainer(
-                  duration: const Duration(milliseconds: 160),
-                  padding: const EdgeInsets.symmetric(vertical: 10),
+                  duration: Motion.state,
+                  curve: Motion.curve,
+                  constraints: const BoxConstraints(minHeight: 40),
+                  alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: current == option.$1
-                        ? colors.surfaceRaised
+                        ? colors.ink
                         : Colors.transparent,
-                    borderRadius: BorderRadius.circular(9),
+                    border: BorderDirectional(
+                      end: option == options.last
+                          ? BorderSide.none
+                          : BorderSide(color: colors.line2),
+                    ),
                   ),
-                  child: Row(
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: <Widget>[
-                      Icon(
-                        option.$3,
-                        size: 15,
-                        color: current == option.$1
-                            ? colors.accent
-                            : colors.inkFaint,
-                      ),
-                      const SizedBox(width: 6),
-                      Text(
-                        option.$2,
-                        style: AppText.label(colors).copyWith(
-                          fontWeight: FontWeight.w600,
-                          color: current == option.$1
-                              ? colors.ink
-                              : colors.inkMuted,
-                        ),
-                      ),
-                    ],
+                  child: Text(
+                    option.$2,
+                    style: AppText.metaBase.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: current == option.$1 ? colors.bg : colors.ink2,
+                    ),
+                  ),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// The language of the interface itself. It changes the whole app at once,
+/// including its direction.
+class _UiLanguageSelector extends StatelessWidget {
+  const _UiLanguageSelector({required this.controller});
+
+  final NotesController controller;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final l10n = AppLocalizations.of(context);
+    final options = <(String, String)>[
+      ('system', l10n.uiSystem),
+      ('ar', l10n.uiArabic),
+      ('en', l10n.uiEnglish),
+    ];
+    final current = controller.settings.uiLanguageName;
+
+    return Container(
+      decoration: BoxDecoration(border: Border.all(color: colors.line2)),
+      child: Row(
+        children: <Widget>[
+          for (final option in options)
+            Expanded(
+              child: GestureDetector(
+                behavior: HitTestBehavior.opaque,
+                onTap: () => controller.setUiLanguage(option.$1),
+                child: AnimatedContainer(
+                  duration: Motion.state,
+                  curve: Motion.curve,
+                  constraints: const BoxConstraints(minHeight: 40),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color:
+                        current == option.$1 ? colors.ink : Colors.transparent,
+                    border: BorderDirectional(
+                      end: option == options.last
+                          ? BorderSide.none
+                          : BorderSide(color: colors.line2),
+                    ),
+                  ),
+                  child: Text(
+                    option.$2,
+                    style: AppText.metaBase.copyWith(
+                      fontSize: 13,
+                      fontWeight: FontWeight.w600,
+                      color: current == option.$1 ? colors.bg : colors.ink2,
+                    ),
                   ),
                 ),
               ),
@@ -224,32 +289,34 @@ class _LanguageRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final l10n = AppLocalizations.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
         child: Row(
           children: <Widget>[
             Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    language.label,
-                    style: AppText.label(colors).copyWith(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: colors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: 2),
-                  Text(language.id, style: AppText.meta(colors)),
-                ],
+              child: Text(
+                language.label(l10n),
+                style: AppText.metaBase.copyWith(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w500,
+                  color: colors.ink,
+                ),
               ),
             ),
-            if (selected)
-              Icon(Icons.check_rounded, size: 18, color: colors.accent),
+            // The chosen one is marked with ink: the accent is reserved.
+            Text(
+              language.short,
+              style: AppText.micro(context).copyWith(
+                color: selected ? colors.ink : colors.ink3,
+              ),
+            ),
+            if (selected) ...<Widget>[
+              const SizedBox(width: Space.s8),
+              Icon(Icons.check_rounded, size: 16, color: colors.ink),
+            ],
           ],
         ),
       ),
@@ -275,39 +342,42 @@ class _ActionRow extends StatelessWidget {
     final colors = AppColors.of(context);
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(12),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
         child: Row(
           children: <Widget>[
-            Container(
-              width: 34,
-              height: 34,
-              decoration: BoxDecoration(
-                color: colors.accentWash,
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: Icon(icon, size: 17, color: colors.accent),
-            ),
-            const SizedBox(width: 12),
+            Icon(icon, size: 18, color: colors.ink2),
+            const SizedBox(width: Space.s12),
             Expanded(
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: <Widget>[
                   Text(
                     title,
-                    style: AppText.label(colors).copyWith(
+                    style: AppText.metaBase.copyWith(
                       fontSize: 14,
                       fontWeight: FontWeight.w500,
                       color: colors.ink,
                     ),
                   ),
-                  const SizedBox(height: 2),
-                  Text(subtitle, style: AppText.meta(colors)),
+                  const SizedBox(height: Space.s2),
+                  Text(
+                    subtitle,
+                    style: AppText.metaBase.copyWith(
+                      height: 1.45,
+                      color: colors.ink3,
+                    ),
+                  ),
                 ],
               ),
             ),
-            Icon(Icons.chevron_right_rounded, size: 18, color: colors.inkFaint),
+            Icon(
+              Icons.chevron_right_rounded,
+              size: 18,
+              color: colors.ink3,
+              // The chevron points the way the text reads.
+              textDirection: Directionality.of(context),
+            ),
           ],
         ),
       ),

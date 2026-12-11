@@ -1,7 +1,10 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
 
+/// The search row: an icon, a bare field and a clear key, sitting on a
+/// hairline. It is a line of a device, not a rounded box.
 class NoteSearchField extends StatelessWidget {
   const NoteSearchField({
     super.key,
@@ -15,50 +18,64 @@ class NoteSearchField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final l10n = AppLocalizations.of(context);
+
     return Container(
-      height: 42,
+      height: 46,
       decoration: BoxDecoration(
-        color: colors.surface,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: colors.line),
+        border: Border(bottom: BorderSide(color: colors.line)),
       ),
       child: Row(
         children: <Widget>[
-          const SizedBox(width: 12),
-          Icon(Icons.search_rounded, size: 18, color: colors.inkFaint),
-          const SizedBox(width: 8),
+          const SizedBox(width: Space.gutter),
+          Icon(Icons.search_rounded, size: 18, color: colors.ink3),
+          const SizedBox(width: Space.s12),
           Expanded(
             child: TextField(
               key: const ValueKey<String>('search-field'),
               controller: controller,
               onChanged: onChanged,
               textInputAction: TextInputAction.search,
-              style: AppText.label(colors).copyWith(fontSize: 14, color: colors.ink),
-              cursorColor: colors.accent,
+              style: AppText.previewBase.copyWith(
+                fontSize: 15,
+                height: 1.4,
+                color: colors.ink,
+              ),
+              cursorColor: colors.signal,
               cursorWidth: 1.4,
               decoration: InputDecoration(
                 isCollapsed: true,
                 border: InputBorder.none,
-                hintText: 'Search notes…  بحث',
-                hintStyle: AppText.label(colors)
-                    .copyWith(fontSize: 14, color: colors.inkFaint),
+                hintText: l10n.searchNotes,
+                hintStyle: AppText.previewBase.copyWith(
+                  fontSize: 15,
+                  height: 1.4,
+                  color: colors.ink3,
+                ),
               ),
             ),
           ),
           ValueListenableBuilder<TextEditingValue>(
             valueListenable: controller,
             builder: (context, value, _) {
-              if (value.text.isEmpty) return const SizedBox(width: 12);
+              if (value.text.isEmpty) {
+                return const SizedBox(width: Space.gutter);
+              }
               return SizedBox(
-                width: 34,
+                width: 44,
+                height: 44,
                 child: IconButton(
                   onPressed: () {
                     controller.clear();
                     onChanged('');
                   },
-                  icon: Icon(Icons.close_rounded, size: 16, color: colors.inkFaint),
+                  icon: Icon(
+                    Icons.close_rounded,
+                    size: 16,
+                    color: colors.ink2,
+                  ),
                   splashRadius: 16,
-                  tooltip: 'Clear search',
+                  tooltip: l10n.clearSearch,
                   padding: EdgeInsets.zero,
                 ),
               );

@@ -73,7 +73,7 @@ void main() {
     controller.importNotes(<Note>[_note('n1', 'Loose note')]);
     await _pump(tester, controller);
 
-    expect(find.text('All notes'), findsWidgets);
+    expect(find.text('All'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey<String>('new-collection')));
     await tester.pumpAndSettle();
@@ -153,7 +153,7 @@ void main() {
     await _tapChip(tester, 'view-${work.id}');
     await tester.tap(find.byKey(const ValueKey<String>('collection-menu')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Delete collection  ·  حذف المجموعة'));
+    await tester.tap(find.text('Delete collection'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Delete collection'));
     await tester.pumpAndSettle();

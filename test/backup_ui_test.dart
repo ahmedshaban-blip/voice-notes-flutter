@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
 import 'package:voicenotesflutter/data/notes_store.dart';
+import 'package:voicenotesflutter/l10n/generated/app_localizations.dart';
 import 'package:voicenotesflutter/data/recordings_repository.dart';
 import 'package:voicenotesflutter/models/note.dart';
 import 'package:voicenotesflutter/models/notes_document.dart';
@@ -93,6 +94,8 @@ Future<NotesController> pumpPage(
     MaterialApp(
       theme: AppTheme.light(),
       darkTheme: AppTheme.dark(),
+      localizationsDelegates: AppLocalizations.localizationsDelegates,
+      supportedLocales: AppLocalizations.supportedLocales,
       home: NotesPage(
         controller: controller,
         backupService: backupService,

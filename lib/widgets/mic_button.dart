@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
 
 /// The dictation control. Tap to start and tap again to stop, or hold it while
@@ -29,15 +30,16 @@ class MicButton extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final l10n = AppLocalizations.of(context);
     final background = listening ? colors.signal : colors.accent;
     final foreground = listening ? colors.signalInk : colors.accentInk;
 
     return Semantics(
       button: true,
       label: hearingClip
-          ? 'Transcribing a recording'
-          : (listening ? 'Stop dictation' : 'Start dictation'),
-      hint: 'Tap to start, tap again to stop, or hold while speaking',
+          ? l10n.micHearingClip
+          : (listening ? l10n.micStop : l10n.micStart),
+      hint: l10n.micHint,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
@@ -69,7 +71,11 @@ class MicButton extends StatelessWidget {
               ),
               const SizedBox(width: 8),
               Text(
-                listening ? (hearingClip ? 'Hearing the clip' : 'Listening') : 'Dictate',
+                listening
+                    ? (hearingClip
+                        ? l10n.micLabelHearing
+                        : l10n.micLabelListening)
+                    : l10n.micLabelIdle,
                 style: AppText.button(colors).copyWith(
                   color: foreground,
                   fontSize: 14,

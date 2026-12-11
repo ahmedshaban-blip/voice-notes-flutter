@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import '../services/audio_service.dart';
 import '../services/backup_service.dart';
 import '../services/clip_transcriber.dart';
@@ -13,6 +14,19 @@ import '../widgets/editor_pane.dart';
 import '../widgets/empty_states.dart';
 import '../widgets/list_pane.dart';
 import '../widgets/settings_sheet.dart';
+import '../widgets/status_line.dart';
+
+/// A line the user has to see: what failed, and what is still safe.
+@immutable
+class AppNotice {
+  const AppNotice(this.message, {this.isError = false, this.retry});
+
+  final String message;
+  final bool isError;
+
+  /// Runs the failed action again. Null when there is nothing to re-run.
+  final VoidCallback? retry;
+}
 
 /// Wide screens show list and editor side by side; a phone shows one at a time.
 class NotesPage extends StatefulWidget {
@@ -42,15 +56,29 @@ class _NotesPageState extends State<NotesPage> {
 
   late final SpeechService _speech = widget.speechService ?? SpeechService();
   bool _autoSelected = false;
+  AppNotice? _notice;
+  Timer? _noticeTimer;
 
-  void _showMessage(String message, {Duration duration = const Duration(seconds: 2)}) {
-    final messenger = ScaffoldMessenger.maybeOf(context);
-    if (messenger == null) return;
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(content: Text(message), duration: duration),
-      );
+  /// An error stays until the user acts on it. A plain confirmation goes away
+  /// on its own, the way the snackbar used to.
+  void _show(String message, {bool isError = false, VoidCallback? retry}) {
+    _noticeTimer?.cancel();
+    setState(() => _notice = AppNotice(message, isError: isError, retry: retry));
+    if (!isError) {
+      _noticeTimer = Timer(const Duration(seconds: 4), () {
+        if (mounted) setState(() => _notice = null);
+      });
+    }
+  }
+
+  void _showMessage(String message) => _show(message);
+
+  void _showError(String message, {VoidCallback? retry}) =>
+      _show(message, isError: true, retry: retry);
+
+  void _dismissNotice() {
+    _noticeTimer?.cancel();
+    if (_notice != null) setState(() => _notice = null);
   }
 
   void _createNote() {
@@ -83,9 +111,10 @@ class _NotesPageState extends State<NotesPage> {
   }
 
   Future<void> _backup() async {
+    final l10n = AppLocalizations.of(context);
     try {
       final result = await _withProgress(
-        'Backing up',
+        l10n.backupTitle,
         (report) => widget.backupService.save(
           widget.controller.document,
           recordings: widget.controller.recordings,
@@ -94,67 +123,75 @@ class _NotesPageState extends State<NotesPage> {
       );
       if (!mounted) return;
       if (result.cancelled) {
-        _showMessage('Backup cancelled');
+        _show(l10n.backupCancelled);
         return;
       }
       final size = describeBytes(result.bytes);
       final clips = result.clips == 0
-          ? 'All notes; there were no voice clips to pack.'
-          : 'All notes and ${result.clips} voice clip${result.clips == 1 ? '' : 's'}.';
+          ? l10n.backupNoClips
+          : l10n.backupClips(result.clips);
       final missing = result.missingClips == 0
           ? ''
-          : ' ${result.missingClips} clip${result.missingClips == 1 ? ' was' : 's were'} left out: their audio is not on this phone.';
-      _showMessage(
-        'Backup saved as ${result.fileName} ($size). $clips$missing',
-        duration: const Duration(seconds: 5),
-      );
+          : ' ${l10n.backupMissing(result.missingClips)}';
+      _show(l10n.backupSavedAs(result.fileName ?? '', size, clips, missing));
     } catch (error) {
       if (!mounted) return;
-      _showMessage('Backup failed: $error', duration: const Duration(seconds: 4));
+      _showError(
+        l10n.backupFailed('$error'),
+        retry: () => unawaited(_backup()),
+      );
     }
   }
 
   Future<void> _restore() async {
+    final l10n = AppLocalizations.of(context);
     try {
       final backup = await _withProgress(
-        'Restoring',
+        l10n.restoreTitle,
         (report) => widget.backupService.pickBackup(onProgress: report),
       );
       if (!mounted) return;
       if (backup == null) {
-        _showMessage('Restore cancelled');
+        _show(l10n.restoreCancelled);
         return;
       }
       final added = widget.controller.importDocument(backup.document);
       final clips = await widget.controller.importRecordings(backup.recordings);
       if (!mounted) return;
       if (added == 0 && clips == 0) {
-        _showMessage('Nothing new in that backup');
+        _show(l10n.nothingNew);
         return;
       }
-      _showMessage(_restoreMessage(added, clips, backup), duration: const Duration(seconds: 5));
+      _show(_restoreMessage(l10n, added, clips, backup));
     } on FormatException {
       if (!mounted) return;
-      _showMessage('That file is not a notes backup');
+      _showError(l10n.notABackup, retry: () => unawaited(_restore()));
     } catch (error) {
       if (!mounted) return;
-      _showMessage('Restore failed: $error', duration: const Duration(seconds: 4));
+      _showError(
+        l10n.restoreFailed('$error'),
+        retry: () => unawaited(_restore()),
+      );
     }
   }
 
   /// What a restore did, in one line, including the honest part: an old JSON
   /// backup never carried audio, and a clip the file mentioned can be missing.
-  String _restoreMessage(int notes, int clips, BackupRestore backup) {
-    final parts = <String>[
-      if (notes > 0) '$notes note${notes == 1 ? '' : 's'}',
-      if (clips > 0) '$clips voice clip${clips == 1 ? '' : 's'}',
-    ];
-    final head = 'Restored ${parts.join(' and ')}';
-    if (backup.legacy) {
-      return '$head. That backup was made before audio was kept in it, so it has no voice clips.';
-    }
+  String _restoreMessage(
+    AppLocalizations l10n,
+    int notes,
+    int clips,
+    BackupRestore backup,
+  ) {
+    final notePart = notes > 0 ? l10n.restoreNotesPart(notes) : null;
+    final clipPart = clips > 0 ? l10n.restoreClipsPart(clips) : null;
+    final parts = notePart == null
+        ? (clipPart ?? '')
+        : (clipPart == null ? notePart : l10n.andJoin(notePart, clipPart));
+    final head = l10n.restoredHead(parts);
+    if (backup.legacy) return l10n.restoredLegacy(head);
     if (backup.skippedAudio > 0) {
-      return '$head. ${backup.skippedAudio} clip${backup.skippedAudio == 1 ? ' was' : 's were'} missing from the file.';
+      return l10n.restoredSkipped(head, backup.skippedAudio);
     }
     return head;
   }
@@ -166,6 +203,12 @@ class _NotesPageState extends State<NotesPage> {
       onBackup: _backup,
       onRestore: _restore,
     );
+  }
+
+  @override
+  void dispose() {
+    _noticeTimer?.cancel();
+    super.dispose();
   }
 
   @override
@@ -189,6 +232,15 @@ class _NotesPageState extends State<NotesPage> {
               }
             }
 
+            final notice = _notice;
+            final statusLine = notice == null
+                ? null
+                : StatusLine(
+                    message: notice.message,
+                    isError: notice.isError,
+                    onRetry: notice.retry,
+                  );
+
             final list = NotesListPane(
               controller: widget.controller,
               onCreate: _createNote,
@@ -203,6 +255,9 @@ class _NotesPageState extends State<NotesPage> {
                     controller: widget.controller,
                     speech: _speech,
                     onMessage: _showMessage,
+                    onError: (message, retry) =>
+                        _showError(message, retry: retry),
+                    footer: statusLine,
                     onDeleted: () {
                       if (wide) {
                         widget.controller.select(widget.controller.firstVisibleId);
@@ -219,10 +274,13 @@ class _NotesPageState extends State<NotesPage> {
             return PopScope(
               canPop: wide || selected == null,
               onPopInvokedWithResult: (didPop, result) {
-                if (!didPop) widget.controller.select(null);
+                if (!didPop) {
+                  _dismissNotice();
+                  widget.controller.select(null);
+                }
               },
               child: Scaffold(
-                backgroundColor: colors.paper,
+                backgroundColor: colors.bg,
                 body: SafeArea(
                   child: Center(
                     child: ConstrainedBox(
@@ -230,31 +288,42 @@ class _NotesPageState extends State<NotesPage> {
                       child: wide
                           ? Row(
                               children: <Widget>[
-                                SizedBox(width: 372, child: list),
+                                SizedBox(
+                                  width: 372,
+                                  child: ColoredBox(
+                                    color: colors.bg,
+                                    child: list,
+                                  ),
+                                ),
                                 Container(width: 1, color: colors.line),
                                 Expanded(
                                   child: ColoredBox(
-                                    color: colors.surface,
+                                    color: colors.panel,
                                     child: editor,
                                   ),
                                 ),
                               ],
                             )
                           : AnimatedSwitcher(
-                              duration: const Duration(milliseconds: 220),
-                              switchInCurve: Curves.easeOutCubic,
-                              switchOutCurve: Curves.easeInCubic,
+                              duration: Motion.enter,
+                              switchInCurve: Motion.curve,
+                              switchOutCurve: Motion.curve,
                               transitionBuilder: (child, animation) =>
                                   FadeTransition(opacity: animation, child: child),
                               child: selected == null
                                   ? KeyedSubtree(
                                       key: const ValueKey<String>('list'),
-                                      child: list,
+                                      child: Column(
+                                        children: <Widget>[
+                                          Expanded(child: list),
+                                          ?statusLine,
+                                        ],
+                                      ),
                                     )
                                   : KeyedSubtree(
                                       key: const ValueKey<String>('editor'),
                                       child: ColoredBox(
-                                        color: colors.surface,
+                                        color: colors.panel,
                                         child: editor,
                                       ),
                                     ),
@@ -286,10 +355,10 @@ class _BackupProgressSheet extends StatelessWidget {
     return PopScope(
       canPop: false,
       child: AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: colors.panel,
         title: Text(
           title,
-          style: AppText.headline(colors).copyWith(fontSize: 17),
+          style: AppText.h1.copyWith(fontSize: 17, color: colors.ink),
         ),
         content: ValueListenableBuilder<BackupProgress>(
           valueListenable: progress,
@@ -298,17 +367,17 @@ class _BackupProgressSheet extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
-                ClipRRect(
-                  borderRadius: BorderRadius.circular(3),
-                  child: LinearProgressIndicator(
-                    value: value.fraction,
-                    minHeight: 5,
-                    backgroundColor: colors.paper,
-                    color: colors.accent,
-                  ),
+                LinearProgressIndicator(
+                  value: value.fraction,
+                  minHeight: 2,
+                  backgroundColor: colors.line,
+                  color: colors.signal,
                 ),
-                const SizedBox(height: 14),
-                Text(value.detail, style: AppText.meta(colors)),
+                const SizedBox(height: Space.s16),
+                Text(
+                  value.detail,
+                  style: AppText.metaBase.copyWith(color: colors.ink2),
+                ),
               ],
             );
           },

@@ -1,7 +1,9 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import '../models/recording.dart';
 import '../theme/app_theme.dart';
+import '../utils/l10n_date.dart';
 import '../utils/text_utils.dart';
 
 /// Everything audio for the open note.
@@ -79,6 +81,7 @@ class RecordingsPanel extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final l10n = AppLocalizations.of(context);
     final count = recordings.length;
     final busy = busyId != null;
 
@@ -113,7 +116,9 @@ class RecordingsPanel extends StatelessWidget {
                   size: 16,
                 ),
                 label: Text(
-                  recording ? 'Stop  ·  ${_clock(elapsed)}' : 'Record',
+                  recording
+                      ? '${l10n.panelStop}  ·  ${clock(elapsed)}'
+                      : l10n.panelRecord,
                   style: AppText.button(colors).copyWith(
                     fontSize: 12.5,
                     color: recording ? colors.signalInk : colors.accent,
@@ -124,12 +129,12 @@ class RecordingsPanel extends StatelessWidget {
               Expanded(
                 child: Text(
                   recording
-                      ? 'Recording a voice clip. Nothing is being transcribed.'
+                      ? l10n.panelRecordingNote
                       : (count == 0
-                          ? 'Records sound only. Add the words later with Transcribe.'
+                          ? l10n.panelEmptyHint
                           : (count == 1
-                              ? '1 recording in this note'
-                              : '$count recordings in this note')),
+                              ? l10n.panelOneRecording
+                              : l10n.panelManyRecordings(count))),
                   maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.meta(colors).copyWith(
@@ -180,10 +185,6 @@ class RecordingsPanel extends StatelessWidget {
     );
   }
 
-  static String _clock(Duration value) {
-    final seconds = value.inSeconds;
-    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-  }
 }
 
 class _ClipRow extends StatelessWidget {
@@ -216,6 +217,7 @@ class _ClipRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
+    final l10n = AppLocalizations.of(context);
     final id = recording.id;
 
     return Padding(
@@ -229,8 +231,8 @@ class _ClipRow extends StatelessWidget {
                 key: ValueKey<String>('clip-play-$id'),
                 icon: playing ? Icons.pause_rounded : Icons.play_arrow_rounded,
                 tooltip: missing
-                    ? 'The audio file is missing from this phone'
-                    : (playing ? 'Pause' : 'Play this recording'),
+                    ? l10n.missingAudioTooltip
+                    : (playing ? l10n.pause : l10n.playTooltip),
                 onPressed: missing ? null : onPlay,
               ),
               const SizedBox(width: 10),
@@ -239,7 +241,7 @@ class _ClipRow extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: <Widget>[
                     Text(
-                      '${recording.label}  ·  ${_stamp(recording.created)}',
+                      '${recording.isStandalone ? l10n.clipLabelVoice : l10n.clipLabelDictation}  ·  ${clipStamp(context, recording.created)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: AppText.label(colors).copyWith(
@@ -249,8 +251,8 @@ class _ClipRow extends StatelessWidget {
                       ),
                     ),
                     const SizedBox(height: 2),
-                    Text(
-                      '${_clock(position)} / ${_clock(total)}',
+                    Readout(
+                      '${clock(position)} / ${clock(total)}',
                       style: AppText.meta(colors),
                     ),
                   ],
@@ -267,14 +269,14 @@ class _ClipRow extends StatelessWidget {
                     tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                     textStyle: AppText.button(colors).copyWith(fontSize: 12.5),
                   ),
-                  child: Text(busy ? 'Working…' : 'Transcribe'),
+                  child: Text(busy ? l10n.working : l10n.transcribe),
                 ),
               IconButton(
                 key: ValueKey<String>('clip-delete-$id'),
                 onPressed: busy ? null : onDelete,
                 icon: Icon(Icons.delete_outline_rounded,
                     size: 17, color: colors.inkFaint),
-                tooltip: 'Delete this recording, keep the note',
+                tooltip: l10n.deleteRecordingTooltip,
                 splashRadius: 18,
                 padding: EdgeInsets.zero,
                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
@@ -300,15 +302,6 @@ class _ClipRow extends StatelessWidget {
     );
   }
 
-  static String _stamp(DateTime date) {
-    String two(int value) => value.toString().padLeft(2, '0');
-    return '${date.day}/${two(date.month)} ${two(date.hour)}:${two(date.minute)}';
-  }
-
-  static String _clock(Duration value) {
-    final seconds = value.inSeconds;
-    return '${seconds ~/ 60}:${(seconds % 60).toString().padLeft(2, '0')}';
-  }
 }
 
 class _RoundAction extends StatelessWidget {

@@ -1,25 +1,110 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import '../theme/app_theme.dart';
 import '../utils/text_utils.dart';
 
-class _Mark extends StatelessWidget {
-  const _Mark({required this.icon});
+/// The shape every empty state takes: a small label, a heading, one sentence,
+/// and at most one key. No card, no rounded badge, no illustration.
+class _EmptyBody extends StatelessWidget {
+  const _EmptyBody({
+    required this.label,
+    required this.title,
+    required this.body,
+    this.titleDirection,
+    this.actionLabel,
+    this.onAction,
+  });
 
-  final IconData icon;
+  final String label;
+  final String title;
+  final String body;
+  final TextDirection? titleDirection;
+  final String? actionLabel;
+  final VoidCallback? onAction;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return Container(
-      width: 54,
-      height: 54,
-      decoration: BoxDecoration(
-        color: colors.accentWash,
-        borderRadius: BorderRadius.circular(17),
-        border: Border.all(color: colors.accent.withValues(alpha: 0.16)),
+    return Center(
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          Space.gutter + 8,
+          Space.s24,
+          Space.gutter + 8,
+          Space.s40,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Row(
+              mainAxisAlignment: MainAxisAlignment.center,
+              children: <Widget>[
+                Text(label, style: AppText.micro(context)),
+                const SizedBox(width: Space.s8),
+                Container(width: 24, height: 1, color: colors.line),
+              ],
+            ),
+            const SizedBox(height: Space.s16),
+            Text(
+              title,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              textDirection: titleDirection,
+              style: AppText.h1.copyWith(color: colors.ink),
+            ),
+            const SizedBox(height: Space.s8),
+            ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 290),
+              child: Text(
+                body,
+                textAlign: TextAlign.center,
+                style: AppText.previewBase.copyWith(color: colors.ink2),
+              ),
+            ),
+            if (actionLabel != null) ...<Widget>[
+              const SizedBox(height: Space.s24),
+              _Key(label: actionLabel!, onPressed: onAction),
+            ],
+          ],
+        ),
       ),
-      child: Icon(icon, size: 24, color: colors.accent),
+    );
+  }
+}
+
+class _Key extends StatelessWidget {
+  const _Key({required this.label, required this.onPressed});
+
+  final String label;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onPressed,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: Space.touch),
+          padding: const EdgeInsets.symmetric(horizontal: Space.s20),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            borderRadius: BorderRadius.circular(Radii.key - 1),
+            border: Border.all(color: colors.line2),
+          ),
+          child: Text(
+            label,
+            style: AppText.metaBase.copyWith(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: colors.ink,
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -32,43 +117,13 @@ class EmptyNotesList extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(28, 0, 28, 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const _Mark(icon: Icons.graphic_eq_rounded),
-            const SizedBox(height: 18),
-            Text('No notes yet', style: AppText.headline(colors)),
-            const SizedBox(height: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 280),
-              child: Text(
-                'Start one, then hold the mic and speak. Typing works too.',
-                textAlign: TextAlign.center,
-                style: AppText.preview(colors).copyWith(fontSize: 14),
-              ),
-            ),
-            const SizedBox(height: 22),
-            OutlinedButton.icon(
-              onPressed: onCreate,
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('New note'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: colors.ink,
-                side: BorderSide(color: colors.line),
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                textStyle: AppText.button(colors),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final l10n = AppLocalizations.of(context);
+    return _EmptyBody(
+      label: l10n.emptyLabel,
+      title: l10n.emptyTitle,
+      body: l10n.emptyBody,
+      actionLabel: l10n.newNote,
+      onAction: onCreate,
     );
   }
 }
@@ -82,38 +137,17 @@ class NoSearchResults extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(28, 0, 28, 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            Icon(Icons.search_off_rounded, size: 26, color: colors.inkFaint),
-            const SizedBox(height: 14),
-            Text(
-              'Nothing matches "$query"',
-              textAlign: TextAlign.center,
-              style: AppText.headline(colors).copyWith(fontSize: 17),
-            ),
-            const SizedBox(height: 6),
-            Text(
-              'Try another word, or clear the search.',
-              textAlign: TextAlign.center,
-              style: AppText.preview(colors),
-            ),
-            const SizedBox(height: 16),
-            TextButton(
-              onPressed: onClear,
-              style: TextButton.styleFrom(
-                foregroundColor: colors.accent,
-                textStyle: AppText.button(colors),
-              ),
-              child: const Text('Clear search'),
-            ),
-          ],
-        ),
+    final l10n = AppLocalizations.of(context);
+    return _EmptyBody(
+      label: l10n.nothingFoundLabel,
+      title: l10n.noResultsTitle(query),
+      titleDirection: detectDirection(
+        query,
+        fallback: Directionality.of(context),
       ),
+      body: l10n.noResultsBody,
+      actionLabel: l10n.clearSearch,
+      onAction: onClear,
     );
   }
 }
@@ -126,43 +160,13 @@ class EditorPlaceholder extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const _Mark(icon: Icons.article_outlined),
-            const SizedBox(height: 18),
-            Text('Nothing open', style: AppText.headline(colors)),
-            const SizedBox(height: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 300),
-              child: Text(
-                'Pick a note from the list, or start a new one.',
-                textAlign: TextAlign.center,
-                style: AppText.preview(colors).copyWith(fontSize: 14),
-              ),
-            ),
-            const SizedBox(height: 22),
-            FilledButton.icon(
-              onPressed: onCreate,
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('New note'),
-              style: FilledButton.styleFrom(
-                backgroundColor: colors.accent,
-                foregroundColor: colors.accentInk,
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 14),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                textStyle: AppText.button(colors),
-              ),
-            ),
-          ],
-        ),
-      ),
+    final l10n = AppLocalizations.of(context);
+    return _EmptyBody(
+      label: l10n.emptyLabel,
+      title: l10n.editorNothingOpen,
+      body: l10n.editorPlaceholderBody,
+      actionLabel: l10n.newNote,
+      onAction: onCreate,
     );
   }
 }
@@ -176,50 +180,17 @@ class EmptyCollection extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(28, 0, 28, 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const _Mark(icon: Icons.folder_open_rounded),
-            const SizedBox(height: 18),
-            Text(
-              name,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              textDirection: detectDirection(name),
-              style: AppText.headline(colors),
-            ),
-            const SizedBox(height: 8),
-            ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 280),
-              child: Text(
-                'Nothing in this collection yet. A new note lands here.',
-                textAlign: TextAlign.center,
-                style: AppText.preview(colors).copyWith(fontSize: 14),
-              ),
-            ),
-            const SizedBox(height: 22),
-            OutlinedButton.icon(
-              onPressed: onCreate,
-              icon: const Icon(Icons.add_rounded, size: 18),
-              label: const Text('New note here'),
-              style: OutlinedButton.styleFrom(
-                foregroundColor: colors.ink,
-                side: BorderSide(color: colors.line),
-                padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
-                shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(12),
-                ),
-                textStyle: AppText.button(colors),
-              ),
-            ),
-          ],
-        ),
+    final l10n = AppLocalizations.of(context);
+    return _EmptyBody(
+      label: l10n.emptyLabel,
+      title: name,
+      titleDirection: detectDirection(
+        name,
+        fallback: Directionality.of(context),
       ),
+      body: l10n.emptyCollectionBody,
+      actionLabel: l10n.newNoteHere,
+      onAction: onCreate,
     );
   }
 }
@@ -230,25 +201,11 @@ class EmptyUnfiled extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    return Center(
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(28, 0, 28, 40),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: <Widget>[
-            const _Mark(icon: Icons.inventory_2_outlined),
-            const SizedBox(height: 18),
-            Text('Every note has a home', style: AppText.headline(colors)),
-            const SizedBox(height: 8),
-            Text(
-              'Notes you move out of a collection show up here.',
-              textAlign: TextAlign.center,
-              style: AppText.preview(colors).copyWith(fontSize: 14),
-            ),
-          ],
-        ),
-      ),
+    final l10n = AppLocalizations.of(context);
+    return _EmptyBody(
+      label: l10n.emptyLabel,
+      title: l10n.emptyUnfiledTitle,
+      body: l10n.emptyUnfiledBody,
     );
   }
 }

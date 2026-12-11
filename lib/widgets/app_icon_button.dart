@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import '../theme/app_theme.dart';
 
-/// Square icon action used in the headers. [filled] gives the primary "+".
-class AppIconButton extends StatelessWidget {
+/// A square key: hairline border, 3px corners, no ripple. Pressing it moves it
+/// down a pixel and fills it, which is the only depth in the system.
+class AppIconButton extends StatefulWidget {
   const AppIconButton({
     super.key,
     required this.icon,
@@ -18,30 +19,55 @@ class AppIconButton extends StatelessWidget {
   final String tooltip;
   final VoidCallback? onPressed;
   final Color? color;
+
+  /// The primary key of a header (the "+"): a filled surface, still a square.
   final bool filled;
   final double size;
 
   @override
+  State<AppIconButton> createState() => _AppIconButtonState();
+}
+
+class _AppIconButtonState extends State<AppIconButton> {
+  bool _down = false;
+
+  @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    final side = filled ? 38.0 : 40.0;
-    final foreground = filled
-        ? colors.accentInk
-        : (color ?? colors.inkMuted);
+    final enabled = widget.onPressed != null;
+    final foreground = enabled
+        ? (widget.color ?? (widget.filled ? colors.ink : colors.ink2))
+        : colors.ink3;
 
-    return Tooltip(
-      message: tooltip,
-      waitDuration: const Duration(milliseconds: 600),
-      child: Material(
-        color: filled ? colors.accent : Colors.transparent,
-        shape: const CircleBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onPressed,
-          child: SizedBox(
-            width: side,
-            height: side,
-            child: Icon(icon, size: filled ? 20 : size, color: foreground),
+    return Semantics(
+      button: true,
+      enabled: enabled,
+      label: widget.tooltip,
+      child: Tooltip(
+        message: widget.tooltip,
+        waitDuration: const Duration(milliseconds: 600),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTapDown: enabled ? (_) => setState(() => _down = true) : null,
+          onTapCancel: enabled ? () => setState(() => _down = false) : null,
+          onTapUp: enabled
+              ? (_) {
+                  setState(() => _down = false);
+                  widget.onPressed?.call();
+                }
+              : null,
+          child: AnimatedContainer(
+            duration: Motion.press,
+            curve: Curves.linear,
+            transform: Matrix4.translationValues(0, _down ? 1 : 0, 0),
+            width: 33,
+            height: 33,
+            decoration: BoxDecoration(
+              color: _down || widget.filled ? colors.panelHi : Colors.transparent,
+              borderRadius: BorderRadius.circular(Radii.key - 1),
+              border: Border.all(color: colors.line2),
+            ),
+            child: Icon(widget.icon, size: widget.size, color: foreground),
           ),
         ),
       ),

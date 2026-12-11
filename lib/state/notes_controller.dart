@@ -432,6 +432,20 @@ class NotesController extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// The interface language, or null to follow the phone.
+  Locale? get uiLocale => switch (_settings.uiLanguageName) {
+        'ar' => const Locale('ar'),
+        'en' => const Locale('en'),
+        _ => null,
+      };
+
+  void setUiLanguage(String name) {
+    if (_settings.uiLanguageName == name) return;
+    _settings = _settings.copyWith(uiLanguageName: name);
+    _scheduleSave(immediately: true);
+    notifyListeners();
+  }
+
   void setThemeMode(ThemeMode mode) {
     final name = switch (mode) {
       ThemeMode.light => 'light',

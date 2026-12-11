@@ -73,22 +73,36 @@ class AppSettings {
   const AppSettings({
     this.localeId = 'ar-EG',
     this.themeModeName = 'system',
+    this.uiLanguageName = 'system',
   });
 
-  /// BCP-47 tag passed to the recogniser, e.g. `ar-EG`.
+  /// BCP-47 tag passed to the recogniser, e.g. `ar-EG`. This is the language
+  /// the phone listens for, not the language the app is written in.
   final String localeId;
 
   /// `system`, `light` or `dark`. Stored as text so the file stays readable.
   final String themeModeName;
 
-  AppSettings copyWith({String? localeId, String? themeModeName}) => AppSettings(
+  /// The language of the interface itself: `system`, `en` or `ar`. A file
+  /// written before this field existed reads back as `system`, which is what
+  /// those builds showed anyway.
+  final String uiLanguageName;
+
+  AppSettings copyWith({
+    String? localeId,
+    String? themeModeName,
+    String? uiLanguageName,
+  }) =>
+      AppSettings(
         localeId: localeId ?? this.localeId,
         themeModeName: themeModeName ?? this.themeModeName,
+        uiLanguageName: uiLanguageName ?? this.uiLanguageName,
       );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
         'localeId': localeId,
         'themeMode': themeModeName,
+        'uiLanguage': uiLanguageName,
       };
 
   static AppSettings fromJson(Map<String, dynamic> json) => AppSettings(
@@ -98,5 +112,12 @@ class AppSettings {
         themeModeName: (json['themeMode'] as String?)?.trim().isNotEmpty == true
             ? (json['themeMode'] as String).trim()
             : 'system',
+        uiLanguageName: _uiLanguage(json['uiLanguage']),
       );
+
+  static String _uiLanguage(Object? value) {
+    final name = (value as String?)?.trim().toLowerCase();
+    if (name == 'en' || name == 'ar') return name!;
+    return 'system';
+  }
 }

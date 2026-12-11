@@ -1,14 +1,17 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import '../models/collection.dart';
 import '../models/note.dart';
 import '../state/notes_controller.dart';
 import '../theme/app_theme.dart';
+import '../utils/l10n_date.dart';
 import '../utils/text_utils.dart';
 import 'app_icon_button.dart';
 
-/// The row of folders above the list: All notes, every collection, and the
-/// notes that sit in none. Long-press a collection to rename or delete it.
+/// The collection selector: a channel strip of labels with mono counts. The
+/// open one carries a 2px accent rule sitting on the hairline, and the strip
+/// stops at the edge of the screen instead of drawing a box around itself.
 class CollectionBar extends StatelessWidget {
   const CollectionBar({
     super.key,
@@ -21,94 +24,70 @@ class CollectionBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final l10n = AppLocalizations.of(context);
     final view = controller.view;
 
-    final colors = AppColors.of(context);
-
-    return SizedBox(
-      height: 44,
+    return Container(
+      height: 47,
+      decoration: BoxDecoration(
+        border: Border(bottom: BorderSide(color: colors.line)),
+      ),
       child: Row(
         children: <Widget>[
           Expanded(
-            child: Stack(
+            child: ListView(
+              scrollDirection: Axis.horizontal,
+              padding: const EdgeInsetsDirectional.only(
+                start: Space.gutter,
+                end: Space.s8,
+              ),
               children: <Widget>[
-                ListView(
-                  scrollDirection: Axis.horizontal,
-                  padding: const EdgeInsets.only(left: 16, right: 44),
-                  children: <Widget>[
-                    _Chip(
-                      key: const ValueKey<String>('view-all'),
-                      label: 'All notes',
-                      count: controller.countFor(const CollectionView.all()),
-                      selected: view.isAll,
-                      onTap: () =>
-                          controller.openView(const CollectionView.all()),
-                    ),
-                    for (final collection in controller.collections)
-                      _Chip(
-                        key: ValueKey<String>('view-${collection.id}'),
-                        label: collection.name,
-                        count: controller.countFor(
-                          CollectionView.collection(collection.id),
-                        ),
-                        selected: view.collectionId == collection.id,
-                        rtl:
-                            detectDirection(collection.name) ==
-                            TextDirection.rtl,
-                        onTap: () => controller.openView(
-                          CollectionView.collection(collection.id),
-                        ),
-                        onLongPress: () => showCollectionActions(
-                          context,
-                          controller: controller,
-                          collection: collection,
-                        ),
-                      ),
-                    if (controller.collections.isNotEmpty &&
-                        (controller.unfiledCount > 0 ||
-                            view.scope == CollectionScope.unfiled))
-                      _Chip(
-                        key: const ValueKey<String>('view-unfiled'),
-                        label: 'No collection',
-                        count: controller.unfiledCount,
-                        selected: view.scope == CollectionScope.unfiled,
-                        onTap: () =>
-                            controller.openView(const CollectionView.unfiled()),
-                      ),
-                  ],
+                _Channel(
+                  key: const ValueKey<String>('view-all'),
+                  label: l10n.allLabel,
+                  count: controller.countFor(const CollectionView.all()),
+                  selected: view.isAll,
+                  onTap: () => controller.openView(const CollectionView.all()),
                 ),
-                // Fades the last chip instead of cutting it, so the row reads
-                // as something you can scroll.
-                Positioned(
-                  top: 0,
-                  bottom: 0,
-                  right: 0,
-                  width: 28,
-                  child: IgnorePointer(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.centerLeft,
-                          end: Alignment.centerRight,
-                          colors: <Color>[
-                            colors.paper.withValues(alpha: 0),
-                            colors.paper,
-                          ],
-                        ),
-                      ),
+                for (final collection in controller.collections)
+                  _Channel(
+                    key: ValueKey<String>('view-${collection.id}'),
+                    label: collection.name,
+                    count: controller.countFor(
+                      CollectionView.collection(collection.id),
+                    ),
+                    selected: view.collectionId == collection.id,
+                    onTap: () => controller.openView(
+                      CollectionView.collection(collection.id),
+                    ),
+                    onLongPress: () => showCollectionActions(
+                      context,
+                      controller: controller,
+                      collection: collection,
                     ),
                   ),
-                ),
+                if (controller.collections.isNotEmpty &&
+                    (controller.unfiledCount > 0 ||
+                        view.scope == CollectionScope.unfiled))
+                  _Channel(
+                    key: const ValueKey<String>('view-unfiled'),
+                    label: l10n.noCollection,
+                    count: controller.unfiledCount,
+                    selected: view.scope == CollectionScope.unfiled,
+                    onTap: () =>
+                        controller.openView(const CollectionView.unfiled()),
+                  ),
               ],
             ),
           ),
           Padding(
-            padding: const EdgeInsets.only(right: 8),
+            padding: const EdgeInsetsDirectional.only(end: Space.s12),
             child: AppIconButton(
               key: const ValueKey<String>('new-collection'),
               icon: Icons.create_new_folder_outlined,
-              tooltip: 'New collection  ·  مجموعة جديدة',
-              size: 18,
+              tooltip: l10n.newCollectionTooltip,
+              size: 17,
               onPressed: onCreateCollection,
             ),
           ),
@@ -118,15 +97,14 @@ class CollectionBar extends StatelessWidget {
   }
 }
 
-class _Chip extends StatelessWidget {
-  const _Chip({
+class _Channel extends StatelessWidget {
+  const _Channel({
     super.key,
     required this.label,
     required this.count,
     required this.selected,
     required this.onTap,
     this.onLongPress,
-    this.rtl = false,
   });
 
   final String label;
@@ -134,57 +112,60 @@ class _Chip extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final VoidCallback? onLongPress;
-  final bool rtl;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return Padding(
-      padding: const EdgeInsets.only(right: 8, top: 4, bottom: 4),
-      child: Material(
-        color: selected ? colors.accentWash : Colors.transparent,
-        borderRadius: BorderRadius.circular(999),
-        child: InkWell(
-          onTap: onTap,
-          onLongPress: onLongPress,
-          borderRadius: BorderRadius.circular(999),
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 13),
-            decoration: BoxDecoration(
-              borderRadius: BorderRadius.circular(999),
-              border: Border.all(
-                color: selected
-                    ? colors.accent.withValues(alpha: 0.45)
-                    : colors.line,
-              ),
-            ),
-            child: Row(
-              mainAxisSize: MainAxisSize.min,
-              children: <Widget>[
-                ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 160),
-                  child: Text(
-                    label,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    textDirection: rtl ? TextDirection.rtl : TextDirection.ltr,
-                    style: AppText.label(colors).copyWith(
-                      fontSize: 13,
-                      fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
-                      color: selected ? colors.accent : colors.inkMuted,
+    final direction = detectDirection(
+      label,
+      fallback: Directionality.of(context),
+    );
+
+    return InkWell(
+      onTap: onTap,
+      onLongPress: onLongPress,
+      child: Padding(
+        padding: const EdgeInsetsDirectional.only(end: Space.s20),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.end,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: <Widget>[
+            Expanded(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: <Widget>[
+                  ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 150),
+                    child: Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textDirection: direction,
+                      style: AppText.previewBase.copyWith(
+                        fontSize: 14.5,
+                        height: 1.4,
+                        fontWeight:
+                            selected ? FontWeight.w600 : FontWeight.w400,
+                        color: selected ? colors.ink : colors.ink2,
+                      ),
                     ),
                   ),
-                ),
-                const SizedBox(width: 6),
-                Text(
-                  '$count',
-                  style: AppText.meta(
-                    colors,
-                  ).copyWith(color: selected ? colors.accent : colors.inkFaint),
-                ),
-              ],
+                  const SizedBox(width: Space.s8),
+                  Readout(
+                    '$count',
+                    style: AppText.micro(context).copyWith(
+                      color: selected ? colors.ink2 : colors.ink3,
+                    ),
+                  ),
+                ],
+              ),
             ),
-          ),
+            const SizedBox(height: Space.s8),
+            Container(
+              height: 2,
+              color: selected ? colors.signal : Colors.transparent,
+            ),
+          ],
         ),
       ),
     );
@@ -199,6 +180,7 @@ Future<String?> showCollectionNameDialog(
   String initial = '',
 }) {
   final colors = AppColors.of(context);
+  final l10n = AppLocalizations.of(context);
   var typed = initial;
   return showDialog<String>(
     context: context,
@@ -210,10 +192,10 @@ Future<String?> showCollectionNameDialog(
       }
 
       return AlertDialog(
-        backgroundColor: colors.surface,
+        backgroundColor: colors.panel,
         title: Text(
           title,
-          style: AppText.headline(colors).copyWith(fontSize: 18),
+          style: AppText.h1.copyWith(fontSize: 17, color: colors.ink),
         ),
         content: TextFormField(
           key: const ValueKey<String>('collection-name-field'),
@@ -222,33 +204,42 @@ Future<String?> showCollectionNameDialog(
           textInputAction: TextInputAction.done,
           onChanged: (value) => typed = value,
           onFieldSubmitted: (_) => submit(),
-          textDirection: detectDirection(initial),
-          cursorColor: colors.accent,
-          style: AppText.body(colors).copyWith(fontSize: 15),
+          textDirection: detectDirection(
+            initial,
+            fallback: Directionality.of(context),
+          ),
+          cursorColor: colors.signal,
+          style: AppText.previewBase.copyWith(
+            fontSize: 15,
+            height: 1.4,
+            color: colors.ink,
+          ),
           decoration: InputDecoration(
-            hintText: 'Name  ·  الاسم',
-            hintStyle: AppText.body(colors)
-                .copyWith(fontSize: 15, color: colors.inkFaint),
+            hintText: l10n.nameHint,
+            hintStyle: AppText.previewBase.copyWith(
+              fontSize: 15,
+              height: 1.4,
+              color: colors.ink3,
+            ),
           ),
         ),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(),
             child: Text(
-              'Cancel',
-              style: AppText.button(colors).copyWith(color: colors.inkMuted),
+              l10n.cancel,
+              style: AppText.metaBase.copyWith(
+                fontSize: 13.5,
+                fontWeight: FontWeight.w600,
+                color: colors.ink2,
+              ),
             ),
           ),
-          FilledButton(
+          _FilledKey(
+            label: confirmLabel,
             onPressed: submit,
-            style: FilledButton.styleFrom(
-              backgroundColor: colors.accent,
-              foregroundColor: colors.accentInk,
-            ),
-            child: Text(
-              confirmLabel,
-              style: AppText.button(colors).copyWith(color: colors.accentInk),
-            ),
+            background: colors.ink,
+            foreground: colors.bg,
           ),
         ],
       );
@@ -263,50 +254,54 @@ Future<void> showCollectionActions(
   required Collection collection,
 }) async {
   final colors = AppColors.of(context);
+  final l10n = AppLocalizations.of(context);
   final action = await showModalBottomSheet<String>(
     context: context,
     useSafeArea: true,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.panel,
     builder: (sheetContext) => SafeArea(
       top: false,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          Space.gutter,
+          Space.s12,
+          Space.gutter,
+          Space.s16,
+        ),
         child: Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Center(
-              child: Container(
-                width: 36,
-                height: 4,
-                decoration: BoxDecoration(
-                  color: colors.line,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
+              child: Container(width: 32, height: 2, color: colors.line2),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: Space.s20),
             Text(
               collection.name,
               maxLines: 2,
               overflow: TextOverflow.ellipsis,
-              textDirection: detectDirection(collection.name),
-              style: AppText.headline(colors).copyWith(fontSize: 17),
+              textDirection: detectDirection(
+                collection.name,
+                fallback: Directionality.of(context),
+              ),
+              style: AppText.h1.copyWith(fontSize: 17, color: colors.ink),
             ),
-            const SizedBox(height: 4),
+            const SizedBox(height: Space.s4),
             Text(
-              '${controller.countFor(CollectionView.collection(collection.id))} notes',
-              style: AppText.meta(colors),
+              l10n.notesCount(
+                controller.countFor(CollectionView.collection(collection.id)),
+              ),
+              style: AppText.metaBase.copyWith(color: colors.ink3),
             ),
-            const SizedBox(height: 12),
+            const SizedBox(height: Space.s12),
             _Action(
               icon: Icons.drive_file_rename_outline_rounded,
-              label: 'Rename  ·  إعادة تسمية',
+              label: l10n.rename,
               onTap: () => Navigator.of(sheetContext).pop('rename'),
             ),
             _Action(
               icon: Icons.folder_delete_outlined,
-              label: 'Delete collection  ·  حذف المجموعة',
+              label: l10n.deleteCollection,
               color: colors.signal,
               onTap: () => Navigator.of(sheetContext).pop('delete'),
             ),
@@ -321,8 +316,8 @@ Future<void> showCollectionActions(
   if (action == 'rename') {
     final name = await showCollectionNameDialog(
       context,
-      title: 'Rename collection',
-      confirmLabel: 'Save',
+      title: l10n.renameCollectionTitle,
+      confirmLabel: l10n.save,
       initial: collection.name,
     );
     if (name != null) controller.renameCollection(collection.id, name);
@@ -334,35 +329,34 @@ Future<void> showCollectionActions(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      backgroundColor: colors.surface,
+      backgroundColor: colors.panel,
       title: Text(
-        'Delete "${collection.name}"?',
-        style: AppText.headline(colors).copyWith(fontSize: 18),
+        l10n.deleteCollectionTitle(collection.name),
+        style: AppText.h1.copyWith(fontSize: 17, color: colors.ink),
       ),
       content: Text(
         count == 0
-            ? 'The collection is empty. Nothing else changes.'
-            : 'Its $count ${count == 1 ? 'note stays' : 'notes stay'} and move to No collection. No note is deleted.',
-        style: AppText.preview(colors).copyWith(fontSize: 14),
+            ? l10n.deleteCollectionEmptyBody
+            : l10n.deleteCollectionCountBody(count),
+        style: AppText.previewBase.copyWith(color: colors.ink2),
       ),
       actions: <Widget>[
         TextButton(
           onPressed: () => Navigator.of(dialogContext).pop(false),
           child: Text(
-            'Cancel',
-            style: AppText.button(colors).copyWith(color: colors.inkMuted),
+            l10n.cancel,
+            style: AppText.metaBase.copyWith(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: colors.ink2,
+            ),
           ),
         ),
-        FilledButton(
+        _FilledKey(
+          label: l10n.deleteCollection,
           onPressed: () => Navigator.of(dialogContext).pop(true),
-          style: FilledButton.styleFrom(
-            backgroundColor: colors.signal,
-            foregroundColor: colors.signalInk,
-          ),
-          child: Text(
-            'Delete collection',
-            style: AppText.button(colors).copyWith(color: colors.signalInk),
-          ),
+          background: colors.signal,
+          foreground: colors.onSignal,
         ),
       ],
     ),
@@ -377,48 +371,41 @@ Future<void> showMoveSheet(
   required Note note,
 }) async {
   final colors = AppColors.of(context);
+  final l10n = AppLocalizations.of(context);
   final choice = await showModalBottomSheet<String>(
     context: context,
     useSafeArea: true,
-    backgroundColor: colors.surface,
+    backgroundColor: colors.panel,
     builder: (sheetContext) => AnimatedBuilder(
       animation: controller,
       builder: (context, _) => SafeArea(
         top: false,
         child: SingleChildScrollView(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(20, 10, 20, 14),
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              Space.gutter,
+              Space.s12,
+              Space.gutter,
+              Space.s16,
+            ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Center(
-                  child: Container(
-                    width: 36,
-                    height: 4,
-                    decoration: BoxDecoration(
-                      color: colors.line,
-                      borderRadius: BorderRadius.circular(2),
-                    ),
-                  ),
+                  child: Container(width: 32, height: 2, color: colors.line2),
                 ),
-                const SizedBox(height: 16),
+                const SizedBox(height: Space.s20),
                 Text(
-                  'Move to collection',
-                  style: AppText.headline(colors).copyWith(fontSize: 17),
+                  l10n.moveToCollection,
+                  style: AppText.h1.copyWith(fontSize: 17, color: colors.ink),
                 ),
-                const SizedBox(height: 4),
-                Text('نقل إلى مجموعة', style: AppText.meta(colors)),
-                const SizedBox(height: 10),
+                const SizedBox(height: Space.s12),
                 _Action(
                   icon: Icons.folder_off_outlined,
-                  label: 'No collection',
+                  label: l10n.noCollection,
                   trailing: note.collectionId == null
-                      ? Icon(
-                          Icons.check_rounded,
-                          size: 18,
-                          color: colors.accent,
-                        )
+                      ? Icon(Icons.check_rounded, size: 18, color: colors.ink)
                       : null,
                   onTap: () => Navigator.of(sheetContext).pop(_kNone),
                 ),
@@ -427,17 +414,13 @@ Future<void> showMoveSheet(
                     icon: Icons.folder_outlined,
                     label: collection.name,
                     trailing: note.collectionId == collection.id
-                        ? Icon(
-                            Icons.check_rounded,
-                            size: 18,
-                            color: colors.accent,
-                          )
+                        ? Icon(Icons.check_rounded, size: 18, color: colors.ink)
                         : null,
                     onTap: () => Navigator.of(sheetContext).pop(collection.id),
                   ),
                 _Action(
                   icon: Icons.create_new_folder_outlined,
-                  label: 'New collection…  ·  مجموعة جديدة',
+                  label: l10n.newCollectionEllipsis,
                   onTap: () => Navigator.of(sheetContext).pop(_kNew),
                 ),
               ],
@@ -456,8 +439,8 @@ Future<void> showMoveSheet(
   if (choice == _kNew) {
     final name = await showCollectionNameDialog(
       context,
-      title: 'New collection',
-      confirmLabel: 'Create',
+      title: l10n.newCollection,
+      confirmLabel: l10n.create,
     );
     if (name == null || !context.mounted) return;
     final created = controller.createCollection(name);
@@ -469,6 +452,44 @@ Future<void> showMoveSheet(
 
 const String _kNone = '__none__';
 const String _kNew = '__new__';
+
+class _FilledKey extends StatelessWidget {
+  const _FilledKey({
+    required this.label,
+    required this.onPressed,
+    required this.background,
+    required this.foreground,
+  });
+
+  final String label;
+  final VoidCallback onPressed;
+  final Color background;
+  final Color foreground;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: background,
+      borderRadius: BorderRadius.circular(Radii.key - 1),
+      child: InkWell(
+        onTap: onPressed,
+        child: Container(
+          constraints: const BoxConstraints(minHeight: 40),
+          padding: const EdgeInsets.symmetric(horizontal: Space.s16),
+          alignment: Alignment.center,
+          child: Text(
+            label,
+            style: AppText.metaBase.copyWith(
+              fontSize: 13.5,
+              fontWeight: FontWeight.w600,
+              color: foreground,
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class _Action extends StatelessWidget {
   const _Action({
@@ -491,19 +512,22 @@ class _Action extends StatelessWidget {
     final tint = color ?? colors.ink;
     return InkWell(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(10),
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 4),
+        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 2),
         child: Row(
           children: <Widget>[
-            Icon(icon, size: 19, color: tint),
-            const SizedBox(width: 12),
+            Icon(icon, size: 18, color: tint),
+            const SizedBox(width: Space.s12),
             Expanded(
               child: Text(
                 label,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
-                style: AppText.label(colors).copyWith(
+                textDirection: detectDirection(
+                  label,
+                  fallback: Directionality.of(context),
+                ),
+                style: AppText.metaBase.copyWith(
                   fontSize: 14,
                   fontWeight: FontWeight.w500,
                   color: tint,

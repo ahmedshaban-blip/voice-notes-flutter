@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import '../state/notes_controller.dart';
 import '../theme/app_theme.dart';
 
@@ -62,7 +63,7 @@ class _SavedFlashState extends State<SavedFlash> {
         children: <Widget>[
           Icon(Icons.check_rounded, size: 13, color: colors.inkFaint),
           const SizedBox(width: 5),
-          Text('Saved', style: AppText.meta(colors)),
+          Text(AppLocalizations.of(context).saved, style: AppText.meta(colors)),
         ],
       ),
     );

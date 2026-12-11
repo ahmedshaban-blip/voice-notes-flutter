@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import '../models/note.dart';
 import '../models/recording.dart';
 import '../services/audio_service.dart';
@@ -31,6 +32,8 @@ class NoteEditor extends StatefulWidget {
     required this.speech,
     required this.onDeleted,
     required this.onMessage,
+    this.onError,
+    this.footer,
     this.onBack,
     this.recorder,
     this.player,
@@ -42,6 +45,13 @@ class NoteEditor extends StatefulWidget {
   final SpeechService speech;
   final VoidCallback onDeleted;
   final void Function(String message) onMessage;
+
+  /// A failure the user has to act on: shown in the inline error line, with
+  /// a retry when the same action can simply be run again.
+  final void Function(String message, VoidCallback? retry)? onError;
+
+  /// The error line itself. The page owns it, so it survives a rebuild.
+  final Widget? footer;
   final VoidCallback? onBack;
 
   /// Injected in tests; the app lets the editor build its own.
@@ -152,6 +162,8 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   int _silentRestarts = 0;
   Timer? _restartTimer;
 
+  AppLocalizations get _l10n => AppLocalizations.of(context);
+
   @override
   void initState() {
     super.initState();
@@ -207,7 +219,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     // back to zero and nothing was captured.
     if (reallyAway) {
       unawaited(_stopClip(
-        because: 'Recording stopped because the app left the screen.',
+        because: _l10n.clipStoppedAway,
       ));
     }
   }
@@ -304,7 +316,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     final id = recording.id;
     if (_missing.contains(id)) {
       setState(() => _rowNotes[id] =
-          'The audio file is missing from this phone, so there is nothing to play.');
+          _l10n.missingAudioPlay);
       return;
     }
     setState(() => _rowNotes.remove(id));
@@ -319,7 +331,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         setState(() {
           _loadedId = null;
           _playingId = null;
-          _rowNotes[id] = result.error ?? 'That recording could not be opened.';
+          _rowNotes[id] = result.error ?? _l10n.couldNotOpen;
         });
         return;
       }
@@ -350,7 +362,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     if (!mounted) return;
     setState(() => _playingId = null);
     await _loadClips();
-    widget.onMessage('Recording deleted. The note is untouched.');
+    widget.onMessage(_l10n.clipDeleted);
   }
 
   /// Starts a voice clip: the recorder alone, no recogniser, so the microphone
@@ -367,7 +379,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     if (!mounted || run != _clipRuns) return;
     if (!allowed) {
       setState(() {
-        _status = 'Microphone permission is off. Allow it in Android settings, then try again.';
+        _status = _l10n.micPermissionOff;
         _statusIsError = true;
       });
       return;
@@ -379,7 +391,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     } catch (error) {
       if (!mounted) return;
       setState(() {
-        _status = 'Could not open a file for the recording: $error';
+        _status = _l10n.recordFileFailed('$error');
         _statusIsError = true;
       });
       return;
@@ -403,8 +415,8 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       final why = recorder.startError;
       setState(() {
         _status = why == null
-            ? 'The recorder did not start. Close any other app using the microphone, then try again.'
-            : 'The recorder did not start: $why';
+            ? _l10n.recorderNotStarted
+            : _l10n.recorderNotStartedWhy(why);
         _statusIsError = true;
       });
       return;
@@ -417,8 +429,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       await widget.controller.recordingsRepository.deleteFiles(<String>[name]);
       if (!mounted || run != _clipRuns) return;
       setState(() {
-        _status = 'The recorder opened but is not capturing, so nothing was '
-            'saved. Try again, or close the app that is using the microphone.';
+        _status = _l10n.recorderNotCapturing;
         _statusIsError = true;
       });
       return;
@@ -432,7 +443,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _clipRecording = true;
       _clipFileName = name;
       _clipElapsed = Duration.zero;
-      _status = 'Recording. Tap Stop when you are done.';
+      _status = _l10n.recordingNow;
       _statusIsError = false;
       _audioHint = null;
     });
@@ -466,8 +477,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       await widget.controller.recordingsRepository.deleteFiles(<String>[name]);
       if (!mounted) return;
       setState(() {
-        _status = because ??
-            'Too short to keep. Try again and speak for a moment.';
+        _status = because ?? _l10n.tooShort;
         _statusIsError = because != null;
       });
       return;
@@ -484,11 +494,10 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     );
     if (!mounted) return;
     setState(() {
-      _status = because ??
-          'Saved in this note. Play it, or transcribe it if you want the words.';
+      _status = because ?? _l10n.clipSavedStatus;
       _statusIsError = false;
     });
-    widget.onMessage('Voice clip saved in this note.');
+    widget.onMessage(_l10n.clipSavedMessage);
   }
 
   /// Adds the words of a recording to the note and keeps the audio where it is.
@@ -513,7 +522,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _busyId = id;
       _audioHint = null;
       _rowNotes.remove(id);
-      _status = 'Preparing the recording…';
+      _status = _l10n.preparing;
       _statusIsError = false;
       _interim = '';
     });
@@ -528,8 +537,9 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _endTranscribe(
         run,
         id,
-        'Stopped: the phone did not finish in time.$_kKept',
+        '${_l10n.transcribeTimeout}$_kKept',
         isError: true,
+        retryFor: recording,
       );
     });
 
@@ -539,7 +549,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       if (!mounted || run != _transcribeRuns) return;
       if (problem != null) {
         _missing = <String>{..._missing, id};
-        _endTranscribe(run, id, problem, isError: true);
+        _endTranscribe(run, id, problem, isError: true, retryFor: recording);
         return;
       }
       // A clip that is still being written cannot be played, and dictation is
@@ -556,7 +566,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _endTranscribe(
         run,
         id,
-        'Transcribing failed: $error.$_kKept',
+        '${_l10n.transcribeFailed('$error')}.$_kKept',
         isError: true,
       );
     } finally {
@@ -593,11 +603,16 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   }
 
   /// Said at the end of every failed transcribe.
-  static const String _kKept =
-      ' Nothing was transcribed. Your recording is still here.';
+  String get _kKept => ' ${_l10n.keptNote}';
 
   /// Ends a transcribe that could not finish, and says why on the row.
-  void _endTranscribe(int run, String id, String message, {bool isError = false}) {
+  void _endTranscribe(
+    int run,
+    String id,
+    String message, {
+    bool isError = false,
+    Recording? retryFor,
+  }) {
     if (run != _transcribeRuns) return;
     _transcribing = false;
     _transcribeWatchdog?.cancel();
@@ -618,6 +633,14 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _statusIsError = false;
       _rowNotes[id] = message;
     });
+    // The row says what happened; the error line says it once, in the layout,
+    // with the one action that can fix it.
+    if (isError) {
+      widget.onError?.call(
+        _l10n.transcribeErrorLine,
+        retryFor == null ? null : () => unawaited(_transcribeClip(retryFor)),
+      );
+    }
   }
 
   /// How long one transcribe may take: the clip is played at its own pace, so
@@ -627,6 +650,24 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     final int ms = recording.durationMs <= 0 ? 60000 : recording.durationMs;
     final int budget = (ms * 1.5 + 90000).round().clamp(120000, 1200000).toInt();
     return Duration(milliseconds: budget);
+  }
+
+  /// The recogniser reports a kind and an English sentence. The sentence is a
+  /// service detail; the kind is what the user can act on, in their language.
+  String _problemMessage(SpeechProblem problem) {
+    final l10n = _l10n;
+    return switch (problem.kind) {
+      SpeechProblemKind.unavailable => l10n.problemUnavailable,
+      SpeechProblemKind.permission => l10n.problemPermission,
+      SpeechProblemKind.network => l10n.problemNetwork,
+      SpeechProblemKind.audio => l10n.problemAudio,
+      SpeechProblemKind.busy => l10n.problemBusy,
+      SpeechProblemKind.session => l10n.problemSession,
+      SpeechProblemKind.language => l10n.problemLanguage,
+      SpeechProblemKind.server => l10n.problemServer,
+      SpeechProblemKind.silence => l10n.stoppedNothingHeard,
+      SpeechProblemKind.other => l10n.problemOther,
+    };
   }
 
   void _phase(String text) {
@@ -666,15 +707,21 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       final reason = (result.error ?? 'Transcribing failed')
           .replaceFirst(RegExp(r'\.$'), '');
       final facts = result.facts.isEmpty ? '' : ' (${result.facts})';
-      _endTranscribe(run, recording.id, '$reason.$facts$_kKept', isError: true);
+      _endTranscribe(
+        run,
+        recording.id,
+        '$reason.$facts$_kKept',
+        isError: true,
+        retryFor: recording,
+      );
       return;
     }
     _endTranscribe(
       run,
       recording.id,
-      'Transcribed from the recording. The audio is still here.',
+      _l10n.transcribedStatus,
     );
-    widget.onMessage('Transcribed. The recording is still in the note.');
+    widget.onMessage(_l10n.transcribedMessage);
   }
 
   // ---------------------------------------------------------------- editing
@@ -695,11 +742,11 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       if (_body.text.trim().isNotEmpty) _body.text.trim(),
     ].join('\n\n');
     if (text.isEmpty) {
-      widget.onMessage('This note is empty');
+      widget.onMessage(_l10n.noteEmpty);
       return;
     }
     await Clipboard.setData(ClipboardData(text: text));
-    widget.onMessage('Copied to clipboard');
+    widget.onMessage(_l10n.copied);
   }
 
   Future<void> _confirmDelete() async {
@@ -707,13 +754,14 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (dialogContext) => AlertDialog(
-        title: const Text('Delete this note?'),
-        content: const Text('It will be removed from this phone. This cannot be undone.'),
+        backgroundColor: colors.panel,
+        title: Text(_l10n.deleteNoteTitle, style: AppText.h1.copyWith(fontSize: 17, color: colors.ink)),
+        content: Text(_l10n.deleteNoteBody, style: AppText.preview(colors)),
         actions: <Widget>[
           TextButton(
             onPressed: () => Navigator.of(dialogContext).pop(false),
             child: Text(
-              'Cancel',
+              _l10n.cancel,
               style: AppText.button(colors).copyWith(color: colors.inkMuted),
             ),
           ),
@@ -724,7 +772,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
               foregroundColor: colors.signalInk,
             ),
             child: Text(
-              'Delete',
+              _l10n.delete,
               style: AppText.button(colors).copyWith(color: colors.signalInk),
             ),
           ),
@@ -774,7 +822,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       // A transcribe keeps its own words on the row: the clip is what the
       // recogniser is hearing, not him.
       if (started && !_transcribing) {
-        _status = 'Listening. Speak now.';
+        _status = _l10n.listening;
         _statusIsError = false;
       }
     });
@@ -797,7 +845,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     setState(() {
       _interim = '';
       if (!_transcribing) {
-        _status = 'Listening. Speak now.';
+        _status = _l10n.listening;
         _statusIsError = false;
       }
     });
@@ -845,7 +893,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       if (_wantsListening && _silentRestarts <= 3) {
         _scheduleRestart();
       } else if (_wantsListening) {
-        unawaited(_stopDictation(status: 'Stopped — nothing was heard.'));
+        unawaited(_stopDictation(status: _l10n.stoppedNothingHeard));
       }
       return;
     }
@@ -855,7 +903,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
       _closeSegment();
       return;
     }
-    unawaited(_stopDictation(status: problem.message, isError: true));
+    unawaited(_stopDictation(status: _problemMessage(problem), isError: true));
   }
 
   void _onSpeechStatus(int session, String status) {
@@ -961,7 +1009,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                         decoration: InputDecoration(
                           isCollapsed: true,
                           border: InputBorder.none,
-                          hintText: 'Title  ·  العنوان',
+                          hintText: _l10n.editorTitleHint,
                           hintStyle: AppText.displayTitle(colors)
                               .copyWith(color: colors.inkFaint),
                         ),
@@ -988,8 +1036,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                           isCollapsed: true,
                           border: InputBorder.none,
                           contentPadding: const EdgeInsets.symmetric(vertical: 18),
-                          hintText:
-                              'Type here, or hold the mic and speak.\nاكتب هنا، أو المس المايك واتكلم.',
+                          hintText: _l10n.editorBodyHint,
                           hintStyle: AppText.body(colors)
                               .copyWith(color: colors.inkFaint),
                         ),
@@ -1021,6 +1068,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
           onTranscribe: (recording) => unawaited(_transcribeClip(recording)),
           onDelete: (recording) => unawaited(_deleteClip(recording)),
         ),
+        ?widget.footer,
         _dock(colors, bodyDirection),
       ],
     );
@@ -1034,7 +1082,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
           if (widget.onBack != null)
             AppIconButton(
               icon: Icons.arrow_back_rounded,
-              tooltip: 'All notes',
+              tooltip: _l10n.tooltipAllNotes,
               onPressed: widget.onBack!,
             ),
           const SizedBox(width: 6),
@@ -1045,7 +1093,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             icon: widget.note.collectionId == null
                 ? Icons.folder_outlined
                 : Icons.folder_rounded,
-            tooltip: 'Move to collection  ·  ${widget.controller.collectionName(widget.note.collectionId)}',
+            tooltip: _l10n.tooltipMove,
             onPressed: () => showMoveSheet(
               context,
               controller: widget.controller,
@@ -1057,20 +1105,20 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
             icon: widget.note.pinned
                 ? Icons.push_pin_rounded
                 : Icons.push_pin_outlined,
-            tooltip: widget.note.pinned ? 'Unpin' : 'Pin to top',
+            tooltip: widget.note.pinned ? _l10n.tooltipUnpin : _l10n.tooltipPin,
             color: widget.note.pinned ? colors.signal : null,
             onPressed: () => widget.controller.togglePin(widget.note.id),
           ),
           AppIconButton(
             key: const ValueKey<String>('copy-note'),
             icon: Icons.copy_rounded,
-            tooltip: 'Copy note',
+            tooltip: _l10n.tooltipCopy,
             onPressed: _copyNote,
           ),
           AppIconButton(
             key: const ValueKey<String>('delete-note'),
             icon: Icons.delete_outline_rounded,
-            tooltip: 'Delete note',
+            tooltip: _l10n.tooltipDeleteNote,
             color: colors.signal,
             onPressed: _confirmDelete,
           ),
@@ -1118,7 +1166,14 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   }
 
   Widget _dock(AppColors colors, TextDirection direction) {
-    final words = wordCountLabel(_body.text);
+    final count = _body.text.trim().isEmpty
+        ? 0
+        : _body.text
+            .trim()
+            .split(RegExp(r'\s+'))
+            .where((w) => w.isNotEmpty)
+            .length;
+    final words = count == 0 ? '' : _l10n.wordCount(count);
     return Container(
       decoration: BoxDecoration(
         color: colors.surface,

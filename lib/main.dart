@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'app.dart';
 import 'data/notes_store.dart';
 import 'state/notes_controller.dart';
+import 'theme/app_tokens.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -17,7 +18,12 @@ Future<void> main() async {
   final controller = NotesController(store: FileNotesStore());
   await controller.load();
 
-  runApp(VoiceNotesApp(controller: controller));
+  // The native splash is a still frame of the same surface, so holding it for
+  // a moment costs nothing and keeps the first paint honest: no spinner, no
+  // progress bar, just the wordmark until the app is ready to show itself.
+  await Future<void>.delayed(Motion.splash);
+
+  runApp(VoiceNotesApp(controller: controller, showSplash: true));
 }
 
 /// One audio session for the whole app, set up before anything records or
@@ -47,7 +53,8 @@ Future<void> _configureAudio() async {
         androidWillPauseWhenDucked: true,
       ),
     );
-  } catch (_) {    // A phone that will not configure a session is not a reason to refuse to
+  } catch (_) {
+    // A phone that will not configure a session is not a reason to refuse to
     // start; playback reports its own failures on the row.
   }
 }

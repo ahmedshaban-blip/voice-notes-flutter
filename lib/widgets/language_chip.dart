@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
+import '../l10n/generated/app_localizations.dart';
 import '../models/recognition_language.dart';
 import '../theme/app_theme.dart';
 
@@ -13,8 +14,9 @@ class LanguageChip extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     final language = RecognitionLanguage.byId(localeId);
+    final l10n = AppLocalizations.of(context);
     return Tooltip(
-      message: 'Recognition language: ${language.label}',
+      message: l10n.languageChipTooltip(language.label(l10n)),
       child: Material(
         color: Colors.transparent,
         child: InkWell(
