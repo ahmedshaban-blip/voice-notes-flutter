@@ -45,7 +45,7 @@ class FakeSpeech extends SpeechService {
 /// Stands in for the system file dialogs: the packing and unpacking work is
 /// covered in backup_audio_test.dart, this is about what the screen shows.
 class FakeBackupService extends BackupService {
-  FakeBackupService({this.onSave, this.onPick});
+  const FakeBackupService({this.onSave, this.onPick});
 
   final Future<BackupResult> Function(
     NotesDocument document,

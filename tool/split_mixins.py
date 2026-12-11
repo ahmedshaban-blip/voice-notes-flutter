@@ -83,6 +83,8 @@ def main():
         groups[part] = members.split(',')
     lines = path.read_text().split('\n')
     cs = [i for i, l in enumerate(lines) if l.startswith('class %s ' % cls)][0]
+    m = re.search(r'\bextends\s+([\w<>]+)', lines[cs])
+    base = m.group(1) if m else 'Object'
     end = max(i for i, l in enumerate(lines) if l.strip() == '}')
     blocks = blocks_of(lines, cs + 1, end)
     owner = {}
@@ -151,7 +153,7 @@ def main():
     path.write_text('\n'.join(nl))
     for part in order:
         mix = mixname(part)
-        on = ['Cubit<NotesState>'] + [mixname(d) for d in deps[part]]
+        on = [base] + [mixname(d) for d in deps[part]]
         avail = set()
         for d in deps[part]:
             avail |= set(groups[d]) | set(borrow[d])
