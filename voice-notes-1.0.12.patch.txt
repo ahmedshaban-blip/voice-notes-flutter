@@ -1,0 +1,1809 @@
+diff --git a/lib/app_version.dart b/lib/app_version.dart
+index 7401656..576f880 100644
+--- a/lib/app_version.dart
++++ b/lib/app_version.dart
+@@ -3,4 +3,4 @@
+ /// It is a constant because the app has no plugin for reading the package
+ /// metadata, and `test/app_version_test.dart` fails the build if it ever drifts
+ /// from `version:` in pubspec.yaml.
+-const String appVersion = '1.1.0';
++const String appVersion = '1.1.1';
+diff --git a/lib/data/recordings_repository.dart b/lib/data/recordings_repository.dart
+index fc1d33a..bfb101b 100644
+--- a/lib/data/recordings_repository.dart
++++ b/lib/data/recordings_repository.dart
+@@ -1,5 +1,7 @@
+ import 'dart:io';
+ 
++import '../l10n/generated/app_localizations.dart';
++
+ import 'package:flutter/foundation.dart';
+ import 'package:path_provider/path_provider.dart';
+ 
+@@ -22,7 +24,29 @@ abstract interface class RecordingsRepository {
+   /// Whether the audio behind a recording is still usable, and if not, the
+   /// short line the row should show instead of a play button that does
+   /// nothing.
+-  Future<String?> fileProblem(String fileName);
++  Future<String?> fileProblem(
++    String fileName, {
++    FileProblemText text = const FileProblemText(),
++  });
++}
++
++/// The reasons a clip cannot be played, in the language of the interface.
++@immutable
++class FileProblemText {
++  const FileProblemText({
++    this.missing = 'The audio file is missing from this phone.',
++    this.empty = 'The audio file is empty, so there is nothing to play.',
++  });
++
++  factory FileProblemText.of(AppLocalizations l10n) => FileProblemText(
++        missing: l10n.audioMissing,
++        empty: l10n.audioEmpty,
++      );
++
++  final String missing;
++  final String empty;
++
++  String unreadable(Object error) => 'The audio file could not be read: $error';
+ }
+ 
+ /// `recordings.json` next to `notes.json`, audio in an `audio/` folder beside
+@@ -96,18 +120,17 @@ class FileRecordingsRepository implements RecordingsRepository {
+   }
+ 
+   @override
+-  Future<String?> fileProblem(String fileName) async {
++  Future<String?> fileProblem(
++    String fileName, {
++    FileProblemText text = const FileProblemText(),
++  }) async {
+     try {
+       final file = File(await pathFor(fileName));
+-      if (!await file.exists()) {
+-        return 'The audio file is missing from this phone.';
+-      }
+-      if (await file.length() == 0) {
+-        return 'The audio file is empty, so there is nothing to play.';
+-      }
++      if (!await file.exists()) return text.missing;
++      if (await file.length() == 0) return text.empty;
+       return null;
+     } catch (error) {
+-      return 'The audio file could not be read: $error';
++      return text.unreadable(error);
+     }
+   }
+ 
+@@ -160,5 +183,9 @@ class MemoryRecordingsRepository implements RecordingsRepository {
+   Future<List<String>> listFiles() async => files.toList(growable: false);
+ 
+   @override
+-  Future<String?> fileProblem(String fileName) async => null;
++  Future<String?> fileProblem(
++    String fileName, {
++    FileProblemText text = const FileProblemText(),
++  }) async =>
++      null;
+ }
+diff --git a/lib/l10n/app_ar.arb b/lib/l10n/app_ar.arb
+index f921469..07d6b51 100644
+--- a/lib/l10n/app_ar.arb
++++ b/lib/l10n/app_ar.arb
+@@ -59,6 +59,12 @@
+   "moveToCollection": "نقل إلى مجموعة",
+   "newCollectionEllipsis": "مجموعة جديدة…",
+   "backupTitle": "بنسخ احتياطي",
++  "backupChecking": "بنشوف الكليبات الصوتية",
++  "backupPacking": "بنضغط الكليبات الصوتية",
++  "backupUnpacking": "بنفك الكليبات الصوتية",
++  "audioMissing": "ملف الصوت مش على التليفون.",
++  "audioEmpty": "ملف الصوت فاضي، فمفيش حاجة تتشغل.",
++  "audioUnreadable": "مش قادر أقرا ملف الصوت: {error}",
+   "restoreTitle": "بنسترجع",
+   "backupCancelled": "النسخ الاحتياطي اتلغى",
+   "restoreCancelled": "الاسترجاع اتلغى",
+@@ -87,6 +93,7 @@
+   "saved": "محفوظ",
+   "deleteNoteTitle": "أحذف المذكرة دي؟",
+   "deleteNoteBody": "هتتشال من التليفون ده. مفيش رجوع بعد كده.",
++  "deleteNoteConfirm": "{count, plural, =0{أحذف \"{name}\"؟} =1{أحذف \"{name}\" والكليب بتاعه؟} =2{أحذف \"{name}\" والكليبين؟} few{أحذف \"{name}\" و{count} كليبات؟} other{أحذف \"{name}\" و{count} كليب؟}}",
+   "noteEmpty": "المذكرة دي فاضية",
+   "copied": "اتنسخت",
+   "listening": "بيسمع دلوقتي. اتكلم.",
+@@ -112,6 +119,10 @@
+   "clipDeleted": "التسجيل اتحذف. المذكرة زي ما هي.",
+   "wordCount": "{count, plural, =0{مفيش كلمات} =1{كلمة واحدة} =2{كلمتين} few{{count} كلمات} other{{count} كلمة}}",
+   "panelRecord": "تسجيل",
++  "clipsReadout": "كليبات ×{count}",
++  "moreClips": "{count, plural, =1{وواحد غيرهم} =2{واتنين غيرهم} few{و{count} غيرهم} other{و{count} غيرهم}}",
++  "clipsSheetTitle": "كليبات ×{count}",
++  "clipIndexLine": "كليب {index} · {date}",
+   "panelStop": "إيقاف",
+   "panelRecordingNote": "بنسجل كليب صوتي. مفيش تحويل لكلام دلوقتي.",
+   "panelEmptyHint": "بيسجل الصوت بس. ضيف الكلمات بعدين بـ«تحويل لكلام».",
+diff --git a/lib/l10n/app_en.arb b/lib/l10n/app_en.arb
+index b37a413..af24092 100644
+--- a/lib/l10n/app_en.arb
++++ b/lib/l10n/app_en.arb
+@@ -65,6 +65,13 @@
+   "moveToCollection": "Move to collection",
+   "newCollectionEllipsis": "New collection…",
+   "backupTitle": "Backing up",
++  "backupChecking": "Checking voice clips",
++  "backupPacking": "Packing voice clips",
++  "backupUnpacking": "Unpacking voice clips",
++  "audioMissing": "The audio file is missing from this phone.",
++  "audioEmpty": "The audio file is empty, so there is nothing to play.",
++  "audioUnreadable": "The audio file could not be read: {error}",
++  "@audioUnreadable": {"placeholders": {"error": {"type": "String"}}},
+   "restoreTitle": "Restoring",
+   "backupCancelled": "Backup cancelled",
+   "restoreCancelled": "Restore cancelled",
+@@ -104,6 +111,8 @@
+   "saved": "Saved",
+   "deleteNoteTitle": "Delete this note?",
+   "deleteNoteBody": "It will be removed from this phone. This cannot be undone.",
++  "deleteNoteConfirm": "{count, plural, =0{Delete \"{name}\"?} =1{Delete \"{name}\" and its 1 clip?} other{Delete \"{name}\" and its {count} clips?}}",
++  "@deleteNoteConfirm": {"placeholders": {"name": {"type": "String"}, "count": {"type": "int"}}},
+   "noteEmpty": "This note is empty",
+   "copied": "Copied to clipboard",
+   "listening": "Listening. Speak now.",
+@@ -133,6 +142,14 @@
+   "wordCount": "{count, plural, =1{1 word} other{{count} words}}",
+   "@wordCount": {"placeholders": {"count": {"type": "int"}}},
+   "panelRecord": "Record",
++  "clipsReadout": "CLIPS ×{count}",
++  "@clipsReadout": {"placeholders": {"count": {"type": "int"}}},
++  "moreClips": "{count, plural, =1{1 more} other{{count} more}}",
++  "@moreClips": {"placeholders": {"count": {"type": "int"}}},
++  "clipsSheetTitle": "Clips ×{count}",
++  "@clipsSheetTitle": {"placeholders": {"count": {"type": "int"}}},
++  "clipIndexLine": "Clip {index} · {date}",
++  "@clipIndexLine": {"placeholders": {"index": {"type": "int"}, "date": {"type": "String"}}},
+   "panelStop": "Stop",
+   "panelRecordingNote": "Recording a voice clip. Nothing is being transcribed.",
+   "panelEmptyHint": "Records sound only. Add the words later with Transcribe.",
+diff --git a/lib/screens/notes_page.dart b/lib/screens/notes_page.dart
+index 093ac61..f9d8e91 100644
+--- a/lib/screens/notes_page.dart
++++ b/lib/screens/notes_page.dart
+@@ -119,6 +119,7 @@ class _NotesPageState extends State<NotesPage> {
+           widget.controller.document,
+           recordings: widget.controller.recordings,
+           onProgress: report,
++          labels: BackupLabels.of(l10n),
+         ),
+       );
+       if (!mounted) return;
+@@ -148,7 +149,10 @@ class _NotesPageState extends State<NotesPage> {
+     try {
+       final backup = await _withProgress(
+         l10n.restoreTitle,
+-        (report) => widget.backupService.pickBackup(onProgress: report),
++        (report) => widget.backupService.pickBackup(
++          onProgress: report,
++          labels: BackupLabels.of(l10n),
++        ),
+       );
+       if (!mounted) return;
+       if (backup == null) {
+diff --git a/lib/services/backup_service.dart b/lib/services/backup_service.dart
+index c08c957..8201a7d 100644
+--- a/lib/services/backup_service.dart
++++ b/lib/services/backup_service.dart
+@@ -7,10 +7,32 @@ import 'package:path_provider/path_provider.dart';
+ 
+ import '../data/recordings_repository.dart';
+ import '../models/note.dart';
++import '../l10n/generated/app_localizations.dart';
+ import '../models/notes_document.dart';
+ import '../models/recording.dart';
+ import 'backup_archive.dart';
+ 
++/// The words the progress line uses. English by default so the service stands
++/// on its own; the app passes the localized set.
++@immutable
++class BackupLabels {
++  const BackupLabels({
++    this.checking = 'Checking voice clips',
++    this.packing = 'Packing voice clips',
++    this.unpacking = 'Unpacking voice clips',
++  });
++
++  factory BackupLabels.of(AppLocalizations l10n) => BackupLabels(
++        checking: l10n.backupChecking,
++        packing: l10n.backupPacking,
++        unpacking: l10n.backupUnpacking,
++      );
++
++  final String checking;
++  final String packing;
++  final String unpacking;
++}
++
+ /// How far a backup or a restore has got, for the line under the progress bar.
+ @immutable
+ class BackupProgress {
+@@ -159,6 +181,7 @@ class BackupService {
+     NotesDocument document, {
+     List<Recording> recordings = const <Recording>[],
+     void Function(BackupProgress progress)? onProgress,
++    BackupLabels labels = const BackupLabels(),
+   }) async {
+     final stamp = _dateStamp(DateTime.now());
+     final fileName = 'voice-notes-$stamp.zip';
+@@ -171,6 +194,7 @@ class BackupService {
+         recordings: recordings,
+         target: temp,
+         onProgress: onProgress,
++        labels: labels,
+       );
+     } on FileSystemException catch (error) {
+       await _deleteQuietly(temp);
+@@ -211,6 +235,7 @@ class BackupService {
+     List<Recording> recordings = const <Recording>[],
+     required File target,
+     void Function(BackupProgress progress)? onProgress,
++    BackupLabels labels = const BackupLabels(),
+   }) async {
+     final repository = _audio;
+     final packed = <Recording>[];
+@@ -218,7 +243,7 @@ class BackupService {
+     var missing = 0;
+     var total = 0;
+ 
+-    onProgress?.call(const BackupProgress(label: 'Checking voice clips'));
++    onProgress?.call(BackupProgress(label: labels.checking));
+     for (final recording in recordings) {
+       final name = recording.fileName;
+       if (!_safeFileName(name)) {
+@@ -256,7 +281,7 @@ class BackupService {
+       var done = 0;
+       var bytes = 0;
+       onProgress?.call(
+-        BackupProgress(label: 'Packing voice clips', done: 0, total: packed.length),
++        BackupProgress(label: labels.packing, done: 0, total: packed.length),
+       );
+       for (final recording in packed) {
+         final file = sources[recording.fileName]!;
+@@ -265,7 +290,7 @@ class BackupService {
+         bytes += await file.length();
+         onProgress?.call(
+           BackupProgress(
+-            label: 'Packing voice clips',
++            label: labels.packing,
+             done: done,
+             total: packed.length,
+             bytes: bytes,
+@@ -296,6 +321,7 @@ class BackupService {
+   /// not a notes backup.
+   Future<BackupRestore?> pickBackup({
+     void Function(BackupProgress progress)? onProgress,
++    BackupLabels labels = const BackupLabels(),
+   }) async {
+     final path = await FlutterFileDialog.pickFile(
+       params: const OpenFileDialogParams(
+@@ -304,7 +330,7 @@ class BackupService {
+       ),
+     );
+     if (path == null) return null;
+-    return readArchive(File(path), onProgress: onProgress);
++    return readArchive(File(path), onProgress: onProgress, labels: labels);
+   }
+ 
+   /// Reads a backup: a ZIP with the audio, or the JSON file the builds before
+@@ -312,6 +338,7 @@ class BackupService {
+   Future<BackupRestore> readArchive(
+     File file, {
+     void Function(BackupProgress progress)? onProgress,
++    BackupLabels labels = const BackupLabels(),
+   }) async {
+     if (!await file.exists()) {
+       throw const FormatException('That file is not on this phone any more.');
+@@ -348,7 +375,7 @@ class BackupService {
+       var done = 0;
+       onProgress?.call(
+         BackupProgress(
+-          label: 'Unpacking voice clips',
++          label: labels.unpacking,
+           done: 0,
+           total: index.recordings.length,
+         ),
+@@ -376,7 +403,7 @@ class BackupService {
+         }
+         onProgress?.call(
+           BackupProgress(
+-            label: 'Unpacking voice clips',
++            label: labels.unpacking,
+             done: done,
+             total: index.recordings.length,
+             bytes: bytes,
+diff --git a/lib/state/notes_controller.dart b/lib/state/notes_controller.dart
+index 6ce4102..1a1d407 100644
+--- a/lib/state/notes_controller.dart
++++ b/lib/state/notes_controller.dart
+@@ -69,8 +69,11 @@ class NotesController extends ChangeNotifier {
+       recordingsRepository.pathFor(recording.fileName);
+ 
+   /// Null when the audio is there and readable, or the line to show on the row.
+-  Future<String?> fileProblem(Recording recording) =>
+-      recordingsRepository.fileProblem(recording.fileName);
++  Future<String?> fileProblem(
++    Recording recording, {
++    FileProblemText text = const FileProblemText(),
++  }) =>
++      recordingsRepository.fileProblem(recording.fileName, text: text);
+   CollectionView get view => _view;
+ 
+   Collection? get openCollection {
+diff --git a/lib/widgets/app_icon_button.dart b/lib/widgets/app_icon_button.dart
+index 12285d2..50c58bc 100644
+--- a/lib/widgets/app_icon_button.dart
++++ b/lib/widgets/app_icon_button.dart
+@@ -13,6 +13,7 @@ class AppIconButton extends StatefulWidget {
+     this.color,
+     this.filled = false,
+     this.size = 19,
++    this.side = 33,
+   });
+ 
+   final IconData icon;
+@@ -24,6 +25,9 @@ class AppIconButton extends StatefulWidget {
+   final bool filled;
+   final double size;
+ 
++  /// The key's square side. The list header uses 33, the editor 38.
++  final double side;
++
+   @override
+   State<AppIconButton> createState() => _AppIconButtonState();
+ }
+@@ -60,8 +64,8 @@ class _AppIconButtonState extends State<AppIconButton> {
+             duration: Motion.press,
+             curve: Curves.linear,
+             transform: Matrix4.translationValues(0, _down ? 1 : 0, 0),
+-            width: 33,
+-            height: 33,
++            width: widget.side,
++            height: widget.side,
+             decoration: BoxDecoration(
+               color: _down || widget.filled ? colors.panelHi : Colors.transparent,
+               borderRadius: BorderRadius.circular(Radii.key - 1),
+diff --git a/lib/widgets/editor_pane.dart b/lib/widgets/editor_pane.dart
+index 39b48e7..63611c7 100644
+--- a/lib/widgets/editor_pane.dart
++++ b/lib/widgets/editor_pane.dart
+@@ -5,6 +5,7 @@ import 'package:flutter/services.dart';
+ import 'package:speech_to_text/speech_recognition_result.dart';
+ 
+ import '../l10n/generated/app_localizations.dart';
++import '../data/recordings_repository.dart';
+ import '../models/note.dart';
+ import '../models/recording.dart';
+ import '../services/audio_service.dart';
+@@ -12,6 +13,7 @@ import '../services/clip_transcriber.dart';
+ import '../services/speech_service.dart';
+ import '../state/notes_controller.dart';
+ import '../theme/app_theme.dart';
++import '../utils/l10n_date.dart';
+ import '../utils/text_utils.dart';
+ import '../utils/transcript.dart';
+ import 'app_icon_button.dart';
+@@ -162,8 +164,21 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+   int _silentRestarts = 0;
+   Timer? _restartTimer;
+ 
++  /// True while the delete confirmation bar is open under the top bar.
++  bool _confirmDeleteOpen = false;
++
++  /// The words for a clip whose file cannot be read. Captured once the context
++  /// is ready, because initState loads the clips before that.
++  FileProblemText _problemText = const FileProblemText();
++
+   AppLocalizations get _l10n => AppLocalizations.of(context);
+ 
++  @override
++  void didChangeDependencies() {
++    super.didChangeDependencies();
++    _problemText = FileProblemText.of(AppLocalizations.of(context));
++  }
++
+   @override
+   void initState() {
+     super.initState();
+@@ -269,7 +284,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     // button over a file that is not there.
+     final missing = <String>{};
+     for (final clip in clips) {
+-      final problem = await widget.controller.fileProblem(clip);
++      final problem = await widget.controller.fileProblem(clip, text: _problemText);
+       if (problem != null) {
+         missing.add(clip.id);
+         _rowNotes[clip.id] = problem;
+@@ -545,7 +560,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+ 
+     try {
+       final path = await widget.controller.pathOf(recording);
+-      final problem = await widget.controller.fileProblem(recording);
++      final problem = await widget.controller.fileProblem(recording, text: _problemText);
+       if (!mounted || run != _transcribeRuns) return;
+       if (problem != null) {
+         _missing = <String>{..._missing, id};
+@@ -749,37 +764,11 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     widget.onMessage(_l10n.copied);
+   }
+ 
+-  Future<void> _confirmDelete() async {
+-    final colors = AppColors.of(context);
+-    final confirmed = await showDialog<bool>(
+-      context: context,
+-      builder: (dialogContext) => AlertDialog(
+-        backgroundColor: colors.panel,
+-        title: Text(_l10n.deleteNoteTitle, style: AppText.h1.copyWith(fontSize: 17, color: colors.ink)),
+-        content: Text(_l10n.deleteNoteBody, style: AppText.preview(colors)),
+-        actions: <Widget>[
+-          TextButton(
+-            onPressed: () => Navigator.of(dialogContext).pop(false),
+-            child: Text(
+-              _l10n.cancel,
+-              style: AppText.button(colors).copyWith(color: colors.inkMuted),
+-            ),
+-          ),
+-          FilledButton(
+-            onPressed: () => Navigator.of(dialogContext).pop(true),
+-            style: FilledButton.styleFrom(
+-              backgroundColor: colors.signal,
+-              foregroundColor: colors.signalInk,
+-            ),
+-            child: Text(
+-              _l10n.delete,
+-              style: AppText.button(colors).copyWith(color: colors.signalInk),
+-            ),
+-          ),
+-        ],
+-      ),
+-    );
+-    if (confirmed != true) return;
++  void _requestDelete() {
++    setState(() => _confirmDeleteOpen = true);
++  }
++
++  Future<void> _deleteNow() async {
+     await _stopDictation();
+     widget.controller.deleteNote(widget.note.id);
+     widget.onDeleted();
+@@ -984,6 +973,8 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     return Column(
+       children: <Widget>[
+         _topBar(colors),
++        if (_confirmDeleteOpen) _deleteBar(colors),
++        Container(height: 1, color: colors.line),
+         Expanded(
+           child: Align(
+             alignment: Alignment.topCenter,
+@@ -1076,16 +1067,24 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+ 
+   Widget _topBar(AppColors colors) {
+     return Padding(
+-      padding: const EdgeInsets.fromLTRB(8, 8, 10, 4),
++      padding: const EdgeInsetsDirectional.fromSTEB(
++        Space.s8,
++        Space.s8,
++        Space.s8,
++        Space.s4,
++      ),
+       child: Row(
+         children: <Widget>[
+-          if (widget.onBack != null)
++          if (widget.onBack != null) ...<Widget>[
+             AppIconButton(
++              key: const ValueKey<String>('back-to-list'),
+               icon: Icons.arrow_back_rounded,
+               tooltip: _l10n.tooltipAllNotes,
++              side: 38,
+               onPressed: widget.onBack!,
+             ),
+-          const SizedBox(width: 6),
++            const SizedBox(width: Space.s12),
++          ],
+           SavedFlash(controller: widget.controller),
+           const Spacer(),
+           AppIconButton(
+@@ -1094,6 +1093,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+                 ? Icons.folder_outlined
+                 : Icons.folder_rounded,
+             tooltip: _l10n.tooltipMove,
++            side: 38,
+             onPressed: () => showMoveSheet(
+               context,
+               controller: widget.controller,
+@@ -1106,6 +1106,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+                 ? Icons.push_pin_rounded
+                 : Icons.push_pin_outlined,
+             tooltip: widget.note.pinned ? _l10n.tooltipUnpin : _l10n.tooltipPin,
++            side: 38,
+             color: widget.note.pinned ? colors.signal : null,
+             onPressed: () => widget.controller.togglePin(widget.note.id),
+           ),
+@@ -1113,20 +1114,80 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+             key: const ValueKey<String>('copy-note'),
+             icon: Icons.copy_rounded,
+             tooltip: _l10n.tooltipCopy,
++            side: 38,
+             onPressed: _copyNote,
+           ),
++          // A hairline stands between copying and destroying.
++          Padding(
++            padding: const EdgeInsets.symmetric(horizontal: Space.s4),
++            child: Container(width: 1, height: 18, color: colors.line),
++          ),
+           AppIconButton(
+             key: const ValueKey<String>('delete-note'),
+             icon: Icons.delete_outline_rounded,
+             tooltip: _l10n.tooltipDeleteNote,
++            side: 38,
+             color: colors.signal,
+-            onPressed: _confirmDelete,
++            onPressed: _requestDelete,
+           ),
+         ],
+       ),
+     );
+   }
+ 
++  /// The delete confirmation: a bar under the top bar, not a dialog. It names
++  /// what will go, and only the filled key does it.
++  Widget _deleteBar(AppColors colors) {
++    final l10n = _l10n;
++    return Container(
++      decoration: BoxDecoration(
++        color: colors.panelHi,
++        border: Border(bottom: BorderSide(color: colors.line)),
++      ),
++      child: IntrinsicHeight(
++        child: Row(
++          crossAxisAlignment: CrossAxisAlignment.stretch,
++          children: <Widget>[
++            Container(width: 2, color: colors.signal),
++            Expanded(
++              child: Padding(
++                padding: const EdgeInsetsDirectional.fromSTEB(
++                  Space.s12,
++                  Space.s12,
++                  Space.s8,
++                  Space.s12,
++                ),
++                child: Text(
++                  l10n.deleteNoteConfirm(widget.note.displayTitle, _clips.length),
++                  style: AppText.previewBase.copyWith(
++                    fontSize: 13,
++                    color: colors.ink,
++                  ),
++                ),
++              ),
++            ),
++            Center(
++              child: _BarKey(
++                label: l10n.cancel,
++                onPressed: () => setState(() => _confirmDeleteOpen = false),
++              ),
++            ),
++            const SizedBox(width: Space.s8),
++            Center(
++              child: _BarKey(
++                label: l10n.delete,
++                onPressed: () => unawaited(_deleteNow()),
++                background: colors.signal,
++                foreground: colors.onSignal,
++              ),
++            ),
++            const SizedBox(width: Space.s12),
++          ],
++        ),
++      ),
++    );
++  }
++
+   Widget _interimLine(AppColors colors, TextDirection direction) {
+     return AnimatedSize(
+       duration: const Duration(milliseconds: 160),
+@@ -1174,12 +1235,18 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+             .where((w) => w.isNotEmpty)
+             .length;
+     final words = count == 0 ? '' : _l10n.wordCount(count);
++
+     return Container(
+       decoration: BoxDecoration(
+-        color: colors.surface,
++        color: colors.bg,
+         border: Border(top: BorderSide(color: colors.line)),
+       ),
+-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 10),
++      padding: const EdgeInsetsDirectional.fromSTEB(
++        Space.s16,
++        Space.s12,
++        Space.s16,
++        Space.s12,
++      ),
+       child: Column(
+         mainAxisSize: MainAxisSize.min,
+         crossAxisAlignment: CrossAxisAlignment.stretch,
+@@ -1194,52 +1261,48 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+                 onHoldStart: _onHoldStart,
+                 onHoldEnd: _onHoldEnd,
+               ),
+-              const SizedBox(width: 10),
++              const SizedBox(width: Space.s12),
+               LanguageChip(
+                 localeId: widget.controller.settings.localeId,
+                 onTap: _pickLanguage,
+               ),
+-              const SizedBox(width: 8),
++              const Spacer(),
+               if (words.isNotEmpty)
+-                Expanded(
+-                  child: Text(
+-                    words,
+-                    textAlign: TextAlign.end,
+-                    maxLines: 1,
+-                    overflow: TextOverflow.ellipsis,
+-                    style: AppText.meta(colors),
++                Flexible(
++                  child: Align(
++                    alignment: AlignmentDirectional.centerEnd,
++                    child: Readout(
++                      words,
++                      style: AppText.metaBase.copyWith(color: colors.ink2),
++                    ),
+                   ),
+-                )
+-              else
+-                const Spacer(),
++                ),
+             ],
+           ),
+           AnimatedSize(
+-            duration: const Duration(milliseconds: 160),
++            duration: Motion.state,
+             alignment: Alignment.topCenter,
+             child: _status == null
+                 ? const SizedBox(width: double.infinity)
+                 : Padding(
+-                    padding: const EdgeInsets.only(top: 8),
++                    padding: const EdgeInsets.only(top: Space.s8),
+                     child: Row(
+                       crossAxisAlignment: CrossAxisAlignment.start,
+                       children: <Widget>[
+-                        Icon(
+-                          _statusIsError
+-                              ? Icons.error_outline_rounded
+-                              : Icons.info_outline_rounded,
+-                          size: 14,
+-                          color: _statusIsError ? colors.signal : colors.inkFaint,
+-                        ),
+-                        const SizedBox(width: 6),
+                         Expanded(
+                           child: Text(
+                             _status!,
+-                            textDirection: detectDirection(_status!),
++                            textDirection: detectDirection(
++                              _status!,
++                              fallback: direction,
++                            ),
+                             textAlign: TextAlign.start,
+-                            style: AppText.meta(colors).copyWith(
+-                              height: 1.45,
+-                              color: _statusIsError ? colors.signal : colors.inkMuted,
++                            style: AppText.previewBase.copyWith(
++                              fontSize: 12.5,
++                              height: 1.4,
++                              color: _statusIsError
++                                  ? colors.signal
++                                  : colors.ink2,
+                             ),
+                           ),
+                         ),
+@@ -1252,3 +1315,51 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     );
+   }
+ }
++
++/// A key in the delete bar: hairline by default, filled for the one that acts.
++class _BarKey extends StatelessWidget {
++  const _BarKey({
++    required this.label,
++    required this.onPressed,
++    this.background,
++    this.foreground,
++  });
++
++  final String label;
++  final VoidCallback onPressed;
++  final Color? background;
++  final Color? foreground;
++
++  @override
++  Widget build(BuildContext context) {
++    final colors = AppColors.of(context);
++    final filled = background != null;
++    return Material(
++      color: background ?? Colors.transparent,
++      borderRadius: BorderRadius.circular(Radii.key - 1),
++      child: InkWell(
++        onTap: onPressed,
++        child: Container(
++          constraints: const BoxConstraints(minHeight: 34),
++          padding: const EdgeInsets.symmetric(horizontal: Space.s12),
++          alignment: Alignment.center,
++          decoration: filled
++              ? null
++              : BoxDecoration(
++                  borderRadius: BorderRadius.circular(Radii.key - 1),
++                  border: Border.all(color: colors.line2),
++                ),
++          child: Text(
++            label,
++            style: AppText.metaBase.copyWith(
++              fontSize: 13,
++              fontWeight: FontWeight.w600,
++              color: foreground ?? colors.ink,
++            ),
++          ),
++        ),
++      ),
++    );
++  }
++}
++
+diff --git a/lib/widgets/language_chip.dart b/lib/widgets/language_chip.dart
+index df42fc6..64b7c35 100644
+--- a/lib/widgets/language_chip.dart
++++ b/lib/widgets/language_chip.dart
+@@ -4,6 +4,8 @@ import '../l10n/generated/app_localizations.dart';
+ import '../models/recognition_language.dart';
+ import '../theme/app_theme.dart';
+ 
++/// The recognition-language key: the code in mono on a hairline, because it is
++/// a machine setting and reads the same in both languages.
+ class LanguageChip extends StatelessWidget {
+   const LanguageChip({super.key, required this.localeId, required this.onTap});
+ 
+@@ -13,41 +15,45 @@ class LanguageChip extends StatelessWidget {
+   @override
+   Widget build(BuildContext context) {
+     final colors = AppColors.of(context);
+-    final language = RecognitionLanguage.byId(localeId);
+     final l10n = AppLocalizations.of(context);
+-    return Tooltip(
+-      message: l10n.languageChipTooltip(language.label(l10n)),
+-      child: Material(
+-        color: Colors.transparent,
+-        child: InkWell(
+-          onTap: onTap,
+-          borderRadius: BorderRadius.circular(999),
+-          child: Container(
+-            height: 36,
+-            padding: const EdgeInsets.symmetric(horizontal: 12),
+-            decoration: BoxDecoration(
+-              color: colors.paper,
+-              borderRadius: BorderRadius.circular(999),
+-              border: Border.all(color: colors.line),
+-            ),
+-            child: Row(
+-              mainAxisSize: MainAxisSize.min,
+-              children: <Widget>[
+-                Text(
+-                  language.short,
+-                  style: AppText.label(colors).copyWith(
+-                    fontWeight: FontWeight.w600,
+-                    letterSpacing: 0.5,
+-                    color: colors.ink,
++    final language = RecognitionLanguage.byId(localeId);
++    return Semantics(
++      button: true,
++      label: l10n.languageChipTooltip(language.label(l10n)),
++      child: Tooltip(
++        message: l10n.languageChipTooltip(language.label(l10n)),
++        waitDuration: const Duration(milliseconds: 500),
++        child: Material(
++          color: Colors.transparent,
++          child: InkWell(
++            onTap: onTap,
++            child: Container(
++              height: 34,
++              padding: const EdgeInsets.symmetric(horizontal: Space.s12),
++              decoration: BoxDecoration(
++                borderRadius: BorderRadius.circular(Radii.key - 1),
++                border: Border.all(color: colors.line2),
++              ),
++              child: Row(
++                mainAxisSize: MainAxisSize.min,
++                children: <Widget>[
++                  Directionality(
++                    textDirection: TextDirection.ltr,
++                    child: Text(
++                      language.short,
++                      style: AppText.readout(context).copyWith(
++                        color: colors.ink2,
++                      ),
++                    ),
++                  ),
++                  const SizedBox(width: Space.s4),
++                  Icon(
++                    Icons.expand_more_rounded,
++                    size: 15,
++                    color: colors.ink3,
+                   ),
+-                ),
+-                const SizedBox(width: 4),
+-                Icon(
+-                  Icons.expand_more_rounded,
+-                  size: 15,
+-                  color: colors.inkFaint,
+-                ),
+-              ],
++                ],
++              ),
+             ),
+           ),
+         ),
+diff --git a/lib/widgets/mic_button.dart b/lib/widgets/mic_button.dart
+index c477bd2..f8d7c26 100644
+--- a/lib/widgets/mic_button.dart
++++ b/lib/widgets/mic_button.dart
+@@ -4,8 +4,9 @@ import 'package:material_ui/material_ui.dart';
+ import '../l10n/generated/app_localizations.dart';
+ import '../theme/app_theme.dart';
+ 
+-/// The dictation control. Tap to start and tap again to stop, or hold it while
+-/// speaking. While listening it turns terracotta and shows a level meter.
++/// The dictation key: one 46px circle in the dock. Idle it is an outline with a
++/// mic; while it is listening it is filled with the accent and shows a stop
++/// square, which is the only thing on the screen that says "happening now".
+ class MicButton extends StatelessWidget {
+   const MicButton({
+     super.key,
+@@ -31,8 +32,7 @@ class MicButton extends StatelessWidget {
+   Widget build(BuildContext context) {
+     final colors = AppColors.of(context);
+     final l10n = AppLocalizations.of(context);
+-    final background = listening ? colors.signal : colors.accent;
+-    final foreground = listening ? colors.signalInk : colors.accentInk;
++    final live = listening;
+ 
+     return Semantics(
+       button: true,
+@@ -41,89 +41,28 @@ class MicButton extends StatelessWidget {
+           : (listening ? l10n.micStop : l10n.micStart),
+       hint: l10n.micHint,
+       child: GestureDetector(
++        key: const ValueKey<String>('dictate'),
+         behavior: HitTestBehavior.opaque,
+         onTap: onTap,
+         onLongPressStart: (_) => onHoldStart(),
+         onLongPressEnd: (_) => onHoldEnd(),
+         child: AnimatedContainer(
+-          duration: const Duration(milliseconds: 180),
+-          curve: Curves.easeOut,
+-          height: 44,
+-          padding: const EdgeInsets.symmetric(horizontal: 16),
++          duration: Motion.state,
++          curve: Motion.curve,
++          width: 46,
++          height: 46,
+           decoration: BoxDecoration(
+-            color: background,
+-            borderRadius: BorderRadius.circular(22),
+-            boxShadow: <BoxShadow>[
+-              BoxShadow(
+-                color: background.withValues(alpha: 0.20),
+-                blurRadius: 14,
+-                offset: const Offset(0, 4),
+-              ),
+-            ],
++            shape: BoxShape.circle,
++            color: live ? colors.signal : Colors.transparent,
++            border: Border.all(color: live ? colors.signal : colors.line2),
+           ),
+-          child: Row(
+-            mainAxisSize: MainAxisSize.min,
+-            children: <Widget>[
+-              Icon(
+-                listening ? Icons.graphic_eq_rounded : Icons.mic_rounded,
+-                size: 18,
+-                color: foreground,
+-              ),
+-              const SizedBox(width: 8),
+-              Text(
+-                listening
+-                    ? (hearingClip
+-                        ? l10n.micLabelHearing
+-                        : l10n.micLabelListening)
+-                    : l10n.micLabelIdle,
+-                style: AppText.button(colors).copyWith(
+-                  color: foreground,
+-                  fontSize: 14,
+-                ),
+-              ),
+-              if (listening) ...<Widget>[
+-                const SizedBox(width: 10),
+-                _LevelMeter(level: level, color: foreground),
+-              ],
+-            ],
++          child: Icon(
++            live ? Icons.stop_rounded : Icons.mic_none_rounded,
++            size: live ? 18 : 20,
++            color: live ? colors.onSignal : colors.ink,
+           ),
+         ),
+       ),
+     );
+   }
+ }
+-
+-class _LevelMeter extends StatelessWidget {
+-  const _LevelMeter({required this.level, required this.color});
+-
+-  final ValueListenable<double> level;
+-  final Color color;
+-
+-  @override
+-  Widget build(BuildContext context) {
+-    return ValueListenableBuilder<double>(
+-      valueListenable: level,
+-      builder: (context, value, _) {
+-        final normalized = (!value.isFinite ? 0.0 : value.clamp(0.0, 12.0)) / 12.0;
+-        return Row(
+-          mainAxisSize: MainAxisSize.min,
+-          children: <Widget>[
+-            for (var index = 0; index < 4; index++)
+-              Padding(
+-                padding: const EdgeInsets.only(right: 2.5),
+-                child: AnimatedContainer(
+-                  duration: const Duration(milliseconds: 90),
+-                  width: 2.5,
+-                  height: 4 + normalized * (7 + index * 3),
+-                  decoration: BoxDecoration(
+-                    color: color.withValues(alpha: 0.9),
+-                    borderRadius: BorderRadius.circular(2),
+-                  ),
+-                ),
+-              ),
+-          ],
+-        );
+-      },
+-    );
+-  }
+-}
+diff --git a/lib/widgets/recordings_panel.dart b/lib/widgets/recordings_panel.dart
+index 026d419..bc5bbe4 100644
+--- a/lib/widgets/recordings_panel.dart
++++ b/lib/widgets/recordings_panel.dart
+@@ -6,17 +6,13 @@ import '../theme/app_theme.dart';
+ import '../utils/l10n_date.dart';
+ import '../utils/text_utils.dart';
+ 
+-/// Everything audio for the open note.
++/// The clips deck: everything audio for the open note, sitting on the page
++/// colour between the note and the dock.
+ ///
+-/// The record button at the top captures a voice clip on its own: no
+-/// recogniser runs, so the microphone is free and nothing is transcribed
+-/// unless he asks for it. Under it sits one row per recording kept for this
+-/// note, dictation audio and voice clips alike, each with play/pause, its
+-/// position and length, transcribe and delete.
+-///
+-/// A row never fails silently: when its audio is gone, or the player refused
+-/// it, the reason is written under the row, and only the row that is working
+-/// shows "Working…".
++/// A readout counts the clips, one key records, and each row is a machine
++/// reading: a play key, a tick rule, the duration, then which clip it is and
++/// what can be done with it. A phone at 360x800 fits three rows; from the
++/// fourth, two rows plus "N more" open the rest in a sheet.
+ class RecordingsPanel extends StatelessWidget {
+   const RecordingsPanel({
+     super.key,
+@@ -37,7 +33,6 @@ class RecordingsPanel extends StatelessWidget {
+     this.missing = const <String>{},
+     this.hint,
+     this.canTranscribe = true,
+-    this.maxListHeight = 184,
+   });
+ 
+   /// Newest first, as the controller hands them over.
+@@ -74,9 +69,11 @@ class RecordingsPanel extends StatelessWidget {
+   final String? hint;
+ 
+   /// Whether this phone can read a recording at all. A phone that cannot gets
+-  /// no Transcribe button, only the line in [hint] saying why.
++  /// no Transcribe key, only the line in [hint] saying why.
+   final bool canTranscribe;
+-  final double maxListHeight;
++
++  /// Three rows is the most a 360x800 screen holds above the dock.
++  static const int _maxRows = 3;
+ 
+   @override
+   Widget build(BuildContext context) {
+@@ -84,100 +81,73 @@ class RecordingsPanel extends StatelessWidget {
+     final l10n = AppLocalizations.of(context);
+     final count = recordings.length;
+     final busy = busyId != null;
++    final overflowing = count > _maxRows;
++    final shown = overflowing
++        ? recordings.take(_maxRows - 1).toList(growable: false)
++        : recordings;
+ 
+     return Container(
+       decoration: BoxDecoration(
+-        color: colors.paper,
++        color: colors.bg,
+         border: Border(top: BorderSide(color: colors.line)),
+       ),
+-      padding: const EdgeInsets.fromLTRB(12, 8, 12, 8),
++      padding: const EdgeInsetsDirectional.fromSTEB(
++        Space.s12,
++        Space.s12,
++        Space.s12,
++        Space.s12,
++      ),
+       child: Column(
+         crossAxisAlignment: CrossAxisAlignment.stretch,
+         mainAxisSize: MainAxisSize.min,
+         children: <Widget>[
+           Row(
+             children: <Widget>[
+-              FilledButton.icon(
+-                key: const ValueKey<String>('clip-record'),
+-                onPressed: busy ? null : (recording ? onStopRecording : onRecord),
+-                style: FilledButton.styleFrom(
+-                  backgroundColor:
+-                      recording ? colors.signal : colors.accentWash,
+-                  foregroundColor:
+-                      recording ? colors.signalInk : colors.accent,
+-                  minimumSize: const Size(0, 34),
+-                  padding: const EdgeInsets.symmetric(horizontal: 12),
+-                  tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+-                ),
+-                icon: Icon(
+-                  recording
+-                      ? Icons.stop_rounded
+-                      : Icons.fiber_manual_record_rounded,
+-                  size: 16,
+-                ),
+-                label: Text(
+-                  recording
+-                      ? '${l10n.panelStop}  ·  ${clock(elapsed)}'
+-                      : l10n.panelRecord,
+-                  style: AppText.button(colors).copyWith(
+-                    fontSize: 12.5,
+-                    color: recording ? colors.signalInk : colors.accent,
+-                  ),
+-                ),
++              Readout(
++                l10n.clipsReadout(count),
++                style: AppText.micro(context).copyWith(color: colors.ink2),
+               ),
+-              const SizedBox(width: 10),
+-              Expanded(
+-                child: Text(
+-                  recording
+-                      ? l10n.panelRecordingNote
+-                      : (count == 0
+-                          ? l10n.panelEmptyHint
+-                          : (count == 1
+-                              ? l10n.panelOneRecording
+-                              : l10n.panelManyRecordings(count))),
+-                  maxLines: 2,
+-                  overflow: TextOverflow.ellipsis,
+-                  style: AppText.meta(colors).copyWith(
+-                    color: recording ? colors.signal : colors.inkMuted,
+-                  ),
+-                ),
++              const Spacer(),
++              _RecordKey(
++                recording: recording,
++                elapsed: elapsed,
++                enabled: !busy,
++                onTap: recording ? onStopRecording : onRecord,
+               ),
+             ],
+           ),
+-          if (recordings.isNotEmpty)
+-            ConstrainedBox(
+-              constraints: BoxConstraints(maxHeight: maxListHeight),
+-              child: ListView.builder(
+-                shrinkWrap: true,
+-                padding: const EdgeInsets.only(top: 6),
+-                itemCount: recordings.length,
+-                itemBuilder: (context, index) {
+-                  final recording = recordings[index];
+-                  final loaded = loadedId == recording.id;
+-                  return _ClipRow(
+-                    recording: recording,
+-                    playing: loaded && playingId == recording.id,
+-                    position: loaded ? position : Duration.zero,
+-                    total: loaded && total > Duration.zero
+-                        ? total
+-                        : Duration(milliseconds: recording.durationMs),
+-                    busy: busyId == recording.id,
+-                    missing: missing.contains(recording.id),
+-                    showTranscribe: canTranscribe,
+-                    note: notes[recording.id],
+-                    onPlay: () => onPlay(recording),
+-                    onTranscribe: () => onTranscribe(recording),
+-                    onDelete: () => onDelete(recording),
+-                  );
+-                },
+-              ),
++          for (var index = 0; index < shown.length; index++)
++            _ClipRow(
++              recording: shown[index],
++              index: index + 1,
++              playing: loadedId == shown[index].id &&
++                  playingId == shown[index].id,
++              position: loadedId == shown[index].id ? position : Duration.zero,
++              total: loadedId == shown[index].id && total > Duration.zero
++                  ? total
++                  : Duration(milliseconds: shown[index].durationMs),
++              busy: busyId == shown[index].id,
++              missing: missing.contains(shown[index].id),
++              showTranscribe: canTranscribe,
++              note: notes[shown[index].id],
++              onPlay: () => onPlay(shown[index]),
++              onTranscribe: () => onTranscribe(shown[index]),
++              onDelete: () => onDelete(shown[index]),
++            ),
++          if (overflowing)
++            _MoreRow(
++              count: count - (shown.length),
++              onTap: () => _showAll(context),
+             ),
+           if (hint != null)
+             Padding(
+-              padding: const EdgeInsets.only(top: 6),
++              padding: const EdgeInsets.only(top: Space.s8),
+               child: Text(
+                 hint!,
+-                style: AppText.meta(colors).copyWith(height: 1.45),
++                style: AppText.metaBase.copyWith(
++                  height: 1.45,
++                  color: colors.ink3,
++                ),
+               ),
+             ),
+         ],
+@@ -185,11 +155,170 @@ class RecordingsPanel extends StatelessWidget {
+     );
+   }
+ 
++  void _showAll(BuildContext context) {
++    showModalBottomSheet<void>(
++      context: context,
++      useSafeArea: true,
++      backgroundColor: AppColors.of(context).panel,
++      builder: (sheetContext) {
++        final colors = AppColors.of(sheetContext);
++        final l10n = AppLocalizations.of(sheetContext);
++        return SafeArea(
++          top: false,
++          child: Padding(
++            padding: const EdgeInsetsDirectional.fromSTEB(
++              Space.gutter,
++              Space.s12,
++              Space.gutter,
++              Space.s16,
++            ),
++            child: Column(
++              mainAxisSize: MainAxisSize.min,
++              crossAxisAlignment: CrossAxisAlignment.stretch,
++              children: <Widget>[
++                Center(
++                  child: Container(width: 32, height: 2, color: colors.line2),
++                ),
++                const SizedBox(height: Space.s16),
++                Text(
++                  l10n.clipsSheetTitle(recordings.length),
++                  style: AppText.h1.copyWith(fontSize: 17, color: colors.ink),
++                ),
++                const SizedBox(height: Space.s8),
++                Flexible(
++                  child: SingleChildScrollView(
++                    child: Column(
++                      crossAxisAlignment: CrossAxisAlignment.stretch,
++                      children: <Widget>[
++                        for (var index = 0; index < recordings.length; index++)
++                          _ClipRow(
++                            recording: recordings[index],
++                            index: index + 1,
++                            playing: loadedId == recordings[index].id &&
++                                playingId == recordings[index].id,
++                            position: loadedId == recordings[index].id
++                                ? position
++                                : Duration.zero,
++                            total: loadedId == recordings[index].id &&
++                                    total > Duration.zero
++                                ? total
++                                : Duration(
++                                    milliseconds:
++                                        recordings[index].durationMs,
++                                  ),
++                            busy: busyId == recordings[index].id,
++                            missing: missing.contains(recordings[index].id),
++                            showTranscribe: canTranscribe,
++                            note: notes[recordings[index].id],
++                            onPlay: () => onPlay(recordings[index]),
++                            onTranscribe: () =>
++                                onTranscribe(recordings[index]),
++                            onDelete: () => onDelete(recordings[index]),
++                          ),
++                      ],
++                    ),
++                  ),
++                ),
++              ],
++            ),
++          ),
++        );
++      },
++    );
++  }
++}
++
++/// The record key: a hairline and an LED when it is idle, filled with the
++/// accent and a stop square while it runs. The label says which state it is in.
++class _RecordKey extends StatelessWidget {
++  const _RecordKey({
++    required this.recording,
++    required this.elapsed,
++    required this.enabled,
++    required this.onTap,
++  });
++
++  final bool recording;
++  final Duration elapsed;
++  final bool enabled;
++  final VoidCallback? onTap;
++
++  @override
++  Widget build(BuildContext context) {
++    final colors = AppColors.of(context);
++    final l10n = AppLocalizations.of(context);
++    final foreground = recording ? colors.onSignal : colors.ink2;
++
++    return Semantics(
++      button: true,
++      enabled: enabled,
++      label: recording ? l10n.panelStop : l10n.panelRecord,
++      child: Material(
++        color: recording ? colors.signal : Colors.transparent,
++        borderRadius: BorderRadius.circular(Radii.key - 1),
++        child: InkWell(
++          key: const ValueKey<String>('clip-record'),
++          onTap: enabled ? onTap : null,
++          child: Container(
++            constraints: const BoxConstraints(minHeight: 34),
++            padding: const EdgeInsets.symmetric(horizontal: Space.s12),
++            decoration: recording
++                ? null
++                : BoxDecoration(
++                    borderRadius: BorderRadius.circular(Radii.key - 1),
++                    border: Border.all(color: colors.line2),
++                  ),
++            child: Row(
++              mainAxisSize: MainAxisSize.min,
++              children: <Widget>[
++                if (recording)
++                  Container(
++                    width: 9,
++                    height: 9,
++                    color: colors.onSignal,
++                  )
++                else
++                  Container(
++                    width: 5,
++                    height: 5,
++                    decoration: BoxDecoration(
++                      shape: BoxShape.circle,
++                      color: colors.line2,
++                    ),
++                  ),
++                const SizedBox(width: Space.s8),
++                Text(
++                  recording ? l10n.panelStop : l10n.panelRecord,
++                  style: AppText.metaBase.copyWith(
++                    fontSize: 12.5,
++                    fontWeight: FontWeight.w600,
++                    color: foreground,
++                  ),
++                ),
++                if (recording) ...<Widget>[
++                  const SizedBox(width: Space.s8),
++                  Readout(
++                    clock(elapsed),
++                    style: AppText.readout(context).copyWith(
++                      color: colors.onSignal,
++                    ),
++                  ),
++                ],
++              ],
++            ),
++          ),
++        ),
++      ),
++    );
++  }
+ }
+ 
++/// One clip: a play key, the rule, the length, then what it is and what can be
++/// done with it.
+ class _ClipRow extends StatelessWidget {
+   const _ClipRow({
+     required this.recording,
++    required this.index,
+     required this.playing,
+     required this.position,
+     required this.total,
+@@ -203,6 +332,7 @@ class _ClipRow extends StatelessWidget {
+   });
+ 
+   final Recording recording;
++  final int index;
+   final bool playing;
+   final Duration position;
+   final Duration total;
+@@ -219,9 +349,12 @@ class _ClipRow extends StatelessWidget {
+     final colors = AppColors.of(context);
+     final l10n = AppLocalizations.of(context);
+     final id = recording.id;
++    final progress = total.inMilliseconds <= 0
++        ? 0.0
++        : (position.inMilliseconds / total.inMilliseconds).clamp(0.0, 1.0);
+ 
+     return Padding(
+-      padding: const EdgeInsets.symmetric(vertical: 2),
++      padding: const EdgeInsetsDirectional.only(top: Space.s12),
+       child: Column(
+         crossAxisAlignment: CrossAxisAlignment.stretch,
+         children: <Widget>[
+@@ -235,49 +368,72 @@ class _ClipRow extends StatelessWidget {
+                     : (playing ? l10n.pause : l10n.playTooltip),
+                 onPressed: missing ? null : onPlay,
+               ),
+-              const SizedBox(width: 10),
++              const SizedBox(width: Space.s8),
+               Expanded(
+-                child: Column(
+-                  crossAxisAlignment: CrossAxisAlignment.start,
+-                  children: <Widget>[
+-                    Text(
+-                      '${recording.isStandalone ? l10n.clipLabelVoice : l10n.clipLabelDictation}  ·  ${clipStamp(context, recording.created)}',
+-                      maxLines: 1,
+-                      overflow: TextOverflow.ellipsis,
+-                      style: AppText.label(colors).copyWith(
+-                        fontSize: 12.5,
+-                        fontWeight: FontWeight.w600,
+-                        color: colors.ink,
+-                      ),
++                child: SizedBox(
++                  height: 18,
++                  child: CustomPaint(
++                    painter: _TickRulePainter(
++                      progress: progress,
++                      line: colors.line2,
++                      signal: missing ? colors.ink3 : colors.signal,
+                     ),
+-                    const SizedBox(height: 2),
+-                    Readout(
+-                      '${clock(position)} / ${clock(total)}',
+-                      style: AppText.meta(colors),
+-                    ),
+-                  ],
++                  ),
+                 ),
+               ),
+-              if (showTranscribe)
+-                TextButton(
++              const SizedBox(width: Space.s8),
++              Readout(
++                clock(playing ? position : total),
++                style: AppText.readout(context).copyWith(color: colors.ink2),
++              ),
++            ],
++          ),
++          const SizedBox(height: Space.s4),
++          Row(
++            children: <Widget>[
++              Text(
++                recording.isStandalone
++                    ? l10n.clipLabelVoice
++                    : l10n.clipLabelDictation,
++                style: AppText.micro(context).copyWith(color: colors.ink3),
++              ),
++              const SizedBox(width: Space.s8),
++              Flexible(
++                child: Text(
++                  l10n.clipIndexLine(index, clipStamp(context, recording.created)),
++                  maxLines: 1,
++                  overflow: TextOverflow.ellipsis,
++                  style: AppText.metaBase.copyWith(color: colors.ink2),
++                ),
++              ),
++              const Spacer(),
++              if (busy)
++                Text(
++                  l10n.working,
++                  style: AppText.metaBase.copyWith(color: colors.ink3),
++                )
++              else if (showTranscribe && recording.isStandalone)
++                _TextKey(
+                   key: ValueKey<String>('clip-transcribe-$id'),
+-                  onPressed: busy ? null : onTranscribe,
+-                  style: TextButton.styleFrom(
+-                    foregroundColor: colors.accent,
+-                    padding: const EdgeInsets.symmetric(horizontal: 8),
+-                    minimumSize: const Size(0, 32),
+-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+-                    textStyle: AppText.button(colors).copyWith(fontSize: 12.5),
+-                  ),
+-                  child: Text(busy ? l10n.working : l10n.transcribe),
++                  label: l10n.transcribe,
++                  onPressed: onTranscribe,
++                )
++              else if (!recording.isStandalone)
++                Text(
++                  l10n.transcribedTag,
++                  style: AppText.metaBase.copyWith(color: colors.ink3),
+                 ),
++              const SizedBox(width: Space.s4),
+               IconButton(
+                 key: ValueKey<String>('clip-delete-$id'),
+                 onPressed: busy ? null : onDelete,
+-                icon: Icon(Icons.delete_outline_rounded,
+-                    size: 17, color: colors.inkFaint),
++                icon: Icon(
++                  Icons.delete_outline_rounded,
++                  size: 17,
++                  color: colors.ink3,
++                ),
+                 tooltip: l10n.deleteRecordingTooltip,
+-                splashRadius: 18,
++                splashRadius: 16,
+                 padding: EdgeInsets.zero,
+                 constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+               ),
+@@ -285,15 +441,18 @@ class _ClipRow extends StatelessWidget {
+           ),
+           if (note != null)
+             Padding(
+-              padding: const EdgeInsets.only(left: 42, top: 2, bottom: 2),
++              padding: const EdgeInsetsDirectional.only(top: Space.s4),
+               child: Text(
+                 note!,
+                 key: ValueKey<String>('clip-note-$id'),
+-                textDirection: detectDirection(note!),
++                textDirection: detectDirection(
++                  note!,
++                  fallback: Directionality.of(context),
++                ),
+                 textAlign: TextAlign.start,
+-                style: AppText.meta(colors).copyWith(
++                style: AppText.metaBase.copyWith(
+                   height: 1.35,
+-                  color: missing ? colors.signal : colors.inkMuted,
++                  color: missing ? colors.signal : colors.ink2,
+                 ),
+               ),
+             ),
+@@ -301,7 +460,70 @@ class _ClipRow extends StatelessWidget {
+       ),
+     );
+   }
++}
++
++class _MoreRow extends StatelessWidget {
++  const _MoreRow({required this.count, required this.onTap});
++
++  final int count;
++  final VoidCallback onTap;
+ 
++  @override
++  Widget build(BuildContext context) {
++    final colors = AppColors.of(context);
++    final l10n = AppLocalizations.of(context);
++    return InkWell(
++      onTap: onTap,
++      child: Padding(
++        padding: const EdgeInsetsDirectional.only(top: Space.s12),
++        child: Row(
++          children: <Widget>[
++            Expanded(
++              child: Text(
++                l10n.moreClips(count),
++                style: AppText.metaBase.copyWith(color: colors.ink2),
++              ),
++            ),
++            Icon(
++              Icons.chevron_right_rounded,
++              size: 18,
++              color: colors.ink3,
++              textDirection: Directionality.of(context),
++            ),
++          ],
++        ),
++      ),
++    );
++  }
++}
++
++class _TextKey extends StatelessWidget {
++  const _TextKey({super.key, required this.label, required this.onPressed});
++
++  final String label;
++  final VoidCallback onPressed;
++
++  @override
++  Widget build(BuildContext context) {
++    final colors = AppColors.of(context);
++    return InkWell(
++      onTap: onPressed,
++      child: Padding(
++        padding: const EdgeInsets.symmetric(
++          horizontal: Space.s4,
++          vertical: Space.s4,
++        ),
++        child: Text(
++          label,
++          style: AppText.metaBase.copyWith(
++            fontSize: 12.5,
++            fontWeight: FontWeight.w600,
++            color: colors.ink,
++          ),
++        ),
++      ),
++    );
++  }
+ }
+ 
+ class _RoundAction extends StatelessWidget {
+@@ -324,18 +546,24 @@ class _RoundAction extends StatelessWidget {
+       message: tooltip,
+       waitDuration: const Duration(milliseconds: 500),
+       child: Material(
+-        color: enabled ? colors.accentWash : Colors.transparent,
++        color: Colors.transparent,
+         shape: const CircleBorder(),
+         clipBehavior: Clip.antiAlias,
+         child: InkWell(
+           onTap: onPressed,
+-          child: SizedBox(
+-            width: 32,
+-            height: 32,
++          child: Container(
++            width: 26,
++            height: 26,
++            decoration: BoxDecoration(
++              shape: BoxShape.circle,
++              border: Border.all(
++                color: enabled ? colors.line2 : colors.line,
++              ),
++            ),
+             child: Icon(
+               icon,
+-              size: 18,
+-              color: enabled ? colors.accent : colors.inkFaint,
++              size: 16,
++              color: enabled ? colors.ink : colors.ink3,
+             ),
+           ),
+         ),
+@@ -343,3 +571,41 @@ class _RoundAction extends StatelessWidget {
+     );
+   }
+ }
++
++/// A ruler of ticks with the played part filled. The app keeps no amplitude,
++/// so a waveform would be a drawing of data that does not exist.
++class _TickRulePainter extends CustomPainter {
++  const _TickRulePainter({
++    required this.progress,
++    required this.line,
++    required this.signal,
++  });
++
++  final double progress;
++  final Color line;
++  final Color signal;
++
++  @override
++  void paint(Canvas canvas, Size size) {
++    const spacing = 4.0;
++    final count = (size.width / spacing).floor();
++    if (count <= 0) return;
++    final played = (count * progress).round();
++    final paint = Paint()..strokeWidth = 1;
++    for (var i = 0; i < count; i++) {
++      final x = i * spacing + 0.5;
++      final tall = i % 4 == 0;
++      final height = tall ? size.height : size.height * 0.6;
++      paint.color = i < played ? signal : line;
++      canvas.drawLine(
++        Offset(x, (size.height - height) / 2),
++        Offset(x, (size.height + height) / 2),
++        paint,
++      );
++    }
++  }
++
++  @override
++  bool shouldRepaint(_TickRulePainter old) =>
++      old.progress != progress || old.line != line || old.signal != signal;
++}
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 8763d5d..d964ce4 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: voicenotesflutter
+ description: "Voice Notes — dictate, write and keep notes on this device."
+ publish_to: 'none'
+-version: 1.1.0+24
++version: 1.1.1+25
+ 
+ environment:
+   sdk: ^3.14.2
+diff --git a/test/app_widget_test.dart b/test/app_widget_test.dart
+index 20510d0..b7cf490 100644
+--- a/test/app_widget_test.dart
++++ b/test/app_widget_test.dart
+@@ -173,7 +173,7 @@ void main() {
+     await tester.tap(find.byKey(const ValueKey<String>('delete-note')));
+     await tester.pumpAndSettle();
+ 
+-    expect(find.text('Delete this note?'), findsOneWidget);
++    expect(find.textContaining('Delete'), findsWidgets);
+     await tester.tap(find.text('Delete'));
+     await tester.pumpAndSettle();
+ 
+diff --git a/test/audio_test.dart b/test/audio_test.dart
+index 49f0a78..5ca03ca 100644
+--- a/test/audio_test.dart
++++ b/test/audio_test.dart
+@@ -177,8 +177,11 @@ class ScriptedTranscriber extends ClipTranscriber {
+ /// A repository whose audio files have gone missing from the phone.
+ class LossyRecordings extends MemoryRecordingsRepository {
+   @override
+-  Future<String?> fileProblem(String fileName) async =>
+-      'The audio file is missing from this phone.';
++  Future<String?> fileProblem(
++    String fileName, {
++    FileProblemText text = const FileProblemText(),
++  }) async =>
++      text.missing;
+ }
+ 
+ class ScriptedSpeech extends SpeechService {
+@@ -487,7 +490,7 @@ void main() {
+       expect(find.byKey(ValueKey<String>('clip-play-r1')), findsOneWidget);
+       expect(find.byKey(ValueKey<String>('clip-play-r2')), findsOneWidget);
+       // Newest first, and its length is known before anything is played.
+-      expect(find.textContaining('0:00 / 0:09'), findsOneWidget);
++      expect(find.text('0:09'), findsOneWidget);
+ 
+       await tester.tap(find.byKey(const ValueKey<String>('clip-play-r1')));
+       await tester.pumpAndSettle();
+@@ -510,7 +513,7 @@ void main() {
+       await tester.pump(const Duration(milliseconds: 600));
+       expect(recorder.starts, 1);
+       // The button turns into Stop with a running clock.
+-      expect(find.textContaining('Stop  ·'), findsOneWidget);
++      expect(find.text('Stop'), findsOneWidget);
+ 
+       await tester.tap(find.byKey(const ValueKey<String>('clip-record')));
+       await tester.pumpAndSettle();
+@@ -534,7 +537,7 @@ void main() {
+         speech: speech,
+       );
+ 
+-      await tester.tap(find.text('Dictate'));
++      await tester.tap(find.byKey(const ValueKey<String>('dictate')));
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 100));
+ 
+@@ -547,7 +550,7 @@ void main() {
+       await tester.pumpAndSettle();
+       expect(controller.notes.single.body, contains('أكلم محمد بكرة'));
+ 
+-      await tester.tap(find.text('Listening'));
++      await tester.tap(find.byKey(const ValueKey<String>('dictate')));
+       await tester.pumpAndSettle();
+ 
+       // Nothing was recorded, nothing was saved, and the note holds words only.
+@@ -585,7 +588,7 @@ void main() {
+       // Still recording, with the recorder really running.
+       expect(recorder.starts, 1);
+       expect(recorder.running, isTrue);
+-      expect(find.textContaining('Stop  ·'), findsOneWidget);
++      expect(find.text('Stop'), findsOneWidget);
+ 
+       recorder.fakeElapsed = const Duration(seconds: 3);
+       await tester.pump(const Duration(milliseconds: 600));
+@@ -630,7 +633,7 @@ void main() {
+       await tester.tap(find.byKey(const ValueKey<String>('clip-record')));
+       await tester.pump();
+       await tester.pump(const Duration(milliseconds: 100));
+-      expect(find.textContaining('Stop  ·'), findsOneWidget);
++      expect(find.text('Stop'), findsOneWidget);
+ 
+       recorder.onStopped?.call(
+         'the phone ended the recording: the microphone was taken',
+diff --git a/test/backup_ui_test.dart b/test/backup_ui_test.dart
+index bd1a838..69ef146 100644
+--- a/test/backup_ui_test.dart
++++ b/test/backup_ui_test.dart
+@@ -60,18 +60,29 @@ class FakeBackupService extends BackupService {
+     NotesDocument document, {
+     List<Recording> recordings = const <Recording>[],
+     void Function(BackupProgress progress)? onProgress,
++    BackupLabels labels = const BackupLabels(),
+   }) {
+     final save = onSave;
+-    if (save == null) return super.save(document, recordings: recordings, onProgress: onProgress);
++    if (save == null) {
++      return super.save(
++        document,
++        recordings: recordings,
++        onProgress: onProgress,
++        labels: labels,
++      );
++    }
+     return save(document, recordings, onProgress ?? (BackupProgress _) {});
+   }
+ 
+   @override
+   Future<BackupRestore?> pickBackup({
+     void Function(BackupProgress progress)? onProgress,
++    BackupLabels labels = const BackupLabels(),
+   }) {
+     final pick = onPick;
+-    if (pick == null) return super.pickBackup(onProgress: onProgress);
++    if (pick == null) {
++      return super.pickBackup(onProgress: onProgress, labels: labels);
++    }
+     return pick(onProgress ?? (BackupProgress _) {});
+   }
+ }
+diff --git a/test/dictation_test.dart b/test/dictation_test.dart
+index 8547727..f5c8433 100644
+--- a/test/dictation_test.dart
++++ b/test/dictation_test.dart
+@@ -251,7 +251,7 @@ void main() {
+ 
+     await tester.tap(find.byType(MicButton));
+     await tester.pumpAndSettle();
+-    expect(find.text('Dictate'), findsOneWidget);
++    expect(find.byKey(const ValueKey<String>('dictate')), findsOneWidget);
+     // Let the debounced save fire so the test ends without pending timers.
+     await tester.pump(const Duration(seconds: 1));
+   });
+@@ -291,7 +291,7 @@ void main() {
+     await tester.pump(const Duration(milliseconds: 60));
+ 
+     expect(find.textContaining('Microphone permission is off'), findsOneWidget);
+-    expect(find.text('Dictate'), findsOneWidget);
++    expect(find.byKey(const ValueKey<String>('dictate')), findsOneWidget);
+   });
+ 
+   testWidgets('holding the mic dictates and releasing stops', (tester) async {
+@@ -307,7 +307,7 @@ void main() {
+ 
+     await gesture.up();
+     await tester.pumpAndSettle();
+-    expect(find.text('Dictate'), findsOneWidget);
++    expect(find.byKey(const ValueKey<String>('dictate')), findsOneWidget);
+     await tester.pump(const Duration(seconds: 1));
+   });
+ 
