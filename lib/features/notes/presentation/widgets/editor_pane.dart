@@ -13,17 +13,15 @@ import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
-import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/core/utils/transcript.dart';
-import 'package:voicenotesflutter/features/dictation/presentation/widgets/language_chip.dart';
 import 'package:voicenotesflutter/features/dictation/presentation/widgets/language_sheet.dart';
-import 'package:voicenotesflutter/features/dictation/presentation/widgets/mic_button.dart';
 import 'package:voicenotesflutter/features/recordings/presentation/widgets/recordings_panel.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/delete_note_bar.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/editor_top_bar.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/interim_line.dart';
+import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/editor_dock.dart';
 
 /// One note open for editing. Dictation inserts at the caret, so he can speak,
 /// fix a word by hand, and carry on speaking.
@@ -1077,97 +1075,29 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
           onDelete: (recording) => unawaited(_deleteClip(recording)),
         ),
         ?widget.footer,
-        _dock(colors, bodyDirection),
+        EditorDock(
+          listening: _wantsListening,
+          hearingClip: _transcribing,
+          level: _level,
+          localeId: widget.controller.settings.localeId,
+          words: _wordLabel(),
+          status: _status,
+          statusIsError: _statusIsError,
+          direction: bodyDirection,
+          onToggleDictation: _toggleDictation,
+          onHoldStart: _onHoldStart,
+          onHoldEnd: _onHoldEnd,
+          onPickLanguage: () => unawaited(_pickLanguage()),
+        ),
       ],
     );
   }
 
-  Widget _dock(AppColors colors, TextDirection direction) {
-    final count = _body.text.trim().isEmpty
-        ? 0
-        : _body.text
-            .trim()
-            .split(RegExp(r'\s+'))
-            .where((w) => w.isNotEmpty)
-            .length;
-    final words = count == 0 ? '' : _l10n.wordCount(count);
-
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.bg,
-        border: Border(top: BorderSide(color: colors.line)),
-      ),
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        Space.s16,
-        Space.s12,
-        Space.s16,
-        Space.s12,
-      ),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Row(
-            children: <Widget>[
-              MicButton(
-                listening: _wantsListening,
-                hearingClip: _transcribing,
-                level: _level,
-                onTap: _toggleDictation,
-                onHoldStart: _onHoldStart,
-                onHoldEnd: _onHoldEnd,
-              ),
-              const SizedBox(width: Space.s12),
-              LanguageChip(
-                localeId: widget.controller.settings.localeId,
-                onTap: _pickLanguage,
-              ),
-              const Spacer(),
-              if (words.isNotEmpty)
-                Flexible(
-                  child: Align(
-                    alignment: AlignmentDirectional.centerEnd,
-                    child: Readout(
-                      words,
-                      style: AppText.metaBase.copyWith(color: colors.ink2),
-                    ),
-                  ),
-                ),
-            ],
-          ),
-          AnimatedSize(
-            duration: Motion.state,
-            alignment: Alignment.topCenter,
-            child: _status == null
-                ? const SizedBox(width: double.infinity)
-                : Padding(
-                    padding: const EdgeInsets.only(top: Space.s8),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: <Widget>[
-                        Expanded(
-                          child: Text(
-                            _status!,
-                            textDirection: detectDirection(
-                              _status!,
-                              fallback: direction,
-                            ),
-                            textAlign: TextAlign.start,
-                            style: AppText.previewBase.copyWith(
-                              fontSize: 12.5,
-                              height: 1.4,
-                              color: _statusIsError
-                                  ? colors.signal
-                                  : colors.ink2,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-          ),
-        ],
-      ),
-    );
+  /// "12 words", or nothing when the body is empty.
+  String _wordLabel() {
+    final trimmed = _body.text.trim();
+    if (trimmed.isEmpty) return '';
+    final count = trimmed.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    return count == 0 ? '' : _l10n.wordCount(count);
   }
 }
