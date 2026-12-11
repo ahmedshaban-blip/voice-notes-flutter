@@ -1,86 +1,28 @@
 import 'dart:async';
 
-import 'package:flutter/foundation.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 
 import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
 import 'package:voicenotesflutter/features/recordings/data/speaker_audio.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_problem.dart';
+import 'package:voicenotesflutter/features/recordings/data/transcribe_support.dart';
+import 'package:voicenotesflutter/features/recordings/data/clip_transcription_result.dart';
+import 'package:flutter/foundation.dart';
+
+export 'transcribe_support.dart';
+export 'clip_transcription_result.dart';
+
+part 'session.dart';
+
+
 
 /// Whether this phone can turn a saved recording into words at all, and why
 /// not when it cannot.
 ///
 /// The native side answers, so the panel can say exactly what is missing
 /// instead of offering a button that fails later.
-@immutable
-class TranscribeSupport {
-  const TranscribeSupport._(this.available, this.reason);
 
-  const TranscribeSupport.supported() : this._(true, null);
-
-  const TranscribeSupport.unavailable(String reason) : this._(false, reason);
-
-  final bool available;
-
-  /// `noRecognizer` when the phone has no speech service to listen with.
-  final String? reason;
-
-  /// The line the panel shows on a phone that cannot read a recording.
-  String get message {
-    switch (reason) {
-      case 'noRecognizer':
-        return 'This phone has no speech recogniser, so it cannot turn a '
-            'recording into words. Enable Google speech services, then reopen '
-            'the note.';
-      default:
-        return 'Transcribing a recording is not available on this phone.';
-    }
-  }
-}
-
-/// What came of asking the phone to read one recording.
-///
-/// The words themselves are handed to the caller as they arrive; this carries
-/// the outcome, the reason when there are no words, and the facts of the run so
-/// a failure can be reported exactly instead of guessed at.
-@immutable
-class ClipTranscriptionResult {
-  const ClipTranscriptionResult.ok()
-      : error = null,
-        facts = '',
-        played = Duration.zero;
-
-  const ClipTranscriptionResult.failed(
-    this.error, {
-    this.facts = '',
-    this.played = Duration.zero,
-  });
-
-  final String? error;
-  final String facts;
-  final Duration played;
-
-  bool get ok => error == null;
-}
-
-/// Turns a saved recording into words by playing it out loud and letting the
-/// phone's own recogniser hear it through the microphone.
-///
-/// This is the dictation route, the one that already works on this phone: a
-/// plain `SpeechRecognizer` listening to the microphone. The clip is played
-/// through the loudspeaker at the top of the media volume, the recogniser
-/// listens, and the words it hears are handed back one part at a time.
-///
-/// Two things are deliberate here:
-///
-///  * the player ignores audio-focus interruptions, and anything that pauses
-///    it anyway is started again. The recogniser's own service asks for audio
-///    focus the moment it opens the microphone, and a player that obeys that
-///    request goes quiet a fraction of a second into the clip;
-///  * a session the recogniser ends by itself (a long pause, its own length
-///    limit) is followed by another one that carries on from where the sound
-///    stopped, so a long recording is still read to its end.
 class ClipTranscriber {
   ClipTranscriber({
     required SpeechService speech,
@@ -113,25 +55,7 @@ class ClipTranscriber {
   /// Asked once: a phone does not grow a speech service while the app runs.
   Future<TranscribeSupport> support() => _support ??= _ask();
 
-  Future<TranscribeSupport> _ask() async {
-    final ready = await _speech.ensureReady();
-    if (!ready) return const TranscribeSupport.unavailable('noRecognizer');
-    return const TranscribeSupport.supported();
-  }
 
-  /// Stops the run in flight: no more sound, no more listening, the volume put
-  /// back. Called when the editor's deadline fires or the note goes away.
-  Future<void> cancel() async {
-    _runs++;
-    _sessions++;
-    try {
-      await _player.stop();
-    } catch (_) {}
-    try {
-      await _speech.cancel();
-    } catch (_) {}
-    await _speaker.restore();
-  }
 
   /// Plays [path] out loud and writes the words it hears through [onWords],
   /// once per recogniser session.
@@ -253,97 +177,22 @@ class ClipTranscriber {
     );
   }
 
-  /// One recogniser session: listen, play [window] of the clip into it, and
-  /// come back with whatever it heard.
-  Future<_Attempt> _oneSession({
-    required Duration window,
-    required String localeId,
-    required bool Function() stopped,
-    required void Function(double level) onLevel,
-    required void Function() onPartial,
-  }) async {
-    final session = ++_sessions;
-    var best = '';
-    var problem = '';
-    final listening = Completer<void>();
-    final ended = Completer<void>();
-
-    void end() {
-      if (!ended.isCompleted) ended.complete();
-    }
-
-    final started = await _speech.startSession(
-      localeId: localeId,
-      pauseFor: const Duration(seconds: 8),
-      listenFor: window + const Duration(seconds: 25),
-      onResult: (SpeechRecognitionResult result) {
-        if (session != _sessions) return;
-        final words = result.recognizedWords.trim();
-        if (!result.finalResult) {
-          onPartial();
-          if (words.isNotEmpty) best = words;
-          return;
-        }
-        if (words.isNotEmpty) best = words;
-        end();
-      },
-      onProblem: (SpeechProblem issue) {
-        if (session != _sessions) return;
-        if (!issue.isSilence) problem = issue.message;
-        end();
-      },
-      onLevel: (double level) {
-        if (session == _sessions) onLevel(level);
-      },
-      onStatus: (String status) {
-        if (session != _sessions) return;
-        if (status == 'listening' && !listening.isCompleted) {
-          listening.complete();
-        }
-        if (status == 'done' || status == 'notListening') end();
-      },
-    );
-
-    if (!started) {
-      return _Attempt(
-        played: Duration.zero,
-        words: best,
-        problem: problem.isEmpty ? 'The recogniser did not start' : problem,
-      );
-    }
-
-    // The sound starts only once the recogniser says it is listening: a clip
-    // played into a session that has not opened yet is a clip nobody heard.
-    await listening.future.timeout(const Duration(seconds: 8), onTimeout: () {});
-    if (stopped()) {
+  Future<void> cancel() async {
+    _runs++;
+    _sessions++;
+    try {
+      await _player.stop();
+    } catch (_) {}
+    try {
       await _speech.cancel();
-      return _Attempt(played: Duration.zero, words: best, problem: problem);
-    }
-
-    final from = _player.position;
-    final completed = await _player.playFor(window, until: ended.future);
-    var played = _player.position - from;
-    if (played < Duration.zero) played = Duration.zero;
-
-    if (!ended.isCompleted) {
-      if (completed) {
-        // The whole clip has been played. Give the recogniser a moment to
-        // decide the sentence is over, then ask it for what it heard: without
-        // the ask a session can sit there until its own limit runs out.
-        await Future<void>.delayed(_settle);
-      }
-      if (session == _sessions) {
-        try {
-          await _speech.stop();
-        } catch (_) {}
-      }
-    }
-    await ended.future.timeout(const Duration(seconds: 10), onTimeout: () {});
-    return _Attempt(played: played, words: best, problem: problem);
+    } catch (_) {}
+    await _speaker.restore();
   }
+
 }
 
 @immutable
+
 class _Attempt {
   const _Attempt({
     required this.played,
