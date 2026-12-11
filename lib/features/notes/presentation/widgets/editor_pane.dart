@@ -16,14 +16,14 @@ import 'package:voicenotesflutter/core/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/core/utils/transcript.dart';
-import 'package:voicenotesflutter/core/widgets/app_icon_button.dart';
-import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_bar.dart';
 import 'package:voicenotesflutter/features/dictation/presentation/widgets/language_chip.dart';
 import 'package:voicenotesflutter/features/dictation/presentation/widgets/language_sheet.dart';
 import 'package:voicenotesflutter/features/dictation/presentation/widgets/mic_button.dart';
 import 'package:voicenotesflutter/features/recordings/presentation/widgets/recordings_panel.dart';
-import 'package:voicenotesflutter/features/notes/presentation/widgets/saved_flash.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
+import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/delete_note_bar.dart';
+import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/editor_top_bar.dart';
+import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/interim_line.dart';
 
 /// One note open for editing. Dictation inserts at the caret, so he can speak,
 /// fix a word by hand, and carry on speaking.
@@ -977,8 +977,20 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
 
     return Column(
       children: <Widget>[
-        _topBar(colors),
-        if (_confirmDeleteOpen) _deleteBar(colors),
+        EditorTopBar(
+          note: widget.note,
+          cubit: widget.controller,
+          onBack: widget.onBack,
+          onCopy: _copyNote,
+          onRequestDelete: _requestDelete,
+        ),
+        if (_confirmDeleteOpen)
+          DeleteNoteBar(
+            title: widget.note.displayTitle,
+            clipCount: _clips.length,
+            onCancel: () => setState(() => _confirmDeleteOpen = false),
+            onConfirm: () => unawaited(_deleteNow()),
+          ),
         Container(height: 1, color: colors.line),
         Expanded(
           child: Align(
@@ -1038,7 +1050,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
                         ),
                       ),
                     ),
-                    _interimLine(colors, bodyDirection),
+                    InterimLine(text: _interim, direction: bodyDirection),
                   ],
                 ),
               ),
@@ -1067,167 +1079,6 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         ?widget.footer,
         _dock(colors, bodyDirection),
       ],
-    );
-  }
-
-  Widget _topBar(AppColors colors) {
-    return Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(
-        Space.s8,
-        Space.s8,
-        Space.s8,
-        Space.s4,
-      ),
-      child: Row(
-        children: <Widget>[
-          if (widget.onBack != null) ...<Widget>[
-            AppIconButton(
-              key: const ValueKey<String>('back-to-list'),
-              icon: Icons.arrow_back_rounded,
-              tooltip: _l10n.tooltipAllNotes,
-              side: 38,
-              onPressed: widget.onBack!,
-            ),
-            const SizedBox(width: Space.s12),
-          ],
-          SavedFlash(controller: widget.controller),
-          const Spacer(),
-          AppIconButton(
-            key: const ValueKey<String>('move-note'),
-            icon: widget.note.collectionId == null
-                ? Icons.folder_outlined
-                : Icons.folder_rounded,
-            tooltip: _l10n.tooltipMove,
-            side: 38,
-            onPressed: () => showMoveSheet(
-              context,
-              controller: widget.controller,
-              note: widget.note,
-            ),
-          ),
-          AppIconButton(
-            key: const ValueKey<String>('pin-note'),
-            icon: widget.note.pinned
-                ? Icons.push_pin_rounded
-                : Icons.push_pin_outlined,
-            tooltip: widget.note.pinned ? _l10n.tooltipUnpin : _l10n.tooltipPin,
-            side: 38,
-            color: widget.note.pinned ? colors.signal : null,
-            onPressed: () => widget.controller.togglePin(widget.note.id),
-          ),
-          AppIconButton(
-            key: const ValueKey<String>('copy-note'),
-            icon: Icons.copy_rounded,
-            tooltip: _l10n.tooltipCopy,
-            side: 38,
-            onPressed: _copyNote,
-          ),
-          // A hairline stands between copying and destroying.
-          Padding(
-            padding: const EdgeInsets.symmetric(horizontal: Space.s4),
-            child: Container(width: 1, height: 18, color: colors.line),
-          ),
-          AppIconButton(
-            key: const ValueKey<String>('delete-note'),
-            icon: Icons.delete_outline_rounded,
-            tooltip: _l10n.tooltipDeleteNote,
-            side: 38,
-            color: colors.signal,
-            onPressed: _requestDelete,
-          ),
-        ],
-      ),
-    );
-  }
-
-  /// The delete confirmation: a bar under the top bar, not a dialog. It names
-  /// what will go, and only the filled key does it.
-  Widget _deleteBar(AppColors colors) {
-    final l10n = _l10n;
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.panelHi,
-        border: Border(bottom: BorderSide(color: colors.line)),
-      ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            Container(width: 2, color: colors.signal),
-            Expanded(
-              child: Padding(
-                padding: const EdgeInsetsDirectional.fromSTEB(
-                  Space.s12,
-                  Space.s12,
-                  Space.s8,
-                  Space.s12,
-                ),
-                child: Text(
-                  l10n.deleteNoteConfirm(widget.note.displayTitle, _clips.length),
-                  style: AppText.previewBase.copyWith(
-                    fontSize: 13,
-                    color: colors.ink,
-                  ),
-                ),
-              ),
-            ),
-            Center(
-              child: _BarKey(
-                label: l10n.cancel,
-                onPressed: () => setState(() => _confirmDeleteOpen = false),
-              ),
-            ),
-            const SizedBox(width: Space.s8),
-            Center(
-              child: _BarKey(
-                label: l10n.delete,
-                onPressed: () => unawaited(_deleteNow()),
-                background: colors.signal,
-                foreground: colors.onSignal,
-              ),
-            ),
-            const SizedBox(width: Space.s12),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _interimLine(AppColors colors, TextDirection direction) {
-    return AnimatedSize(
-      duration: const Duration(milliseconds: 160),
-      alignment: Alignment.topCenter,
-      child: _interim.isEmpty
-          ? const SizedBox(width: double.infinity)
-          : Padding(
-              padding: const EdgeInsets.only(bottom: 8, top: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Container(
-                    width: 6,
-                    height: 6,
-                    margin: const EdgeInsets.only(top: 7, right: 8),
-                    decoration: BoxDecoration(
-                      shape: BoxShape.circle,
-                      color: colors.signal,
-                    ),
-                  ),
-                  Expanded(
-                    child: Text(
-                      _interim,
-                      maxLines: 3,
-                      overflow: TextOverflow.ellipsis,
-                      textDirection: direction,
-                      style: AppText.preview(colors).copyWith(
-                        fontStyle: FontStyle.italic,
-                        color: colors.inkMuted,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
     );
   }
 
@@ -1320,51 +1171,3 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     );
   }
 }
-
-/// A key in the delete bar: hairline by default, filled for the one that acts.
-class _BarKey extends StatelessWidget {
-  const _BarKey({
-    required this.label,
-    required this.onPressed,
-    this.background,
-    this.foreground,
-  });
-
-  final String label;
-  final VoidCallback onPressed;
-  final Color? background;
-  final Color? foreground;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = AppColors.of(context);
-    final filled = background != null;
-    return Material(
-      color: background ?? Colors.transparent,
-      borderRadius: BorderRadius.circular(Radii.key - 1),
-      child: InkWell(
-        onTap: onPressed,
-        child: Container(
-          constraints: const BoxConstraints(minHeight: 34),
-          padding: const EdgeInsets.symmetric(horizontal: Space.s12),
-          alignment: Alignment.center,
-          decoration: filled
-              ? null
-              : BoxDecoration(
-                  borderRadius: BorderRadius.circular(Radii.key - 1),
-                  border: Border.all(color: colors.line2),
-                ),
-          child: Text(
-            label,
-            style: AppText.metaBase.copyWith(
-              fontSize: 13,
-              fontWeight: FontWeight.w600,
-              color: foreground ?? colors.ink,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
