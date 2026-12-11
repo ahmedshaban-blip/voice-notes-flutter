@@ -71,8 +71,8 @@ jobs:
       - name: Name the APK
         run: |
           VERSION=$(grep '^version:' pubspec.yaml | awk '{print $2}' | cut -d+ -f1)
-          cp build/app/outputs/flutter-apk/app-release.apk "voice-notes-${VERSION}-arm64.apk"
-          sha256sum "voice-notes-${VERSION}-arm64.apk" | tee "voice-notes-${VERSION}-arm64.apk.sha256"
+          cp build/app/outputs/flutter-apk/app-release.apk "quvlox-notes-${VERSION}-arm64.apk"
+          sha256sum "quvlox-notes-${VERSION}-arm64.apk" | tee "quvlox-notes-${VERSION}-arm64.apk.sha256"
           echo "VERSION=$VERSION" >> "$GITHUB_ENV"
       - name: Show the signing certificate
         run: |
@@ -82,15 +82,15 @@ jobs:
           fi
       - uses: actions/upload-artifact@v4
         with:
-          name: voice-notes-apk
-          path: voice-notes-*-arm64.apk*
+          name: quvlox-notes-apk
+          path: quvlox-notes-*-arm64.apk*
           retention-days: 7
       - name: Release
         uses: softprops/action-gh-release@v2
         with:
           tag_name: v${{ env.VERSION }}
-          name: Voice Notes ${{ env.VERSION }}
+          name: Quvlox Notes ${{ env.VERSION }}
           target_commitish: ${{ steps.patch.outputs.sha }}
           files: |
-            voice-notes-*-arm64.apk
-            voice-notes-*-arm64.apk.sha256
+            quvlox-notes-*-arm64.apk
+            quvlox-notes-*-arm64.apk.sha256
