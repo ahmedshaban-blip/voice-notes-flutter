@@ -54,7 +54,7 @@ void main() {
     final now = DateTime(2026, 12, 7, 18, 30);
 
     test('today shows the time', () {
-      expect(formatStamp(DateTime(2026, 12, 7, 9, 5), now: now), '09:05');
+      expect(formatStamp(DateTime(2026, 12, 7, 9, 5), now: now), '9:05 AM');
     });
 
     test('yesterday is named', () {
