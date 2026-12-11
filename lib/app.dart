@@ -7,7 +7,6 @@ import 'services/clip_transcriber.dart';
 import 'services/speech_service.dart';
 import 'state/notes_controller.dart';
 import 'theme/app_theme.dart';
-import 'widgets/splash_screen.dart';
 
 class VoiceNotesApp extends StatelessWidget {
   const VoiceNotesApp({
@@ -17,7 +16,6 @@ class VoiceNotesApp extends StatelessWidget {
     this.recorder,
     this.player,
     this.transcriber,
-    this.showSplash = false,
   });
 
   final NotesController controller;
@@ -25,10 +23,6 @@ class VoiceNotesApp extends StatelessWidget {
   final AudioRecorderService? recorder;
   final AudioPlayerService? player;
   final ClipTranscriber? transcriber;
-
-  /// True in the real app: the designed splash holds for a moment over the
-  /// list, then fades. Tests and wide layouts build the page directly.
-  final bool showSplash;
 
   @override
   Widget build(BuildContext context) {
@@ -54,7 +48,11 @@ class VoiceNotesApp extends StatelessWidget {
           locale: controller.uiLocale,
           supportedLocales: AppLocalizations.supportedLocales,
           localizationsDelegates: AppLocalizations.localizationsDelegates,
-          home: showSplash ? SplashGate(child: page) : page,
+          // No splash of our own: the native launch screen is the only one, so
+          // the app goes straight from it into the list. A second splash drawn
+          // by Flutter could only differ from the native frame by a pixel or
+          // two, and that difference is the jump.
+          home: page,
         );
       },
     );
