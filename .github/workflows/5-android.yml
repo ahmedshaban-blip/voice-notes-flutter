@@ -16,23 +16,6 @@ jobs:
         with:
           fetch-depth: 0
 
-      # The 1.0.10, 1.0.11 and 1.0.12 source changes arrive as one patch file
-      # (the web upload page cannot keep folder paths). Apply it once, commit it
-      # to main as real source, and delete the patch file.
-      - name: Apply the source patch and commit it to main
-        id: patch
-        run: |
-          P=$(ls ./*voice-notes-1.0.12.patch.txt 2>/dev/null | head -1 || true)
-          if [ -n "$P" ]; then
-            git apply --index "$P"
-            git rm -q -f "$P"
-            git config user.name "Ahmed Shaban"
-            git config user.email "139975573+ahmedshaban-blip@users.noreply.github.com"
-            git commit -q -m "1.0.10, 1.0.11, 1.0.12: session gate, recorder lifecycle, audio session, playback proven before the recogniser opens, honest failure text, CI"
-            git push origin HEAD:main
-          fi
-          echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
-
       # The release key lives in repository secrets and never in the repo. Write
       # it out for this run only; the runner is thrown away afterwards. With no
       # secret the build still runs, and falls back to the debug key.
@@ -90,7 +73,7 @@ jobs:
         with:
           tag_name: v${{ env.VERSION }}
           name: Quvlox Notes ${{ env.VERSION }}
-          target_commitish: ${{ steps.patch.outputs.sha }}
+          target_commitish: ${{ github.sha }}
           files: |
             quvlox-notes-*-arm64.apk
             quvlox-notes-*-arm64.apk.sha256
