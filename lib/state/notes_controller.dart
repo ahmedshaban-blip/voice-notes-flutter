@@ -399,6 +399,32 @@ class NotesController extends ChangeNotifier {
     return addedNotes.length;
   }
 
+  /// The recordings index as it is on disk, so a backup can pack it with the
+  /// notes.
+  RecordingsIndex get recordingsIndex =>
+      RecordingsIndex(recordings: _recordings);
+
+  /// Adds the clips a restore brought back. A clip is kept only when its note
+  /// is here, and a clip already in the index (or a file already listed) is
+  /// skipped, so restoring the same file twice does not double the rows.
+  Future<int> importRecordings(Iterable<Recording> incoming) async {
+    final knownIds = _recordings.map((r) => r.id).toSet();
+    final knownFiles = _recordings.map((r) => r.fileName).toSet();
+    final noteIds = _notes.map((n) => n.id).toSet();
+    final added = <Recording>[];
+    for (final recording in incoming) {
+      if (!noteIds.contains(recording.noteId)) continue;
+      if (!knownIds.add(recording.id)) continue;
+      if (!knownFiles.add(recording.fileName)) continue;
+      added.add(recording);
+    }
+    if (added.isEmpty) return 0;
+    _recordings = <Recording>[..._recordings, ...added];
+    notifyListeners();
+    await recordingsRepository.save(RecordingsIndex(recordings: _recordings));
+    return added.length;
+  }
+
   void setLocale(String localeId) {
     if (_settings.localeId == localeId) return;
     _settings = _settings.copyWith(localeId: localeId);

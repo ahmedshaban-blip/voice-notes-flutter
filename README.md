@@ -83,13 +83,15 @@ lib/
                             search, sort, settings
   services/speech_service.dart native recogniser wrapper + error mapping
   services/audio_service.dart  recorder (AAC-LC mono) and playback
-  services/backup_service.dart JSON export/import via the system picker
+  services/backup_service.dart  backup/restore: one ZIP with the notes and
+                            the audio, through the system picker
+  services/backup_archive.dart  the ZIP reader/writer that file is built on
   utils/                    Arabic-aware search normalisation, text direction,
                             transcript insertion at the caret
   screens/notes_page.dart   list + editor, side by side above 900 px
   widgets/                  list pane, collection bar, editor, mic button,
                             language picker, sheets
-test/                       98 unit + widget tests
+test/                       unit + widget tests (134 of them)
 tool/screenshots/           golden-based screenshots of the real UI
 assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
 ```
@@ -118,12 +120,14 @@ assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
   مجموعة جديدة`); collection names typed in Arabic render right-to-left.
 - Per-note text direction detected from the content, so a mostly-Arabic note
   reads right-to-left and an English one left-to-right, mixed text included.
-- Backup to a JSON file and restore from one, through the Android system file
-  picker, so it can land in Downloads or Drive. Restore merges by note id and
-  keeps the newer copy of a note, and brings collections with it (matched by
-  id). A backup written by this build still restores in the 1.0.x build: the
-  file keeps `notes` as a plain list and only adds `collections` and
-  `version`.
+- Backup to one `.zip` file and restore from it, through the Android system
+  file picker, so it can land in Downloads or Drive. The file holds the notes,
+  the collections, the settings and the audio of every voice clip: a fresh
+  install can restore the clips and play them again. Restore merges by note id
+  and keeps the newer copy of a note, brings collections with it (matched by
+  id), and puts back the clips of the notes it kept. Backups written by the
+  builds before 1.0.20 (plain JSON, notes only) still restore. A backup made
+  now needs 1.0.20 or later to restore, because the older builds only read JSON.
 - Dark mode (follows the system by default, switchable in settings).
 - Layout: list and editor side by side on wide screens, list then editor on a
   phone. Bottom sheets keep their content above the system navigation bar
@@ -134,7 +138,7 @@ assets/fonts/               IBM Plex Sans Arabic (SIL OFL, licence included)
 ## Tests
 
 ```bash
-flutter test                                   # 98 tests
+flutter test                                   # 134 tests
 flutter test tool/screenshots/screenshots_test.dart --update-goldens
 ```
 
@@ -142,6 +146,15 @@ Covered: Arabic search normalisation, text-direction detection, transcript
 insertion at the caret, autosave and pin ordering, JSON backup round trip,
 widget smoke tests, and the dictation flow against a scripted fake recogniser
 (insert at cursor, permission denied surfaced to the user, press-and-hold).
+
+The backup has its own tests (`test/backup_audio_test.dart`,
+`test/backup_ui_test.dart`): a backup packs real bytes from the audio folder and
+reads them back into an empty one, a restored clip is playable and stays in
+`recordings.json`, restoring the same file twice does not double the rows, a
+clip whose note is gone is not brought back, a clip whose file is gone is left
+out and counted, an old JSON backup (and the web app's plain array) still
+restores, a ZIP that is not a backup is refused, and the screen shows the
+progress line and then what the file holds.
 
 Collections have their own tests, mostly about not losing notes: a version 1
 file (written before collections existed) loads with every note and no
@@ -185,10 +198,16 @@ The honest part:
   voice clip stops before dictation starts, and dictation stops before a clip
   is recorded.
 
-The JSON backup carries notes, collections and settings. **It does not carry
-audio.** The audio stays in the app's private folder on that phone, is deleted
-with its note, and is not restored by a restore. The app says so in the backup
-confirmation and in the settings sheet.
+The backup carries notes, collections, settings and **the audio of every voice
+clip**, in one `.zip` file. The packing streams one clip at a time into the
+file, and the restore streams it back out, so a phone with an hour of audio
+does not need that hour in memory. A clip whose file has already gone missing
+on this phone is left out of the backup, and the app says how many were left
+out instead of failing.
+
+The honest part: a backup made before 1.0.20 was JSON and carried no audio at
+all, and nothing can bring those clips back once the app was uninstalled. What
+the old files still do is restore the notes.
 
 ## Stored file format
 

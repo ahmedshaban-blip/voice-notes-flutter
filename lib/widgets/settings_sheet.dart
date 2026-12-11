@@ -88,7 +88,7 @@ class SettingsSheet extends StatelessWidget {
               _ActionRow(
                 icon: Icons.upload_file_rounded,
                 title: 'Back up to a file',
-                subtitle: 'JSON with your notes and collections. Audio stays on this phone.',
+                subtitle: 'One file with your notes, collections and voice clips (.zip).',
                 onTap: () {
                   Navigator.of(context).pop();
                   onBackup();
@@ -97,7 +97,7 @@ class SettingsSheet extends StatelessWidget {
               _ActionRow(
                 icon: Icons.file_open_rounded,
                 title: 'Restore from a file',
-                subtitle: 'Adds notes and collections that are not here yet. Audio is not in the file.',
+                subtitle: 'Brings back notes, collections and voice clips. Older JSON backups still work.',
                 onTap: () {
                   Navigator.of(context).pop();
                   onRestore();
@@ -106,7 +106,7 @@ class SettingsSheet extends StatelessWidget {
               const SizedBox(height: 20),
               Container(height: 1, color: colors.line),
               const SizedBox(height: 14),
-              Text('Voice Notes 1.0.6 · Flutter', style: AppText.meta(colors)),
+              Text('Voice Notes 1.0.20 · Flutter', style: AppText.meta(colors)),
               const SizedBox(height: 3),
               Text(
                 'Notes are stored on this phone, inside the app.',
