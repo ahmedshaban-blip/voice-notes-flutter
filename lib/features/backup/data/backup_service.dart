@@ -6,12 +6,12 @@ import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import 'package:path_provider/path_provider.dart';
 
 import 'package:voicenotesflutter/features/recordings/domain/repositories/recordings_repository.dart';
-import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_archive.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
+import 'package:voicenotesflutter/features/backup/data/backup_decode.dart';
 
 /// The words the progress line uses. English by default so the service stands
 /// on its own; the app passes the localized set.
@@ -247,7 +247,7 @@ class BackupService {
     onProgress?.call(BackupProgress(label: labels.checking));
     for (final recording in recordings) {
       final name = recording.fileName;
-      if (!_safeFileName(name)) {
+      if (!safeFileName(name)) {
         missing++;
         continue;
       }
@@ -346,7 +346,7 @@ class BackupService {
     }
     if (!BackupArchive.looksLikeZip(await _readHead(file, 4))) {
       return BackupRestore(
-        document: decodeBackup(_stripByteOrderMark(await file.readAsString())),
+        document: decodeBackup(stripByteOrderMark(await file.readAsString())),
         legacy: true,
       );
     }
@@ -383,7 +383,7 @@ class BackupService {
       );
       for (final recording in index.recordings) {
         done++;
-        if (!_safeFileName(recording.fileName) ||
+        if (!safeFileName(recording.fileName) ||
             !archive.has('$audioFolder/${recording.fileName}')) {
           skipped++;
         } else {
@@ -457,52 +457,3 @@ class BackupService {
     return '${date.year}-${two(date.month)}-${two(date.day)}';
   }
 }
-
-/// A name that can be used inside the archive and on disk: no folders, no
-/// `..`, nothing that could write outside the audio folder.
-bool _safeFileName(String name) =>
-    name.isNotEmpty &&
-    !name.contains('/') &&
-    !name.contains('\\') &&
-    name != '.' &&
-    name != '..' &&
-    !name.startsWith('.');
-
-String _stripByteOrderMark(String raw) =>
-    raw.startsWith('\uFEFF') ? raw.substring(1) : raw;
-
-/// Bytes as a person reads them, for the progress line and the messages.
-String describeBytes(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
-  if (bytes < 1024 * 1024 * 1024) {
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
-  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
-}
-
-/// Reads every backup shape the app has ever written, and the web version's
-/// export:
-///   * a plain array of notes (the web app),
-///   * `{ "notes": [...] }` (this app, version 1),
-///   * `{ "version": 2, "notes": [...], "collections": [...], "settings": {} }`,
-///   * the `manifest.json` inside a 1.0.20 ZIP, which is the same object plus
-///     a `recordings` list.
-NotesDocument decodeBackup(String raw) {
-  final decoded = jsonDecode(raw);
-  if (decoded is List) {
-    return NotesDocument(notes: _notesFrom(decoded));
-  }
-  if (decoded is Map && decoded['notes'] is List) {
-    return NotesDocument.fromJson(decoded.cast<String, dynamic>());
-  }
-  throw const FormatException('Not a notes backup');
-}
-
-/// The notes of a backup, whatever else the file carries.
-List<Note> decodeNotesBackup(String raw) => decodeBackup(raw).notes;
-
-List<Note> _notesFrom(List<Object?> items) => items
-    .whereType<Map>()
-    .map((item) => Note.fromJson(item.cast<String, dynamic>()))
-    .toList(growable: false);
