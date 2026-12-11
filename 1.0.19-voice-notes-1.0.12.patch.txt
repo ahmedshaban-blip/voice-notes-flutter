@@ -1,0 +1,280 @@
+diff --git a/.github/workflows/5-android.yml b/.github/workflows/5-android.yml
+index 89e2138..8023118 100644
+--- a/.github/workflows/5-android.yml
++++ b/.github/workflows/5-android.yml
+@@ -22,13 +22,13 @@ jobs:
+       - name: Apply the source patch and commit it to main
+         id: patch
+         run: |
+-          P=$(ls ./*voice-notes-1.0.12.patch.txt 2>/dev/null | head -1 || true)
++          P=$(ls ./*.patch.txt 2>/dev/null | head -1 || true)
+           if [ -n "$P" ]; then
+             git apply --index "$P"
+             git rm -q -f "$P"
+             git config user.name "Ahmed Shaban"
+             git config user.email "139975573+ahmedshaban-blip@users.noreply.github.com"
+-            git commit -q -m "1.0.10, 1.0.11, 1.0.12: session gate, recorder lifecycle, audio session, playback proven before the recogniser opens, honest failure text, CI"
++            git commit -q -m "1.0.19: dictation writes words only, no saved voice clip"
+             git push origin HEAD:main
+           fi
+           echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+@@ -66,6 +66,8 @@ jobs:
+           cache: true
+       - run: flutter --version
+       - run: flutter pub get
++      - name: Run the tests
++        run: flutter test
+       - name: Build arm64 APK
+         run: flutter build apk --release --target-platform android-arm64
+       - name: Name the APK
+diff --git a/README.md b/README.md
+index 5f9f35b..2fbd501 100644
+--- a/README.md
++++ b/README.md
+@@ -36,7 +36,7 @@ out of `package:flutter/material.dart` into their own packages; the imports in
+ | `speech_to_text` ^7.5.0 | Wraps Android `SpeechRecognizer`; no WebView |
+ | `path_provider` ^2.1.6 | App support directory for `notes.json` |
+ | `flutter_file_dialog` ^3.3.6 | Backup/restore through the system file picker (SAF) |
+-| `record` ^7.2.0 | Saves the audio of a dictation and of a voice clip (AAC-LC, mono, 32 kbps) |
++| `record` ^7.2.0 | Saves the audio of a voice clip (AAC-LC, mono, 32 kbps) |
+ | `just_audio` ^0.10.6 | Plays a saved recording back inside the note |
+ | `file_transcriber.dart` + `FileTranscriber.kt` | Tries `RecognizerIntent.EXTRA_AUDIO_SOURCE` (API 33+) on a saved file; falls back to playing it aloud |
+ | `intl` ^0.20.3 | Date formatting on the note list |
+@@ -159,11 +159,15 @@ device first, and if recognition looks wrong switch the language in the mic row.
+ 
+ ## Audio, and what it can and cannot do
+ 
+-Every dictation tries to keep its audio: the recorder starts with the
+-recogniser, and if it managed to record, the file lands in the app's `audio/`
+-folder and is listed in `recordings.json`. The editor then shows a strip above
+-the mic row with play/pause, the duration, **Re-transcribe**, and a delete that
+-removes the audio and leaves the note alone.
++Dictation writes words and nothing else: no recorder runs beside the
++recogniser, so a dictation never leaves a clip in the note. Only the Record
++button keeps audio. A voice clip lands in the app's `audio/` folder, is listed
++in `recordings.json`, and the editor shows a strip above the mic row with
++play/pause, the duration, **Transcribe**, and a delete that removes the audio
++and leaves the note alone.
++
++Builds up to 1.0.18 also kept the audio of every dictation. Those files are
++still on the phone and still show their rows; nothing new is written that way.
+ 
+ The honest part:
+ 
+@@ -172,14 +176,14 @@ The honest part:
+   exists, but the platform docs say outright that a recogniser may ignore it,
+   and the Google recogniser is not documented to honour it, so a button built
+   on it can silently do nothing.
+-- Re-transcribe therefore plays the saved audio out loud while the recogniser
+-  listens to the room, and the words it hears are inserted at the caret. It is
+-  real, it works on any phone, and the quality depends on the speaker and the
+-  room. The button is labelled as what it is.
+-- The microphone is exclusive on Android. When the recogniser holds it, the
+-  recorder can refuse, and then that dictation has no audio behind it. The note
+-  is unaffected; the strip simply says no audio was saved. Whether the two can
+-  run together varies by phone and is the first thing to check on a device.
++- Transcribe therefore tries the file first and, when the phone will not read
++  it, plays the saved audio out loud while the recogniser listens to the room.
++  The words it hears are inserted at the caret. It is real, it works on any
++  phone, and the quality depends on the speaker and the room. The status line
++  names the route it used.
++- The microphone is exclusive on Android, and one microphone is one owner: a
++  voice clip stops before dictation starts, and dictation stops before a clip
++  is recorded.
+ 
+ The JSON backup carries notes, collections and settings. **It does not carry
+ audio.** The audio stays in the app's private folder on that phone, is deleted
+diff --git a/lib/models/recording.dart b/lib/models/recording.dart
+index 3aac88a..46d61ff 100644
+--- a/lib/models/recording.dart
++++ b/lib/models/recording.dart
+@@ -5,10 +5,11 @@ import 'package:flutter/foundation.dart';
+ 
+ /// Where a recording came from.
+ ///
+-/// [dictation] is the audio the app captures while the recogniser is writing
+-/// the words into the note. [standalone] is a voice clip he recorded on its
+-/// own, with no recogniser running: the sound is kept first and the words come
+-/// later, only if he asks for them.
++/// [standalone] is a voice clip he recorded on its own, with no recogniser
++/// running: the sound is kept first and the words come later, only if he asks
++/// for them. [dictation] is only read, never written: builds up to 1.0.18 kept
++/// the audio of a dictation, and those files stay on the phone and keep their
++/// label. A dictation made now writes words and nothing else.
+ enum RecordingSource { dictation, standalone }
+ 
+ /// One saved recording: the audio file behind a note, kept so a misheard word
+diff --git a/lib/services/audio_service.dart b/lib/services/audio_service.dart
+index 1e80d9d..d0d162a 100644
+--- a/lib/services/audio_service.dart
++++ b/lib/services/audio_service.dart
+@@ -4,8 +4,8 @@ import 'dart:io';
+ import 'package:just_audio/just_audio.dart';
+ import 'package:record/record.dart';
+ 
+-/// Records one dictation or one voice clip to a file. Wraps the plugin so the
+-/// editor can be tested against a fake, and so the encoder settings live in one
++/// Records one voice clip to a file. Wraps the plugin so the editor can be
++/// tested against a fake, and so the encoder settings live in one
+ /// place.
+ ///
+ /// One instance is used per recording and torn down when the recording ends:
+diff --git a/lib/widgets/editor_pane.dart b/lib/widgets/editor_pane.dart
+index 53e81df..90b479d 100644
+--- a/lib/widgets/editor_pane.dart
++++ b/lib/widgets/editor_pane.dart
+@@ -74,11 +74,6 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+   FileTranscriptionService get _transcriber =>
+       _transcriberInstance ??= widget.transcriber ?? FileTranscriptionService();
+ 
+-  /// The file the current dictation is being written to, if the recorder
+-  /// managed to start. The Android recogniser owns the microphone, so this can
+-  /// fail; the dictation still runs, it just has no audio behind it.
+-  String? _audioFileName;
+-
+   /// Every recording kept for this note, newest first, and which one the
+   /// player holds.
+   List<Recording> _clips = const <Recording>[];
+@@ -670,46 +665,6 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     widget.onMessage('Transcribed. The recording is still in the note.');
+   }
+ 
+-  /// Keeps the audio of the dictation that is starting. The recogniser owns the
+-  /// microphone, so this can refuse; the dictation still runs without it.
+-  Future<void> _startAudio() async {
+-    final name = newRecordingFileName();
+-    _audioFileName = name;
+-    try {
+-      final path = await widget.controller.newRecordingPath(name);
+-      final started = await _recorder.start(path);
+-      if (!started) _audioFileName = null;
+-    } catch (_) {
+-      _audioFileName = null;
+-    }
+-  }
+-
+-  Future<void> _finishAudio() async {
+-    final name = _audioFileName;
+-    _audioFileName = null;
+-    if (name == null) return;
+-    final int ms;
+-    try {
+-      ms = await _recorder.stop();
+-    } catch (_) {
+-      return;
+-    }
+-    if (ms < 500) {
+-      await widget.controller.recordingsRepository.deleteFiles(<String>[name]);
+-      return;
+-    }
+-    await widget.controller.addRecording(
+-      Recording(
+-        id: newRecordingId(),
+-        noteId: widget.note.id,
+-        fileName: name,
+-        durationMs: ms,
+-        created: DateTime.now(),
+-        source: RecordingSource.dictation,
+-      ),
+-    );
+-  }
+-
+   // ---------------------------------------------------------------- editing
+ 
+   void _onTitleChanged(String value) {
+@@ -785,11 +740,9 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     });
+     _closeSegment();
+     _wantsListening = true;
+-    // Keep the audio of this dictation, exactly as the app promises: the
+-    // recorder writes the file while the recogniser writes the words. On a
+-    // phone where Android will not give both the microphone, this refuses and
+-    // the dictation still runs, with no audio behind it.
+-    await _startAudio();
++    // Dictation writes words and nothing else: no recorder runs beside the
++    // recogniser, so a dictation never leaves a clip in the note. Only the
++    // Record button keeps audio.
+     await _listenOnce();
+   }
+ 
+@@ -923,7 +876,6 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
+     _restartTimer?.cancel();
+     _closeSegment();
+     await widget.speech.stop();
+-    await _finishAudio();
+     if (!mounted) return;
+     setState(() {
+       _listening = false;
+diff --git a/pubspec.yaml b/pubspec.yaml
+index 0f1c19e..b1ea10b 100644
+--- a/pubspec.yaml
++++ b/pubspec.yaml
+@@ -1,7 +1,7 @@
+ name: voicenotesflutter
+ description: "Voice Notes — dictate, write and keep notes on this device."
+ publish_to: 'none'
+-version: 1.0.18+19
++version: 1.0.19+20
+ 
+ environment:
+   sdk: ^3.14.2
+diff --git a/test/audio_test.dart b/test/audio_test.dart
+index 01524da..c47728b 100644
+--- a/test/audio_test.dart
++++ b/test/audio_test.dart
+@@ -508,6 +508,41 @@ void main() {
+       controller.dispose();
+     });
+ 
++    testWidgets('dictation writes the words and keeps no audio', (tester) async {
++      final recorder = FakeRecorder();
++      final speech = ScriptedSpeech();
++      final controller = await openNote(
++        tester,
++        recordings: const <Recording>[],
++        recorder: recorder,
++        speech: speech,
++      );
++
++      await tester.tap(find.text('Dictate'));
++      await tester.pump();
++      await tester.pump(const Duration(milliseconds: 100));
++
++      // The recogniser runs on its own: the recorder never opens, so a
++      // dictation cannot leave a voice clip behind it.
++      expect(speech.starts, 1);
++      expect(recorder.starts, 0);
++
++      speech.say('أكلم محمد بكرة');
++      await tester.pumpAndSettle();
++      expect(controller.notes.single.body, contains('أكلم محمد بكرة'));
++
++      await tester.tap(find.text('Listening'));
++      await tester.pumpAndSettle();
++
++      // Nothing was recorded, nothing was saved, and the note holds words only.
++      expect(recorder.starts, 0);
++      expect(recorder.stops, 0);
++      expect(controller.recordings, isEmpty);
++      expect(find.textContaining('Dictation audio'), findsNothing);
++      expect(find.textContaining('Voice clip'), findsNothing);
++      controller.dispose();
++    });
++
+     testWidgets('a record tap survives the microphone prompt', (tester) async {
+       final recorder = FakeRecorder()..permission = Completer<bool>();
+       final controller = await openNote(
+@@ -635,10 +670,12 @@ void main() {
+       expect(transcriber.asked.single, endsWith('r2.m4a'));
+       expect(speech.starts, 0);
+       expect(player.plays, 0);
+-      expect(find.textContaining('Transcribing the recording'), findsOneWidget);
+ 
+       await tester.pumpAndSettle();
+ 
++      // The row and the status line say the words came from the file.
++      expect(find.textContaining('Transcribed from the recording'), findsWidgets);
++
+       final body = controller.notes.single.body;
+       expect(body, contains('keep this'));
+       expect(body, contains('words read from the file'));
