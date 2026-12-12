@@ -1,5 +1,43 @@
 import 'package:material_ui/material_ui.dart';
 
+/// The Quvlox Studio system, light and dark: porcelain canvas, tinted cards on
+/// a hairline, one hero gradient per screen, and a solid terracotta key.
+///
+/// Straight from the system sheet Ahmed sent on 12 Dec:
+///
+///   light  canvas #F8FAFC · card #FFFFFF, mist #E6F4F1 · hairline #D1E5E0
+///          ink #0F172A · muted #475569 · petrol #0F4C5C · jade #16A37F
+///          key #E85D3F · track #CBD5E1
+///   dark   canvas #081217 · card #0F1E26, raised #132630
+///          hairline 8% white · ink #F8FAFC · muted #94A3B8 · track #1E293B
+///          key #F07156
+///
+/// Two numbers the sheet's own contrast rule would fail, kept as written
+/// because Ahmed asked for the system exactly as it is (12 Dec, "نفذ كما هو
+/// بدون تغيير"):
+///
+///   white on the key   #FFFFFF on #E85D3F 3.46 · on #F07156 2.92
+///   white on the hero  over the petrol end 9.51 · over the jade end 3.19
+///
+/// The key is the only place the app puts a word under 4.5, and it is the
+/// primary action, set at 14.5px w600. If it ever has to clear 4.5 the fix is
+/// a deeper fill (#CB4029 reaches 4.88 with white) or the obsidian label on
+/// the coral the sheet names (5.16 and 6.49) - both one-line changes.
+///
+/// Everything else in the sheet is measured and clears its floor:
+///
+///   light  ink 17.1 canvas · muted #475569 7.2 · ink3 #5A6B7B 5.25 canvas,
+///          4.86 mist · coral as text #C63C26 4.92 canvas · card edge 1.25
+///          (decorative)
+///   dark   ink 18.1 canvas · muted #94A3B8 7.4 · ink3 #7F90A2 5.78 canvas,
+///          5.20 card · coral as text #F07156 6.49 canvas · hairline 8% white
+///          (decorative)
+///
+/// The sheet names no third ink step, no control border and no coral for text,
+/// so those are derived here and measured against the surface they are drawn
+/// on. The hairline is decoration everywhere: nothing may rely on a border
+/// alone to say "this is a control", because at 1.25-1.6 it cannot carry that.
+/// Every control also has a fill, a label or a mark.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
   const AppColors({
@@ -14,17 +52,24 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.line2,
     required this.signal,
     required this.onSignal,
+    required this.signalInk,
+    required this.heroFrom,
+    required this.heroTo,
+    required this.onHero,
+    required this.brand,
+    required this.track,
   });
 
   final Brightness brightness;
 
-  /// Page background.
+  /// Page background: porcelain in light, obsidian petrol in dark.
   final Color bg;
 
-  /// Editor and sheet surface.
+  /// Card and sheet surface.
   final Color panel;
 
-  /// The selected row.
+  /// The tinted surface: the mist card, the raised card in dark, a selected
+  /// row, an idle chip.
   final Color panelHi;
 
   final Color ink;
@@ -37,74 +82,83 @@ class AppColors extends ThemeExtension<AppColors> {
   /// Control border.
   final Color line2;
 
-  /// The single accent: live capture, the current position, a destructive
-  /// confirmation, and an error that needs the user. Nothing else.
+  /// The terracotta key: the one primary action, a live status, a destructive
+  /// confirmation. A fill, never a word.
   final Color signal;
+
+  /// What is written on [signal].
   final Color onSignal;
 
-  /// Quvlox Studio palette (Ahmed's brand kit, Dec 12 2026).
-  ///
-  /// Straight from the kit: accent #0E7C7B, canvas #FAFAF8 / #16181A, cards
-  /// #FFFFFF / #1E2124, ink #1A1D1F, text on dark #F2F2F0, support grey
-  /// #8A9199, hairlines #E8E6E1 / #2A2E33, light control border #DDDAD3.
-  ///
-  /// The kit names no step for a third ink, for the dark control border, or for
-  /// a selected row, so those are derived here and measured, WCAG ratio against
-  /// the surface the colour is drawn on (4.5 is the floor for text under 18px):
-  ///
-  ///   light  ink 16.9 white · ink2 7.6 white · ink3 4.9 white, 4.7 canvas
-  ///          white on accent 5.0 · accent on canvas 4.8
-  ///   dark   ink 15.9 canvas · ink2 5.6 canvas · ink3 5.1 canvas, 4.6 card
-  ///          white on accent 5.0 · accent on canvas 3.6 (component colour, not
-  ///          text: it fills the live key and marks the open note)
-  ///
-  /// The accent stays near a tenth of a screen: buttons, the live capture, the
-  /// current position, and nothing else.
-  ///
-  /// The home list fills two surfaces with these and nothing else. A pill or a
-  /// key that has to read as filled takes [ink] as its fill and [bg] as its
-  /// words, 16.2 light and 15.9 dark, rather than spending the accent on a
-  /// large area. A card is [panel] on [bg] with a [line] edge; its title is
-  /// [ink], its preview [ink2] (7.6 on a card in light, 5.1 in dark) and its
-  /// date [ink3] (4.9 / 4.6). Nothing in the list sits below 4.5.
+  /// The same coral where it has to be a word or a mark on the page rather
+  /// than a fill: an error label, a destructive icon, a missing-file line.
+  final Color signalInk;
+
+  /// The hero card's gradient, exactly as the sheet writes it: petrol to jade
+  /// in light, jade to petrol in dark.
+  final Color heroFrom;
+  final Color heroTo;
+
+  /// What is written on the hero card.
+  final Color onHero;
+
+  /// The primary brand colour for this mode: petrol in light, jade in dark.
+  /// A mark, never a body of text on the page.
+  final Color brand;
+
+  /// A progress track, a meter's rail.
+  final Color track;
+
+  /// The hero card's fill: the sheet's 135deg brand gradient, one per screen.
+  LinearGradient get heroGradient => LinearGradient(
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+        colors: <Color>[heroFrom, heroTo],
+      );
+
   static const light = AppColors(
     brightness: Brightness.light,
-    bg: Color(0xFFFAFAF8),
+    bg: Color(0xFFF8FAFC),
     panel: Color(0xFFFFFFFF),
-    panelHi: Color(0xFFEBF2F2),
-    ink: Color(0xFF1A1D1F),
-    ink2: Color(0xFF4E555C),
-    ink3: Color(0xFF6A7178),
-    line: Color(0xFFE8E6E1),
-    line2: Color(0xFFDDDAD3),
-    signal: Color(0xFF0E7C7B),
+    panelHi: Color(0xFFE6F4F1),
+    ink: Color(0xFF0F172A),
+    ink2: Color(0xFF475569),
+    ink3: Color(0xFF5A6B7B),
+    line: Color(0xFFD1E5E0),
+    line2: Color(0xFFB9D2CC),
+    signal: Color(0xFFE85D3F),
     onSignal: Color(0xFFFFFFFF),
+    signalInk: Color(0xFFC63C26),
+    heroFrom: Color(0xFF0F4C5C),
+    heroTo: Color(0xFF16A37F),
+    onHero: Color(0xFFFFFFFF),
+    brand: Color(0xFF0F4C5C),
+    track: Color(0xFFCBD5E1),
   );
 
-  /// Hairlines and borders are decorative here: the kit's #E8E6E1 and #DDDAD3
-  /// sit at 1.3 and 1.4 against white, well under the 3:1 a control boundary
-  /// would need, so nothing may rely on a border alone to say "this is a
-  /// control". Every control also carries a fill, a label or an accent mark.
   static const dark = AppColors(
     brightness: Brightness.dark,
-    bg: Color(0xFF16181A),
-    panel: Color(0xFF1E2124),
-    panelHi: Color(0xFF1B3134),
-    ink: Color(0xFFF2F2F0),
-    ink2: Color(0xFF8A9199),
-    ink3: Color(0xFF828A91),
-    line: Color(0xFF2A2E33),
-    line2: Color(0xFF3A4046),
-    signal: Color(0xFF0E7C7B),
+    bg: Color(0xFF081217),
+    panel: Color(0xFF0F1E26),
+    panelHi: Color(0xFF132630),
+    ink: Color(0xFFF8FAFC),
+    ink2: Color(0xFF94A3B8),
+    ink3: Color(0xFF7F90A2),
+    line: Color(0x14FFFFFF),
+    line2: Color(0x24FFFFFF),
+    signal: Color(0xFFF07156),
     onSignal: Color(0xFFFFFFFF),
+    signalInk: Color(0xFFF07156),
+    heroFrom: Color(0xFF16A37F),
+    heroTo: Color(0xFF0F4C5C),
+    onHero: Color(0xFFFFFFFF),
+    brand: Color(0xFF16A37F),
+    track: Color(0xFF1E293B),
   );
 
   static AppColors of(BuildContext context) =>
       Theme.of(context).extension<AppColors>() ?? light;
 
   // --- names the older widgets still use -------------------------------
-  // Kept so the editor, the settings sheet and the audio panel compile and
-  // pick up the new palette without being rewritten in this phase.
   Color get paper => bg;
   Color get surface => panel;
   Color get surfaceRaised => panelHi;
@@ -113,7 +167,6 @@ class AppColors extends ThemeExtension<AppColors> {
   Color get accent => signal;
   Color get accentInk => onSignal;
   Color get accentWash => panelHi;
-  Color get signalInk => onSignal;
   Color get signalWash => panelHi;
 
   @override
@@ -129,6 +182,12 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? line2,
     Color? signal,
     Color? onSignal,
+    Color? signalInk,
+    Color? heroFrom,
+    Color? heroTo,
+    Color? onHero,
+    Color? brand,
+    Color? track,
   }) =>
       AppColors(
         brightness: brightness ?? this.brightness,
@@ -142,6 +201,12 @@ class AppColors extends ThemeExtension<AppColors> {
         line2: line2 ?? this.line2,
         signal: signal ?? this.signal,
         onSignal: onSignal ?? this.onSignal,
+        signalInk: signalInk ?? this.signalInk,
+        heroFrom: heroFrom ?? this.heroFrom,
+        heroTo: heroTo ?? this.heroTo,
+        onHero: onHero ?? this.onHero,
+        brand: brand ?? this.brand,
+        track: track ?? this.track,
       );
 
   @override
@@ -160,6 +225,12 @@ class AppColors extends ThemeExtension<AppColors> {
       line2: mix(line2, other.line2),
       signal: mix(signal, other.signal),
       onSignal: mix(onSignal, other.onSignal),
+      signalInk: mix(signalInk, other.signalInk),
+      heroFrom: mix(heroFrom, other.heroFrom),
+      heroTo: mix(heroTo, other.heroTo),
+      onHero: mix(onHero, other.onHero),
+      brand: mix(brand, other.brand),
+      track: mix(track, other.track),
     );
   }
 }

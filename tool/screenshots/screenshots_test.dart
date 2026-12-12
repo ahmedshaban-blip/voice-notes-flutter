@@ -75,12 +75,23 @@ Future<void> _loadFonts() async {
 
   // The mono face carries the micro labels, the counts and the language codes;
   // without it those lines render as empty boxes.
-  final mono = FontLoader('IBMPlexMono');
-  for (final weight in <String>['Regular', 'Medium']) {
-    final bytes = File('assets/fonts/IBMPlexMono-$weight.ttf').readAsBytesSync();
+  final mono = FontLoader('JetBrainsMono');
+  for (final weight in <String>['Medium', 'Bold']) {
+    final bytes =
+        File('assets/fonts/JetBrainsMono-$weight.ttf').readAsBytesSync();
     mono.addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
   }
   await mono.load();
+
+  // The system sheet's heading face. No Arabic in it, so Arabic headings fall
+  // back to Plex above, exactly as they do on the phone.
+  final headings = FontLoader('SpaceGrotesk');
+  for (final weight in <String>['Medium', 'SemiBold', 'Bold']) {
+    final bytes =
+        File('assets/fonts/SpaceGrotesk-$weight.ttf').readAsBytesSync();
+    headings.addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
+  }
+  await headings.load();
 
   final flutterRoot = Platform.environment['FLUTTER_ROOT'];
   if (flutterRoot != null) {

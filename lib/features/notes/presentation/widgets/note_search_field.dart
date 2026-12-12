@@ -31,7 +31,7 @@ class NoteSearchField extends StatelessWidget {
       child: Container(
         height: 52,
         decoration: BoxDecoration(
-          color: colors.panel,
+          color: colors.panelHi,
           borderRadius: radius,
           border: Border.all(color: colors.line),
         ),

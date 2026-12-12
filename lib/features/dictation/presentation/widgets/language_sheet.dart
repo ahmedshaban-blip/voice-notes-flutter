@@ -76,7 +76,7 @@ Future<void> showLanguageSheet(
                             ),
                           ),
                           if (controller.settings.localeId == language.id)
-                            Icon(Icons.check_rounded, size: 18, color: colors.accent),
+                            Icon(Icons.check_rounded, size: 18, color: colors.signalInk),
                         ],
                       ),
                     ),

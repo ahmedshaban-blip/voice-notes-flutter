@@ -8,9 +8,13 @@ import 'package:voicenotesflutter/features/collections/domain/entities/collectio
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_actions_sheet.dart';
 
-/// The top of the list: what is open and how many notes it holds, with the
-/// keys that add a collection, open its menu or open the settings beside it.
-/// The key that starts a note is not here; it sits at the foot of the list.
+/// The screen's one hero card: the brand gradient with the name of what is
+/// open, how many notes it holds, and the keys that add a collection, open its
+/// menu or open the settings.
+///
+/// The keys are solid white with a petrol mark rather than a translucent
+/// panel over the gradient: the sheet allows no glass, and a white key is the
+/// strongest thing the sheet's palette can put on the gradient.
 class ListHeader extends StatelessWidget {
   const ListHeader({
     super.key,
@@ -59,71 +63,84 @@ class ListHeader extends StatelessWidget {
             onPressed: onPressed,
             side: 40,
             size: 19,
-            background: colors.line,
-            radius: 13,
+            color: colors.heroFrom,
+            background: colors.onHero,
+            radius: 12,
           ),
         );
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(
         Space.gutter,
-        Space.s20,
+        Space.s16,
         Space.gutter,
         Space.s4,
       ),
-      child: Row(
-        children: <Widget>[
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: <Widget>[
-                Text(
-                  _title(l10n),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  textDirection: direction,
-                  style: AppText.display.copyWith(
-                    fontSize: 30,
-                    color: colors.ink,
+      child: Container(
+        padding: const EdgeInsetsDirectional.fromSTEB(
+          Space.s20,
+          Space.s20,
+          Space.s16,
+          Space.s20,
+        ),
+        decoration: BoxDecoration(
+          gradient: colors.heroGradient,
+          borderRadius: BorderRadius.circular(Radii.card),
+        ),
+        child: Row(
+          children: <Widget>[
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  Text(
+                    _title(l10n),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    textDirection: direction,
+                    style: AppText.display.copyWith(
+                      fontSize: 29,
+                      color: colors.onHero,
+                    ),
                   ),
-                ),
-                const SizedBox(height: Space.s4),
-                Text(
-                  l10n.notesCount(cubit.countFor(cubit.view)),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: AppText.previewBase.copyWith(
-                    fontSize: 13,
-                    color: colors.ink3,
+                  const SizedBox(height: Space.s4),
+                  Text(
+                    l10n.notesCount(cubit.countFor(cubit.view)),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: AppText.previewBase.copyWith(
+                      fontSize: 13,
+                      color: colors.onHero,
+                    ),
                   ),
-                ),
-              ],
-            ),
-          ),
-          if (open != null)
-            key(
-              id: const ValueKey<String>('collection-menu'),
-              icon: Icons.more_vert_rounded,
-              tooltip: l10n.collectionMenuTooltip,
-              onPressed: () => showCollectionActions(
-                context,
-                controller: cubit,
-                collection: open,
+                ],
               ),
             ),
-          key(
-            id: const ValueKey<String>('new-collection'),
-            icon: Icons.create_new_folder_outlined,
-            tooltip: l10n.newCollectionTooltip,
-            onPressed: onCreateCollection,
-          ),
-          key(
-            id: const ValueKey<String>('open-settings'),
-            icon: Icons.more_horiz_rounded,
-            tooltip: l10n.settings,
-            onPressed: onOpenSettings,
-          ),
-        ],
+            if (open != null)
+              key(
+                id: const ValueKey<String>('collection-menu'),
+                icon: Icons.more_vert_rounded,
+                tooltip: l10n.collectionMenuTooltip,
+                onPressed: () => showCollectionActions(
+                  context,
+                  controller: cubit,
+                  collection: open,
+                ),
+              ),
+            key(
+              id: const ValueKey<String>('new-collection'),
+              icon: Icons.create_new_folder_outlined,
+              tooltip: l10n.newCollectionTooltip,
+              onPressed: onCreateCollection,
+            ),
+            key(
+              id: const ValueKey<String>('open-settings'),
+              icon: Icons.more_horiz_rounded,
+              tooltip: l10n.settings,
+              onPressed: onOpenSettings,
+            ),
+          ],
+        ),
       ),
     );
   }

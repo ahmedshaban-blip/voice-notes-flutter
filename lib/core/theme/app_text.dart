@@ -3,11 +3,24 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/core/theme/app_colors.dart';
 
 abstract final class AppText {
+  /// Body and labels. Plex Arabic carries Arabic and Latin, so a note that
+  /// mixes the two never changes family mid-sentence - which is the one place
+  /// the system sheet's Latin body face would do more harm than good.
   static const family = 'IBMPlexArabic';
-  static const mono = 'IBMPlexMono';
+
+  /// Headings, from the system sheet. No Arabic in it: every style that names
+  /// it falls back to [family] glyph by glyph.
+  static const heading = 'SpaceGrotesk';
+
+  /// Numbers, durations, codes, versions: the sheet's metrics face.
+  static const mono = 'JetBrainsMono';
+
+  /// The fallback list that keeps a mixed line whole.
+  static const fallback = <String>[family];
 
   static const TextStyle display = TextStyle(
-    fontFamily: family,
+    fontFamily: AppText.heading,
+    fontFamilyFallback: fallback,
     fontSize: 32,
     height: 1.19,
     fontWeight: FontWeight.w600,
@@ -15,7 +28,8 @@ abstract final class AppText {
   );
 
   static const TextStyle h1 = TextStyle(
-    fontFamily: family,
+    fontFamily: AppText.heading,
+    fontFamilyFallback: fallback,
     fontSize: 20,
     height: 1.30,
     fontWeight: FontWeight.w600,
@@ -23,7 +37,8 @@ abstract final class AppText {
   );
 
   static const TextStyle title = TextStyle(
-    fontFamily: family,
+    fontFamily: AppText.heading,
+    fontFamilyFallback: fallback,
     fontSize: 24,
     height: 1.375,
     fontWeight: FontWeight.w600,
@@ -31,7 +46,8 @@ abstract final class AppText {
   );
 
   static const TextStyle rowTitle = TextStyle(
-    fontFamily: family,
+    fontFamily: AppText.heading,
+    fontFamilyFallback: fallback,
     fontSize: 15,
     height: 1.466,
     fontWeight: FontWeight.w600,
@@ -79,6 +95,7 @@ abstract final class AppText {
           )
         : TextStyle(
             fontFamily: mono,
+            fontFamilyFallback: fallback,
             fontSize: 10.5,
             height: 1.33,
             fontWeight: FontWeight.w500,
@@ -89,6 +106,7 @@ abstract final class AppText {
 
   static TextStyle readout(BuildContext context) => TextStyle(
         fontFamily: mono,
+        fontFamilyFallback: fallback,
         fontSize: 11.5,
         height: 1.22,
         fontWeight: FontWeight.w500,
@@ -118,6 +136,7 @@ abstract final class AppText {
       );
   static TextStyle section(AppColors c) => TextStyle(
         fontFamily: mono,
+        fontFamilyFallback: fallback,
         fontSize: 10.5,
         height: 1.33,
         fontWeight: FontWeight.w500,

@@ -63,7 +63,7 @@ Future<void> showCollectionActions(
             SheetAction(
               icon: Icons.folder_delete_outlined,
               label: l10n.deleteCollection,
-              color: colors.signal,
+              color: colors.signalInk,
               onTap: () => Navigator.of(sheetContext).pop('delete'),
             ),
           ],

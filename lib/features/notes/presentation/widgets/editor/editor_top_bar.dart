@@ -71,7 +71,7 @@ class EditorTopBar extends StatelessWidget {
             icon: note.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
             tooltip: note.pinned ? l10n.tooltipUnpin : l10n.tooltipPin,
             side: 38,
-            color: note.pinned ? colors.signal : null,
+            color: note.pinned ? colors.signalInk : null,
             onPressed: () => cubit.togglePin(note.id),
           ),
           AppIconButton(
@@ -91,7 +91,7 @@ class EditorTopBar extends StatelessWidget {
             icon: Icons.delete_outline_rounded,
             tooltip: l10n.tooltipDeleteNote,
             side: 38,
-            color: colors.signal,
+            color: colors.signalInk,
             onPressed: onRequestDelete,
           ),
         ],

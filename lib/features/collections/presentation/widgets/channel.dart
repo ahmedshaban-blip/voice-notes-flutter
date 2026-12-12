@@ -33,7 +33,7 @@ class Channel extends StatelessWidget {
     final radius = BorderRadius.circular(Radii.pill);
 
     return Material(
-      color: selected ? colors.ink : colors.line,
+      color: selected ? colors.ink : colors.panelHi,
       borderRadius: radius,
       child: InkWell(
         onTap: onTap,

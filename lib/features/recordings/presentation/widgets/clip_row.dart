@@ -146,7 +146,7 @@ class ClipRow extends StatelessWidget {
                 textAlign: TextAlign.start,
                 style: AppText.metaBase.copyWith(
                   height: 1.35,
-                  color: missing ? colors.signal : colors.ink2,
+                  color: missing ? colors.signalInk : colors.ink2,
                 ),
               ),
             ),

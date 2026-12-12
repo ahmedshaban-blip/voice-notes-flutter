@@ -30,7 +30,7 @@ class _BackupProgressSheet extends StatelessWidget {
                 LinearProgressIndicator(
                   value: value.fraction,
                   minHeight: 2,
-                  backgroundColor: colors.line,
+                  backgroundColor: colors.track,
                   color: colors.signal,
                 ),
                 const SizedBox(height: Space.s16),

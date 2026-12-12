@@ -57,7 +57,7 @@ class NoteTile extends StatelessWidget {
             decoration: BoxDecoration(
               borderRadius: radius,
               border: Border.all(
-                color: selected ? colors.signal : colors.line,
+                color: selected ? colors.brand : colors.line,
                 width: selected ? 1.6 : 1,
               ),
             ),

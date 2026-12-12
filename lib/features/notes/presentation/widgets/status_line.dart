@@ -61,7 +61,7 @@ class StatusLine extends StatelessWidget {
                       Text(
                         l10n.errorLabel,
                         style: AppText.micro(context).copyWith(
-                          color: colors.signal,
+                          color: colors.signalInk,
                         ),
                       ),
                       const SizedBox(height: Space.s4),
