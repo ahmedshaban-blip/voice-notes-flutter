@@ -43,6 +43,24 @@ class SpeechService implements SpeechEngine {
   /// The sentence for a code the phone reported.
   SpeechProblem mapError(String code) => speechProblemFor(code);
 
+  /// The dictation path, in the domain's words.
+  @override
+  Future<bool> startDictation({
+    required String localeId,
+    required void Function(String words, bool isFinal) onResult,
+    required void Function(SpeechProblem problem) onProblem,
+    void Function(double level)? onLevel,
+    void Function(String status)? onStatus,
+  }) =>
+      startSession(
+        localeId: localeId,
+        onResult: (SpeechRecognitionResult result) =>
+            onResult(result.recognizedWords, result.finalResult),
+        onProblem: onProblem,
+        onLevel: onLevel,
+        onStatus: onStatus,
+      );
+
   /// The clip transcription path, in the domain's words. The recogniser hands
   /// back a plugin result; this is the one place that shape is unpacked.
   @override

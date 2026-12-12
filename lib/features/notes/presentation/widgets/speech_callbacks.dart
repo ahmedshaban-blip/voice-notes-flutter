@@ -1,10 +1,10 @@
 part of 'editor_pane.dart';
 
 extension _EditorSpeechCallbacks on _NoteEditorState {
-  void _onSpeechResult(int session, SpeechRecognitionResult result) {
+  void _onSpeechResult(int session, String heard, bool isFinal) {
     if (!mounted || session != _session) return;
-    final words = result.recognizedWords;
-    if (!result.finalResult) {
+    final words = heard;
+    if (!isFinal) {
       // The recogniser is still thinking, but these are the words it believes,
       // and the user can already see them. Put them in the note straight away:
       // waiting for a final result that may never come is how text was lost.

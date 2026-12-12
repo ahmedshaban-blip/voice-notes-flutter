@@ -1,6 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
 import 'package:voicenotesflutter/app/app.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
@@ -31,9 +30,9 @@ class ScriptedSpeech extends SpeechService {
   Future<List<LocaleName>> availableLocales() async => const <LocaleName>[];
 
   @override
-  Future<bool> startListening({
+  Future<bool> startDictation({
     required String localeId,
-    required void Function(SpeechRecognitionResult result) onResult,
+    required void Function(String words, bool isFinal) onResult,
     required void Function(SpeechProblem problem) onProblem,
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
@@ -49,12 +48,7 @@ class ScriptedSpeech extends SpeechService {
     onLevel?.call(4.5);
     if (!emitted) {
       emitted = true;
-      onResult(
-        SpeechRecognitionResult(
-          <SpeechRecognitionWords>[SpeechRecognitionWords(spoken, null, 0.9)],
-          ResultType.finalResult.value,
-        ),
-      );
+      onResult(spoken, true);
       onStatus?.call('done');
     }
     return true;
@@ -91,9 +85,9 @@ class SessionSpeech extends SpeechService {
   Future<List<LocaleName>> availableLocales() async => const <LocaleName>[];
 
   @override
-  Future<bool> startListening({
+  Future<bool> startDictation({
     required String localeId,
-    required void Function(SpeechRecognitionResult result) onResult,
+    required void Function(String words, bool isFinal) onResult,
     required void Function(SpeechProblem problem) onProblem,
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
@@ -103,12 +97,7 @@ class SessionSpeech extends SpeechService {
     final index = _session < sessions.length ? _session : sessions.length - 1;
     _session++;
     for (final words in sessions[index]) {
-      onResult(
-        SpeechRecognitionResult(
-          <SpeechRecognitionWords>[SpeechRecognitionWords(words, null, 0.9)],
-          ResultType.partial.value,
-        ),
-      );
+      onResult(words, false);
     }
     // Every stretch but the last ends by itself, with no final result.
     if (index < sessions.length - 1) onStatus?.call('done');
@@ -144,9 +133,9 @@ class CueSpeech extends SpeechService {
   Future<List<LocaleName>> availableLocales() async => const <LocaleName>[];
 
   @override
-  Future<bool> startListening({
+  Future<bool> startDictation({
     required String localeId,
-    required void Function(SpeechRecognitionResult result) onResult,
+    required void Function(String words, bool isFinal) onResult,
     required void Function(SpeechProblem problem) onProblem,
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
@@ -160,14 +149,7 @@ class CueSpeech extends SpeechService {
         onStatus?.call('done');
         continue;
       }
-      onResult(
-        SpeechRecognitionResult(
-          <SpeechRecognitionWords>[SpeechRecognitionWords(words, null, 0.9)],
-          kind == 'final'
-              ? ResultType.finalResult.value
-              : ResultType.partial.value,
-        ),
-      );
+      onResult(words, kind == 'final');
     }
     return true;
   }

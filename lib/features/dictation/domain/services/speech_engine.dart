@@ -12,6 +12,17 @@ abstract interface class SpeechEngine {
   /// usable speech service at all.
   Future<bool> ensureReady();
 
+  /// Starts a dictation session: the words arrive through [onResult] as the
+  /// recogniser revises them, with a flag saying whether the sentence is
+  /// finished. Dictation keeps the recogniser's own limits.
+  Future<bool> startDictation({
+    required String localeId,
+    required void Function(String words, bool isFinal) onResult,
+    required void Function(SpeechProblem problem) onProblem,
+    void Function(double level)? onLevel,
+    void Function(String status)? onStatus,
+  });
+
   /// Starts a session with its own limits, for a clip being transcribed.
   /// [onResult] reports the words so far with a flag saying whether the
   /// recogniser considers the sentence finished.

@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:material_ui/material_ui.dart';
 import 'package:flutter/services.dart';
-import 'package:speech_to_text/speech_recognition_result.dart';
 
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/recordings/domain/repositories/recordings_repository.dart';
@@ -13,7 +12,7 @@ import 'package:voicenotesflutter/features/recordings/domain/services/clip_playe
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_recorder.dart';
 import 'package:voicenotesflutter/features/recordings/data/datasources/clip_transcriber.dart';
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_transcription.dart';
-import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
+import 'package:voicenotesflutter/features/dictation/domain/services/speech_engine.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
@@ -59,7 +58,7 @@ class NoteEditor extends StatefulWidget {
 
   final Note note;
   final NotesCubit controller;
-  final SpeechService speech;
+  final SpeechEngine speech;
   final VoidCallback onDeleted;
   final void Function(String message) onMessage;
 

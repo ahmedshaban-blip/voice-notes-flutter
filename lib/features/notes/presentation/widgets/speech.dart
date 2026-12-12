@@ -23,9 +23,9 @@ extension _EditorSpeech on _NoteEditorState {
   Future<void> _listenOnce() async {
     if (!_wantsListening || !mounted) return;
     final session = ++_session;
-    final started = await widget.speech.startListening(
+    final started = await widget.speech.startDictation(
       localeId: widget.controller.settings.localeId,
-      onResult: (result) => _onSpeechResult(session, result),
+      onResult: (words, isFinal) => _onSpeechResult(session, words, isFinal),
       onProblem: (problem) => _onSpeechProblem(session, problem),
       onLevel: (level) => _level.value = level,
       onStatus: (status) => _onSpeechStatus(session, status),

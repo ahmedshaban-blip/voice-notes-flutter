@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
 import 'package:voicenotesflutter/app/app.dart';
 import 'package:voicenotesflutter/features/recordings/domain/repositories/recordings_repository.dart';
@@ -187,7 +186,7 @@ class LossyRecordings extends MemoryRecordingsRepository {
 }
 
 class ScriptedSpeech extends SpeechService {
-  void Function(SpeechRecognitionResult result)? _onResult;
+  void Function(String words, bool isFinal)? _onResult;
   void Function(String status)? _onStatus;
   void Function(SpeechProblem problem)? _onProblem;
   int starts = 0;
@@ -199,9 +198,9 @@ class ScriptedSpeech extends SpeechService {
   Future<List<LocaleName>> availableLocales() async => const <LocaleName>[];
 
   @override
-  Future<bool> startListening({
+  Future<bool> startDictation({
     required String localeId,
-    required void Function(SpeechRecognitionResult result) onResult,
+    required void Function(String words, bool isFinal) onResult,
     required void Function(SpeechProblem problem) onProblem,
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
@@ -217,14 +216,8 @@ class ScriptedSpeech extends SpeechService {
   /// The recogniser gives up, exactly as the service reported it on his phone.
   void fail(SpeechProblem problem) => _onProblem?.call(problem);
 
-  void say(String words, {bool finalResult = true}) {
-    _onResult?.call(
-      SpeechRecognitionResult(
-        <SpeechRecognitionWords>[SpeechRecognitionWords(words, null, 0.9)],
-        finalResult ? ResultType.finalResult.value : ResultType.partial.value,
-      ),
-    );
-  }
+  void say(String words, {bool finalResult = true}) =>
+      _onResult?.call(words, finalResult);
 
   void end() => _onStatus?.call('done');
 
