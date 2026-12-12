@@ -36,7 +36,7 @@ extension _PanelSheet on RecordingsPanel {
                 Text(
                   l10n.clipsSheetTitle(recordings.length),
                   style: AppText.display.copyWith(
-                    fontSize: 20,
+                    fontSize: AppTypeSize.s20,
                     color: colors.ink,
                   ),
                 ),

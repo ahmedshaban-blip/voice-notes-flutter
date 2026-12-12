@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// A key in the delete bar: hairline by default, filled for the one that acts.
 class BarKey extends StatelessWidget {
@@ -39,7 +40,7 @@ class BarKey extends StatelessWidget {
           child: Text(
             label,
             style: AppText.metaBase.copyWith(
-              fontSize: 13,
+              fontSize: AppTypeSize.s13,
               fontWeight: FontWeight.w600,
               color: foreground ?? colors.ink,
             ),

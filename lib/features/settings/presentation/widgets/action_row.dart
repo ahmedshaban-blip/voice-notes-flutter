@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// One thing the sheet can do, as a card: a mist tile holding its icon, the
 /// words, and a chevron that points the way the text reads.
@@ -60,7 +61,7 @@ class ActionRow extends StatelessWidget {
                       Text(
                         title,
                         style: AppText.metaBase.copyWith(
-                          fontSize: 14,
+                          fontSize: AppTypeSize.s14,
                           fontWeight: FontWeight.w600,
                           color: colors.ink,
                         ),

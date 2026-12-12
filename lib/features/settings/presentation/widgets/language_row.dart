@@ -3,6 +3,7 @@ import 'package:voicenotesflutter/core/localization/generated/app_localizations.
 import 'package:voicenotesflutter/features/dictation/domain/entities/recognition_language.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/features/dictation/presentation/widgets/recognition_language_label.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// One recognition language inside the sheet's language card. The chosen one
 /// carries a filled mist plate and a petrol tick; nothing here spends the
@@ -37,7 +38,7 @@ class LanguageRow extends StatelessWidget {
               child: Text(
                 language.label(l10n),
                 style: AppText.metaBase.copyWith(
-                  fontSize: 14,
+                  fontSize: AppTypeSize.s14,
                   fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   color: colors.ink,
                 ),

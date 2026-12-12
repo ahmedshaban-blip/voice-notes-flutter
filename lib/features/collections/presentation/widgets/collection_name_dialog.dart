@@ -3,6 +3,7 @@ import 'package:voicenotesflutter/core/localization/generated/app_localizations.
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/filled_key.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 Future<String?> showCollectionNameDialog(
   BuildContext context, {
@@ -26,7 +27,7 @@ Future<String?> showCollectionNameDialog(
         backgroundColor: colors.panel,
         title: Text(
           title,
-          style: AppText.display.copyWith(fontSize: 20, color: colors.ink),
+          style: AppText.display.copyWith(fontSize: AppTypeSize.s20, color: colors.ink),
         ),
         content: TextFormField(
           key: const ValueKey<String>('collection-name-field'),
@@ -41,14 +42,14 @@ Future<String?> showCollectionNameDialog(
           ),
           cursorColor: colors.signal,
           style: AppText.previewBase.copyWith(
-            fontSize: 15,
+            fontSize: AppTypeSize.s15,
             height: 1.4,
             color: colors.ink,
           ),
           decoration: InputDecoration(
             hintText: l10n.nameHint,
             hintStyle: AppText.previewBase.copyWith(
-              fontSize: 15,
+              fontSize: AppTypeSize.s15,
               height: 1.4,
               color: colors.ink3,
             ),
@@ -60,7 +61,7 @@ Future<String?> showCollectionNameDialog(
             child: Text(
               l10n.cancel,
               style: AppText.metaBase.copyWith(
-                fontSize: 13.5,
+                fontSize: AppTypeSize.s13_5,
                 fontWeight: FontWeight.w600,
                 color: colors.ink2,
               ),

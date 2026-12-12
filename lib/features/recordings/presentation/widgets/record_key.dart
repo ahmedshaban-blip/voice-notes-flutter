@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/l10n_date.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 class RecordKey extends StatelessWidget {
   const RecordKey({
@@ -64,7 +65,7 @@ class RecordKey extends StatelessWidget {
                 Text(
                   recording ? l10n.panelStop : l10n.panelRecord,
                   style: AppText.metaBase.copyWith(
-                    fontSize: 12.5,
+                    fontSize: AppTypeSize.s12_5,
                     fontWeight: FontWeight.w600,
                     color: foreground,
                   ),

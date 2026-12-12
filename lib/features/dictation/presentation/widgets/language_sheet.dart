@@ -7,6 +7,7 @@ import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 import 'package:voicenotesflutter/features/dictation/presentation/widgets/recognition_language_label.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 Future<void> showLanguageSheet(
   BuildContext context, {
@@ -42,7 +43,7 @@ Future<void> showLanguageSheet(
                 Text(
                   l10n.recognitionLanguage,
                   style: AppText.display.copyWith(
-                    fontSize: 20,
+                    fontSize: AppTypeSize.s20,
                     color: colors.ink,
                   ),
                 ),
@@ -69,7 +70,7 @@ Future<void> showLanguageSheet(
                                 Text(
                                   language.label(l10n),
                                   style: AppText.label(colors).copyWith(
-                                    fontSize: 14,
+                                    fontSize: AppTypeSize.s14,
                                     fontWeight: FontWeight.w500,
                                     color: colors.ink,
                                   ),

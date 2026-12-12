@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// One choice out of a few, as a mist pill with the chosen plate filled with
 /// ink: the strongest contrast in the palette without spending the coral, which
@@ -50,7 +51,7 @@ class Segmented extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.metaBase.copyWith(
-                      fontSize: 13,
+                      fontSize: AppTypeSize.s13,
                       fontWeight: FontWeight.w600,
                       color: selected == option.$1
                           ? colors.onControl

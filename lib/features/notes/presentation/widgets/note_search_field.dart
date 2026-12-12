@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// The search field: a pill on the page, a hint, and the glass at its far
 /// end, where the clear key takes its place once there is something to clear.
@@ -45,7 +46,7 @@ class NoteSearchField extends StatelessWidget {
                 onChanged: onChanged,
                 textInputAction: TextInputAction.search,
                 style: AppText.previewBase.copyWith(
-                  fontSize: 15,
+                  fontSize: AppTypeSize.s15,
                   height: 1.4,
                   color: colors.ink,
                 ),
@@ -56,7 +57,7 @@ class NoteSearchField extends StatelessWidget {
                   border: InputBorder.none,
                   hintText: l10n.searchNotes,
                   hintStyle: AppText.previewBase.copyWith(
-                    fontSize: 15,
+                    fontSize: AppTypeSize.s15,
                     height: 1.4,
                     color: colors.ink3,
                   ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// One collection as a pill: its name and how many notes it holds. The open
 /// one is filled with ink and takes the page colour for its words, which is
@@ -53,7 +54,7 @@ class Channel extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textDirection: direction,
                   style: AppText.previewBase.copyWith(
-                    fontSize: 13.5,
+                    fontSize: AppTypeSize.s13_5,
                     height: 1.3,
                     fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                     color: foreground,

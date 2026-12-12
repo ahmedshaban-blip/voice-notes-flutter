@@ -18,7 +18,7 @@ class _BackupProgressSheet extends StatelessWidget {
         backgroundColor: colors.bg,
         title: Text(
           title,
-          style: AppText.display.copyWith(fontSize: 20, color: colors.ink),
+          style: AppText.display.copyWith(fontSize: AppTypeSize.s20, color: colors.ink),
         ),
         content: ValueListenableBuilder<BackupProgress>(
           valueListenable: progress,

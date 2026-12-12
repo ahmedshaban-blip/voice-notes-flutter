@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/theme/tokens.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// Material's own buttons, mapped onto the palette. The app draws its keys by
 /// hand (the coral pill, the petrol plates, the mist tiles); these exist for the
@@ -16,7 +17,7 @@ TextButtonThemeData textButtonTheme(AppColors c) => TextButtonThemeData(
       style: TextButton.styleFrom(
         foregroundColor: c.ink2,
         textStyle: AppText.metaBase.copyWith(
-          fontSize: 13.5,
+          fontSize: AppTypeSize.s13_5,
           fontWeight: FontWeight.w600,
         ),
         shape: RoundedRectangleBorder(
@@ -31,7 +32,7 @@ FilledButtonThemeData filledButtonTheme(AppColors c) => FilledButtonThemeData(
         foregroundColor: c.onSignal,
         elevation: Shadows.elevation,
         textStyle: AppText.metaBase.copyWith(
-          fontSize: 13.5,
+          fontSize: AppTypeSize.s13_5,
           fontWeight: FontWeight.w600,
         ),
         shape: RoundedRectangleBorder(

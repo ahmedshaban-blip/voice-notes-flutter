@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// The line that replaces the snackbar.
 ///
@@ -27,7 +28,7 @@ class StatusLine extends StatelessWidget {
     final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
     final text = AppText.previewBase.copyWith(
-      fontSize: 12.5,
+      fontSize: AppTypeSize.s12_5,
       height: 1.35,
       color: isError ? colors.ink : colors.ink2,
     );
@@ -113,7 +114,7 @@ class _RetryKey extends StatelessWidget {
           child: Text(
             label,
             style: AppText.metaBase.copyWith(
-              fontSize: 12.5,
+              fontSize: AppTypeSize.s12_5,
               fontWeight: FontWeight.w600,
               color: colors.ink,
             ),

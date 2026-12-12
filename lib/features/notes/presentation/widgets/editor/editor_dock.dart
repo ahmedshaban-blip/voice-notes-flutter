@@ -5,6 +5,7 @@ import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/features/dictation/presentation/widgets/language_chip.dart';
 import 'package:voicenotesflutter/features/dictation/presentation/widgets/mic_button.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// The strip under the note: the microphone, the language the phone listens
 /// for, the word count, and the one line that says what just happened.
@@ -111,7 +112,7 @@ class EditorDock extends StatelessWidget {
                             ),
                             textAlign: TextAlign.start,
                             style: AppText.previewBase.copyWith(
-                              fontSize: 12.5,
+                              fontSize: AppTypeSize.s12_5,
                               height: 1.4,
                               color: statusIsError ? colors.signal : colors.ink2,
                             ),

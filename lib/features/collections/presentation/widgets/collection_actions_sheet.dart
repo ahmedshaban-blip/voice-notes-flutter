@@ -7,6 +7,7 @@ import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/filled_key.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/sheet_action.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_name_dialog.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// Rename or delete the collection. Deleting never touches the notes.
 Future<void> showCollectionActions(
@@ -53,7 +54,7 @@ Future<void> showCollectionActions(
                 fallback: Directionality.of(context),
               ),
               style: AppText.display.copyWith(
-                fontSize: 20,
+                fontSize: AppTypeSize.s20,
                 color: colors.ink,
               ),
             ),
@@ -103,7 +104,7 @@ Future<void> showCollectionActions(
       backgroundColor: colors.bg,
       title: Text(
         l10n.deleteCollectionTitle(collection.name),
-        style: AppText.display.copyWith(fontSize: 20, color: colors.ink),
+        style: AppText.display.copyWith(fontSize: AppTypeSize.s20, color: colors.ink),
       ),
       content: Text(
         count == 0
@@ -117,7 +118,7 @@ Future<void> showCollectionActions(
           child: Text(
             l10n.cancel,
             style: AppText.metaBase.copyWith(
-              fontSize: 13.5,
+              fontSize: AppTypeSize.s13_5,
               fontWeight: FontWeight.w600,
               color: colors.ink2,
             ),

@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 class SheetAction extends StatelessWidget {
   const SheetAction({
@@ -49,7 +50,7 @@ class SheetAction extends StatelessWidget {
                   fallback: Directionality.of(context),
                 ),
                 style: AppText.metaBase.copyWith(
-                  fontSize: 14,
+                  fontSize: AppTypeSize.s14,
                   fontWeight: FontWeight.w500,
                   color: tint,
                 ),

@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/empty_key.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// The shape every empty state takes: a small label, a heading, one sentence,
 /// and at most one key. No card, no rounded badge, no illustration.
@@ -46,7 +47,7 @@ class EmptyBody extends StatelessWidget {
               label,
               textAlign: TextAlign.center,
               style: AppText.metaBase.copyWith(
-                fontSize: 13,
+                fontSize: AppTypeSize.s13,
                 fontWeight: FontWeight.w600,
                 color: colors.ink3,
               ),

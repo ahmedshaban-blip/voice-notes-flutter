@@ -7,6 +7,7 @@ import 'package:voicenotesflutter/shared/widgets/buttons/app_icon_button.dart';
 import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_actions_sheet.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// The screen's one hero card: the brand gradient with the name of what is
 /// open, how many notes it holds, and the keys that add a collection, open its
@@ -99,7 +100,7 @@ class ListHeader extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     textDirection: direction,
                     style: AppText.display.copyWith(
-                      fontSize: 29,
+                      fontSize: AppTypeSize.s29,
                       color: colors.onHero,
                     ),
                   ),
@@ -109,7 +110,7 @@ class ListHeader extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: AppText.previewBase.copyWith(
-                      fontSize: 13,
+                      fontSize: AppTypeSize.s13,
                       color: colors.onHero,
                     ),
                   ),

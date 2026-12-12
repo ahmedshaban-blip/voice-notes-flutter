@@ -6,6 +6,7 @@ import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/note_tile_meta.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// One note in the list, as a card: its title, two lines of what it says, and
 /// the date at the far end. The open note is marked by the accent on its
@@ -76,7 +77,7 @@ class NoteTile extends StatelessWidget {
                   overflow: TextOverflow.ellipsis,
                   textDirection: direction,
                   style: AppText.rowTitle.copyWith(
-                    fontSize: 16,
+                    fontSize: AppTypeSize.s16,
                     color: colors.ink,
                   ),
                 ),

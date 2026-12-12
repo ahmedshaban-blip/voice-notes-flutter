@@ -1,5 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 class FilledKey extends StatelessWidget {
   const FilledKey({
@@ -29,7 +30,7 @@ class FilledKey extends StatelessWidget {
           child: Text(
             label,
             style: AppText.metaBase.copyWith(
-              fontSize: 13.5,
+              fontSize: AppTypeSize.s13_5,
               fontWeight: FontWeight.w600,
               color: foreground,
             ),

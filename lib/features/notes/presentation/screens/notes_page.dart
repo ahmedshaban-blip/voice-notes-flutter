@@ -19,6 +19,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 import 'package:voicenotesflutter/features/backup/data/models/backup_decode.dart';
 import 'package:voicenotesflutter/features/notes/presentation/screens/app_notice.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 part 'notices.dart';
 part 'backup_actions.dart';

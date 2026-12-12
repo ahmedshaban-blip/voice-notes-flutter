@@ -8,6 +8,7 @@ import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.
 import 'package:voicenotesflutter/features/collections/presentation/widgets/sheet_action.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_values.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_name_dialog.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 Future<void> showMoveSheet(
   BuildContext context, {
@@ -49,7 +50,7 @@ Future<void> showMoveSheet(
                 Text(
                   l10n.moveToCollection,
                   style: AppText.display.copyWith(
-                    fontSize: 20,
+                    fontSize: AppTypeSize.s20,
                     color: colors.ink,
                   ),
                 ),

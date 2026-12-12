@@ -5,6 +5,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/bar_key.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// The delete confirmation: a bar under the top bar, not a dialog. It names
 /// what will go, and only the filled key does it.
@@ -57,7 +58,7 @@ class DeleteNoteBar extends StatelessWidget {
                 child: Text(
                   l10n.deleteNoteConfirm(title, clipCount),
                   style: AppText.previewBase.copyWith(
-                    fontSize: 13,
+                    fontSize: AppTypeSize.s13,
                     color: colors.ink,
                   ),
                 ),

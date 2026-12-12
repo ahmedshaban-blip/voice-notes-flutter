@@ -12,6 +12,7 @@ import 'package:voicenotesflutter/features/settings/presentation/widgets/languag
 import 'package:voicenotesflutter/features/settings/presentation/widgets/action_row.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// Appearance, the language of the app, the language of recognition, and the
 /// backup / restore actions.
@@ -83,7 +84,7 @@ class SettingsSheet extends StatelessWidget {
                 Text(
                   l10n.settings,
                   style: AppText.display.copyWith(
-                    fontSize: 24,
+                    fontSize: AppTypeSize.s24,
                     color: colors.ink,
                   ),
                 ),

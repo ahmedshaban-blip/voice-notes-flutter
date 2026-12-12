@@ -7,6 +7,7 @@ import 'package:voicenotesflutter/core/utils/l10n_date.dart';
 import 'package:voicenotesflutter/features/recordings/presentation/widgets/record_key.dart';
 import 'package:voicenotesflutter/features/recordings/presentation/widgets/clip_row.dart';
 import 'package:voicenotesflutter/features/recordings/presentation/widgets/more_row.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 part 'panel_sheet.dart';
 

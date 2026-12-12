@@ -1,6 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
 /// The one filled key on the list: a pill at the foot of the screen that
 /// starts a note. It carries the accent, which is the whole of the accent on
@@ -41,7 +42,7 @@ class NewNoteKey extends StatelessWidget {
                     label,
                     maxLines: 1,
                     style: AppText.metaBase.copyWith(
-                      fontSize: 14.5,
+                      fontSize: AppTypeSize.s14_5,
                       fontWeight: FontWeight.w600,
                       color: colors.onSignal,
                     ),
