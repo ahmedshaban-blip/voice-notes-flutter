@@ -1,7 +1,7 @@
 name: voicenotesflutter
 description: "Quvlox Notes — dictate, write and keep notes on this device."
 publish_to: 'none'
-version: 2.3.2+34
+version: 2.3.3+35
 
 environment:
   sdk: ^3.14.2
