@@ -15,10 +15,10 @@ class _BackupProgressSheet extends StatelessWidget {
     return PopScope(
       canPop: false,
       child: AlertDialog(
-        backgroundColor: colors.panel,
+        backgroundColor: colors.bg,
         title: Text(
           title,
-          style: AppText.h1.copyWith(fontSize: 17, color: colors.ink),
+          style: AppText.display.copyWith(fontSize: 20, color: colors.ink),
         ),
         content: ValueListenableBuilder<BackupProgress>(
           valueListenable: progress,

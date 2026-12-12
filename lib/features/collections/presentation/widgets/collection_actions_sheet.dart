@@ -19,7 +19,7 @@ Future<void> showCollectionActions(
   final action = await showModalBottomSheet<String>(
     context: context,
     useSafeArea: true,
-    backgroundColor: colors.panel,
+    backgroundColor: colors.bg,
     builder: (sheetContext) => SafeArea(
       top: false,
       child: Padding(
@@ -34,7 +34,14 @@ Future<void> showCollectionActions(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             Center(
-              child: Container(width: 32, height: 2, color: colors.line2),
+              child: Container(
+                width: 36,
+                height: 4,
+                decoration: BoxDecoration(
+                  color: colors.line2,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
             ),
             const SizedBox(height: Space.s20),
             Text(
@@ -45,7 +52,10 @@ Future<void> showCollectionActions(
                 collection.name,
                 fallback: Directionality.of(context),
               ),
-              style: AppText.h1.copyWith(fontSize: 17, color: colors.ink),
+              style: AppText.display.copyWith(
+                fontSize: 20,
+                color: colors.ink,
+              ),
             ),
             const SizedBox(height: Space.s4),
             Text(
@@ -90,10 +100,10 @@ Future<void> showCollectionActions(
   final confirmed = await showDialog<bool>(
     context: context,
     builder: (dialogContext) => AlertDialog(
-      backgroundColor: colors.panel,
+      backgroundColor: colors.bg,
       title: Text(
         l10n.deleteCollectionTitle(collection.name),
-        style: AppText.h1.copyWith(fontSize: 17, color: colors.ink),
+        style: AppText.display.copyWith(fontSize: 20, color: colors.ink),
       ),
       content: Text(
         count == 0

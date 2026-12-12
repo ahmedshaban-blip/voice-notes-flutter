@@ -14,7 +14,7 @@ Future<void> showLanguageSheet(
   return showModalBottomSheet<void>(
     context: context,
     useSafeArea: true,
-    backgroundColor: AppColors.of(context).surface,
+    backgroundColor: AppColors.of(context).bg,
     builder: (context) => BlocBuilder<NotesCubit, NotesState>(
       builder: (context, _) {
         final colors = AppColors.of(context);
@@ -40,7 +40,10 @@ Future<void> showLanguageSheet(
                 const SizedBox(height: 16),
                 Text(
                   l10n.recognitionLanguage,
-                  style: AppText.headline(colors).copyWith(fontSize: 17),
+                  style: AppText.display.copyWith(
+                    fontSize: 20,
+                    color: colors.ink,
+                  ),
                 ),
                 const SizedBox(height: 4),
                 Text(
