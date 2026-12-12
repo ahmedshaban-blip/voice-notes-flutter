@@ -10,7 +10,7 @@ import 'package:voicenotesflutter/features/collections/domain/entities/collectio
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
-import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
+import 'package:voicenotesflutter/features/recordings/data/datasources/audio_service.dart';
 import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/repositories/notes_repository_impl.dart';

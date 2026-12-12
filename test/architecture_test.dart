@@ -74,6 +74,35 @@ void main() {
     );
   });
 
+  /// One feature reading another feature's data layer, as a second ratchet.
+  ///
+  /// Twelve sites do it today, all of them a widget or the cubit naming a
+  /// concrete audio, speech or backup service because that service is created
+  /// on demand and the type has to be in scope. The honest fix is a domain
+  /// contract per service with the implementation bound in app/di, which is
+  /// Phase 5 work: the services are stateful platform wrappers and the cubit
+  /// split has to land first. Until then the number may only go down.
+  const dataReachInCeiling = 12;
+
+  test('a feature reaches another feature through its domain, not its data', () {
+    final offenders = <String>[];
+    for (final file in libFiles) {
+      final path = file.path.replaceAll(r'\', '/');
+      final owner = featureOf(path);
+      if (owner == null) continue;
+      for (final line in importsOf(file)) {
+        final match = RegExp(r'features/([^/]+)/data/').firstMatch(line);
+        if (match == null || match.group(1) == owner) continue;
+        offenders.add('$path ($owner) -> ${match.group(1)}/data');
+      }
+    }
+    expect(
+      offenders.length,
+      lessThanOrEqualTo(dataReachInCeiling),
+      reason: offenders.join('\n'),
+    );
+  });
+
   test('core and theme import no feature', () {
     final offenders = <String>[];
     for (final file in libFiles) {

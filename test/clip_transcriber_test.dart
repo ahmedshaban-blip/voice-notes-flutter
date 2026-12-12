@@ -1,8 +1,8 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
-import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
-import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart';
-import 'package:voicenotesflutter/features/recordings/data/speaker_audio.dart';
+import 'package:voicenotesflutter/features/recordings/data/datasources/audio_service.dart';
+import 'package:voicenotesflutter/features/recordings/data/datasources/clip_transcriber.dart';
+import 'package:voicenotesflutter/features/recordings/data/datasources/speaker_audio.dart';
 import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
 import 'package:voicenotesflutter/features/dictation/domain/entities/speech_problem.dart';
 

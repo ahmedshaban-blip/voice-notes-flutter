@@ -4,9 +4,9 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
-import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
+import 'package:voicenotesflutter/features/recordings/data/datasources/audio_service.dart';
 import 'package:voicenotesflutter/features/backup/data/datasources/backup_service.dart';
-import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart';
+import 'package:voicenotesflutter/features/recordings/data/datasources/clip_transcriber.dart';
 import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';

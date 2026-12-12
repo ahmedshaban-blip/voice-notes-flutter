@@ -2,7 +2,7 @@ import 'dart:async';
 
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/recorder_text.dart';
-import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
+import 'package:voicenotesflutter/features/recordings/data/datasources/audio_service.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 
 /// Records one voice clip into a note: the recorder alone, with no recogniser

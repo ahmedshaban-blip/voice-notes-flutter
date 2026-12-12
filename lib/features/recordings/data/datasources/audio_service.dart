@@ -2,10 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:just_audio/just_audio.dart';
-import 'package:voicenotesflutter/features/recordings/data/playback_result.dart';
+import 'package:voicenotesflutter/features/recordings/data/models/playback_result.dart';
 
 export 'audio_recorder_service.dart';
-export 'playback_result.dart';
+export 'package:voicenotesflutter/features/recordings/data/models/playback_result.dart';
 
 part 'transport.dart';
 part 'window.dart';

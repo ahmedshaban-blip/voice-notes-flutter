@@ -2,16 +2,16 @@ import 'dart:async';
 
 import 'package:speech_to_text/speech_recognition_result.dart';
 
-import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
-import 'package:voicenotesflutter/features/recordings/data/speaker_audio.dart';
+import 'package:voicenotesflutter/features/recordings/data/datasources/audio_service.dart';
+import 'package:voicenotesflutter/features/recordings/data/datasources/speaker_audio.dart';
 import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
 import 'package:voicenotesflutter/features/dictation/domain/entities/speech_problem.dart';
-import 'package:voicenotesflutter/features/recordings/data/transcribe_support.dart';
-import 'package:voicenotesflutter/features/recordings/data/clip_transcription_result.dart';
+import 'package:voicenotesflutter/features/recordings/data/datasources/transcribe_support.dart';
+import 'package:voicenotesflutter/features/recordings/data/models/clip_transcription_result.dart';
 import 'package:flutter/foundation.dart';
 
 export 'transcribe_support.dart';
-export 'clip_transcription_result.dart';
+export 'package:voicenotesflutter/features/recordings/data/models/clip_transcription_result.dart';
 
 part 'session.dart';
 
