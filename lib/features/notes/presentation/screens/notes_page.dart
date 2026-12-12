@@ -6,11 +6,9 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_player.dart';
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_recorder.dart';
-import 'package:voicenotesflutter/features/backup/data/datasources/backup_service.dart';
 import 'package:voicenotesflutter/features/backup/domain/repositories/backup_repository.dart';
 import 'package:voicenotesflutter/features/backup/presentation/backup_labels_of.dart';
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_transcription.dart';
-import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor_pane.dart';
@@ -23,6 +21,9 @@ import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.
 import 'package:voicenotesflutter/features/notes/presentation/screens/app_notice.dart';
 import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 import 'package:voicenotesflutter/core/utils/bytes.dart';
+import 'package:voicenotesflutter/features/backup/domain/entities/backup_progress.dart';
+import 'package:voicenotesflutter/features/backup/domain/entities/backup_restore.dart';
+import 'package:voicenotesflutter/features/dictation/domain/services/speech_engine.dart';
 
 part 'notices.dart';
 part 'backup_actions.dart';
@@ -37,19 +38,19 @@ class NotesPage extends StatefulWidget {
   const NotesPage({
     super.key,
     required this.controller,
-    this.speechService,
-    this.backupService,
+    required this.speechService,
+    required this.backupService,
     this.recorder,
     this.player,
     this.transcriber,
   });
 
   final NotesCubit controller;
-  final SpeechService? speechService;
+  final SpeechEngine speechService;
   final ClipRecorder? recorder;
   final ClipPlayer? player;
   final ClipTranscription? transcriber;
-  final BackupRepository? backupService;
+  final BackupRepository backupService;
 
   @override
   State<NotesPage> createState() => _NotesPageState();
@@ -62,11 +63,10 @@ class _NotesPageState extends State<NotesPage> {
   @override
   Widget build(BuildContext context) => _pageView();
   static const double _wideBreakpoint = 900;
-  late final SpeechService _speech = widget.speechService ?? SpeechService();
+  late final SpeechEngine _speech = widget.speechService;
 
   /// The backup service, given the repository the notes themselves use.
-  late final BackupRepository _backupService = widget.backupService ??
-      BackupService(recordings: widget.controller.recordingsRepository);
+  late final BackupRepository _backupService = widget.backupService;
   bool _autoSelected = false;
   AppNotice? _notice;
   Timer? _noticeTimer;

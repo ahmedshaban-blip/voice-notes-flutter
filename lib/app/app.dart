@@ -5,9 +5,13 @@ import 'package:voicenotesflutter/app/router/app_router.dart';
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
-import 'package:voicenotesflutter/features/recordings/data/datasources/audio_service.dart';
-import 'package:voicenotesflutter/features/recordings/data/datasources/clip_transcriber.dart';
+import 'package:voicenotesflutter/features/backup/data/datasources/backup_service.dart';
+import 'package:voicenotesflutter/features/backup/domain/repositories/backup_repository.dart';
 import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
+import 'package:voicenotesflutter/features/dictation/domain/services/speech_engine.dart';
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_player.dart';
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_recorder.dart';
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_transcription.dart';
 import 'package:voicenotesflutter/theme/dark_theme.dart';
 import 'package:voicenotesflutter/theme/light_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -22,16 +26,18 @@ class VoiceNotesApp extends StatefulWidget {
     super.key,
     required this.controller,
     this.speechService,
+    this.backupService,
     this.recorder,
     this.player,
     this.transcriber,
   });
 
   final NotesCubit controller;
-  final SpeechService? speechService;
-  final AudioRecorderService? recorder;
-  final AudioPlayerService? player;
-  final ClipTranscriber? transcriber;
+  final SpeechEngine? speechService;
+  final BackupRepository? backupService;
+  final ClipRecorder? recorder;
+  final ClipPlayer? player;
+  final ClipTranscription? transcriber;
 
   @override
   State<VoiceNotesApp> createState() => _VoiceNotesAppState();
@@ -41,9 +47,16 @@ class _VoiceNotesAppState extends State<VoiceNotesApp> {
   /// Built once. A router made inside `build` would be a new router on every
   /// rebuild, and a new router throws the screen away - the editor would lose
   /// what was typed into it the moment the theme or the language changed.
+  /// The services the screen needs. This is the one place allowed to name an
+  /// implementation: everything below it takes a contract. A test passes its
+  /// own and replaces exactly that one.
+  late final SpeechEngine _speech = widget.speechService ?? SpeechService();
+  late final BackupRepository _backup = widget.backupService ??
+      BackupService(recordings: widget.controller.recordingsRepository);
   late final GoRouter _router = buildRouter(
     controller: widget.controller,
-    speechService: widget.speechService,
+    speechService: _speech,
+    backupService: _backup,
     recorder: widget.recorder,
     player: widget.player,
     transcriber: widget.transcriber,
