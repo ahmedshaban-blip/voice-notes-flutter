@@ -1,6 +1,6 @@
 import 'package:get_it/get_it.dart';
 
-import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/notes/data/repositories/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/notes/domain/repositories/notes_repository.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';

@@ -14,7 +14,7 @@ import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/theme/dark_theme.dart';
 import 'package:voicenotesflutter/theme/light_theme.dart';
-import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/notes/data/repositories/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_problem.dart';

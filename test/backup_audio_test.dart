@@ -6,7 +6,7 @@ import 'package:voicenotesflutter/features/recordings/domain/entities/recording.
 import 'package:voicenotesflutter/features/backup/data/backup_archive.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
-import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
+import 'package:voicenotesflutter/features/notes/data/repositories/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 
 /// A backup has to carry the audio, not only the words: the clips are the part

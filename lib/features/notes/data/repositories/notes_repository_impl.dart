@@ -1,57 +1,43 @@
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:path_provider/path_provider.dart';
 
+import 'package:voicenotesflutter/features/notes/data/datasources/notes_document_store.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
 import 'package:voicenotesflutter/features/notes/domain/repositories/notes_repository.dart';
 
-/// One JSON file in the app's private support directory, written atomically
-/// (temp file + rename) so a crash mid-save cannot truncate his notes.
+/// The notes document, as a file.
+///
+/// The repository owns what a document means: it decodes it, and a file it
+/// cannot read is copied aside and replaced with an empty one rather than
+/// overwritten. Where the bytes sit is the store's business.
 class FileNotesRepository implements NotesRepository {
-  FileNotesRepository({Future<Directory> Function()? directory})
-      : _directory = directory ?? getApplicationSupportDirectory;
+  FileNotesRepository({NotesDocumentStore? store})
+      : _store = store ?? FileNotesDocumentStore();
 
-  final Future<Directory> Function() _directory;
+  final NotesDocumentStore _store;
 
-  static const String fileName = 'voice_notes.json';
-
-  Future<File> _file() async {
-    final dir = await _directory();
-    if (!await dir.exists()) {
-      await dir.create(recursive: true);
-    }
-    return File('${dir.path}/$fileName');
-  }
+  static const String fileName = FileNotesDocumentStore.defaultFileName;
 
   @override
   Future<NotesDocument> load() async {
-    final file = await _file();
-    if (!await file.exists()) return const NotesDocument();
+    final raw = await _store.read();
+    if (raw == null) return const NotesDocument();
     try {
-      return NotesDocument.decode(await file.readAsString());
+      return NotesDocument.decode(raw);
     } catch (error, stack) {
       // Keep the unreadable file instead of overwriting his notes with an
       // empty list, and start clean.
       debugPrint('Could not read $fileName: $error');
       debugPrintStack(stackTrace: stack);
-      try {
-        await file.copy('${file.path}.corrupt');
-      } catch (_) {}
+      await _store.keepUnreadableCopy();
       return const NotesDocument();
     }
   }
 
   @override
   Future<void> save(NotesDocument document) async {
-    final file = await _file();
-    final temp = File('${file.path}.tmp');
-    await temp.writeAsString(
-      jsonEncode(document.toJson()),
-      flush: true,
-    );
-    await temp.rename(file.path);
+    await _store.write(jsonEncode(document.toJson()));
   }
 }
 
