@@ -19,7 +19,7 @@ Future<void> showMoveSheet(
   final choice = await showModalBottomSheet<String>(
     context: context,
     useSafeArea: true,
-    backgroundColor: colors.panel,
+    backgroundColor: colors.bg,
     builder: (sheetContext) => BlocBuilder<NotesCubit, NotesState>(
       builder: (context, _) => SafeArea(
         top: false,
@@ -36,12 +36,22 @@ Future<void> showMoveSheet(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
                 Center(
-                  child: Container(width: 32, height: 2, color: colors.line2),
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colors.line2,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: Space.s20),
                 Text(
                   l10n.moveToCollection,
-                  style: AppText.h1.copyWith(fontSize: 17, color: colors.ink),
+                  style: AppText.display.copyWith(
+                    fontSize: 20,
+                    color: colors.ink,
+                  ),
                 ),
                 const SizedBox(height: Space.s12),
                 SheetAction(

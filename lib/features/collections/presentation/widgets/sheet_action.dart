@@ -25,10 +25,19 @@ class SheetAction extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 13, horizontal: 2),
+        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
         child: Row(
           children: <Widget>[
-            Icon(icon, size: 18, color: tint),
+            Container(
+              width: 34,
+              height: 34,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: colors.panelHi,
+                borderRadius: BorderRadius.circular(Radii.card - 6),
+              ),
+              child: Icon(icon, size: 18, color: tint),
+            ),
             const SizedBox(width: Space.s12),
             Expanded(
               child: Text(

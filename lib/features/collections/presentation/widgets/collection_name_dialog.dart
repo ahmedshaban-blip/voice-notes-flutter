@@ -26,7 +26,7 @@ Future<String?> showCollectionNameDialog(
         backgroundColor: colors.panel,
         title: Text(
           title,
-          style: AppText.h1.copyWith(fontSize: 17, color: colors.ink),
+          style: AppText.display.copyWith(fontSize: 20, color: colors.ink),
         ),
         content: TextFormField(
           key: const ValueKey<String>('collection-name-field'),
@@ -69,8 +69,8 @@ Future<String?> showCollectionNameDialog(
           FilledKey(
             label: confirmLabel,
             onPressed: submit,
-            background: colors.ink,
-            foreground: colors.bg,
+            background: colors.signal,
+            foreground: colors.onSignal,
           ),
         ],
       );
