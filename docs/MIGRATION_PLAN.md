@@ -138,3 +138,29 @@ run analyze and tests, commit, build at the end of the phase.
 - The visual identity, the copy, the Arabic, the JSON on disk, the package name,
   the signing key, the CI workflows, the 260 existing tests (they may move into
   the mirrored test tree, not be weakened).
+
+## Phase 5 — state management and routing, as this app actually is
+
+Measured before starting: `notes_cubit.dart` is 137 lines, one `Cubit<NotesState>`
+composed of six mixins, each in its own part file (selectors, collections,
+recordings, notes, import, settings). That is already a split by behaviour over
+one state. Five cubits would fragment the state of one screen and change every
+widget that reads it, so the split stays as it is and the phase spends its effort
+where the dependency rule is still broken:
+
+1. **Domain contracts for the three platform services.** `AudioService`,
+   `ClipTranscriber` and `SpeechService` are concrete classes in `data/`, and
+   eight widgets name them directly. Each gets a contract in its feature's
+   `domain/` with the implementation keeping its current name plus `Impl`, and
+   `app/di` binds it. That is what turns the 12 cross-feature data reads into
+   domain reads and lets the ratchet in `test/architecture_test.dart` come down.
+2. **Backup through the same door**, since `notes_page` calls `BackupService`
+   from its data folder today. If the contract has exactly one implementation
+   and one caller, say so in the report rather than building it: a wrapper that
+   forwards is a layer, not a dependency removal.
+3. **Routing.** go_router already owns the two routes and the composition root
+   builds the cubit once. Verify every flow the goldens cover still routes the
+   same way; nothing to centralise beyond that.
+
+Each step: move, follow imports, keep analyze at the same 5 infos, tests and
+goldens green, commit, then the boundary build.
