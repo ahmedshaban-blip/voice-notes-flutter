@@ -111,3 +111,75 @@ list's rule became a use case that needs the collection view type.
   Arabic and English, re-rendered after the version bump. No pixel changed
   except the version line in the settings footer, which is what a version bump
   is supposed to change.
+
+## Phase 4 — design system
+
+Measured first in `docs/DESIGN_SYSTEM_AUDIT.md`: no raw colours, spacing or
+radii outside the token files, all seven component themes in `theme/components`,
+and one shared widget. The work was smaller than the brief assumes.
+
+- `theme/tokens/app_type_scale.dart` names the sixteen steps the app draws with
+  and every `fontSize` reads from it: 45 sites, widgets, component themes and
+  `AppText` itself. Named by point size, because that is all they are: the
+  scale is recorded, not redesigned. All 20 boards still passed without being
+  re-rendered.
+- `AppColors.none` replaced the nine `Colors.transparent` uses.
+- `GroupLabel` (the settings sheet's `SheetLabel` and the notes list's
+  `SectionLabel` were the same heading) and `IconTile` moved to `shared/`.
+- Key caps left alone on purpose: fill, border, height, radius and press
+  behaviour all differ, and one widget with six knobs reads worse than six.
+
+## Phase 5 — state management and routing
+
+Cross-feature reads into another feature's data layer: 12 -> 3.
+
+- Contracts: `SpeechEngine`, `ClipPlayer`, `ClipRecorder`, `ClipTranscription`,
+  `BackupRepository`. The implementations keep their names and implement them.
+- Values that were data-layer types are domain entities now: `PlaybackResult`,
+  `ClipTranscriptionResult`, `TranscribeSupport`, and the backup result,
+  progress, restore, pack and labels. The localized progress words stayed a
+  presentation function, because the domain may not read generated
+  localizations.
+- The composition root moved to `app.dart`: it builds the speech engine and the
+  backup service (on the cubit's own recordings repository) unless a test hands
+  it its own. The router and the page take contracts; the page requires them.
+- `NotesCubit` requires its `RecordingsRepository`; the default file one was a
+  data import with no consumer.
+- Two duplicate classes turned up and were removed (`BackupLabels`,
+  `BackupProgress`, and `BackupPack` alongside them).
+- The cubit split was **not** done, and that is a judgment: `notes_cubit.dart`
+  is 137 lines, one `Cubit<NotesState>` already split into six mixins in their
+  own files. Five cubits would fragment one screen's state and rewrite every
+  widget that reads it.
+- Three data reads remain, all inside the editor, which owns a private second
+  player for transcription and its own recorder. Hiding those behind a factory
+  would be a layer, not a boundary.
+
+## Phase 6 — cleanup
+
+- `lib/core/theme/app_tokens.dart`: an older token barrel nothing imported.
+- `backup/data/models/backup_models.dart`: dead, and it still declared its own
+  `BackupResult` and `BackupRestore` next to the domain entities of the same
+  name.
+- `cupertino_icons` and `flutter_localizations`: not imported anywhere; the
+  Material delegates come from `material_ui` now. Both removed.
+- After the sweep: zero unreferenced library files, zero duplicate class names.
+
+## Phase 7 — validation
+
+- `dart format` over `lib`, `test` and `tool`: 111 files, no behaviour change.
+- `flutter analyze`: the same 5 `prefer_initializing_formals` infos the audit
+  recorded, no errors, no warnings.
+- `flutter test`: 273 tests green (260 at baseline).
+- 20 golden boards, light and dark, Arabic and English: unchanged except the
+  version line in the settings footer.
+
+## On layers without consumers
+
+A contract with one implementation and one caller is a layer, not a dependency
+removal. That is why `BackupRepository` was not built until the screen actually
+called through it, why there are no pack/unpack use cases with a single caller,
+and why no factory was invented to hide the editor's private player. Each would
+add a file that only forwards to the one thing it wraps. The brief's structure
+is followed where it removes a real dependency and recorded as a deviation
+where it would only add a name.
