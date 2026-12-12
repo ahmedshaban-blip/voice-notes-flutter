@@ -2,6 +2,7 @@ import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import 'package:voicenotesflutter/features/dictation/domain/entities/speech_problem.dart';
+import 'package:voicenotesflutter/features/dictation/domain/services/speech_engine.dart';
 import 'package:voicenotesflutter/features/dictation/data/models/speech_problem_mapper.dart';
 import 'package:voicenotesflutter/features/dictation/data/models/speech_readiness.dart';
 import 'package:voicenotesflutter/features/dictation/data/datasources/speech_session_gate.dart';
@@ -13,7 +14,7 @@ import 'package:voicenotesflutter/features/dictation/data/datasources/speech_ses
 /// a recogniser at all ([SpeechReadiness]), whether a session is still closing
 /// ([SpeechSessionGate]), and what a code the phone sent means
 /// ([speechProblemFor]).
-class SpeechService {
+class SpeechService implements SpeechEngine {
   SpeechService({SpeechToText? engine}) : _engine = engine ?? SpeechToText() {
     _readiness = SpeechReadiness(
       _engine,
@@ -42,8 +43,32 @@ class SpeechService {
   /// The sentence for a code the phone reported.
   SpeechProblem mapError(String code) => speechProblemFor(code);
 
+  /// The clip transcription path, in the domain's words. The recogniser hands
+  /// back a plugin result; this is the one place that shape is unpacked.
+  @override
+  Future<bool> startClipSession({
+    required String localeId,
+    required void Function(String words, bool isFinal) onResult,
+    required void Function(SpeechProblem problem) onProblem,
+    Duration pauseFor = const Duration(seconds: 8),
+    Duration listenFor = const Duration(minutes: 5),
+    void Function(double level)? onLevel,
+    void Function(String status)? onStatus,
+  }) =>
+      startSession(
+        localeId: localeId,
+        pauseFor: pauseFor,
+        listenFor: listenFor,
+        onResult: (SpeechRecognitionResult result) =>
+            onResult(result.recognizedWords.trim(), result.finalResult),
+        onProblem: onProblem,
+        onLevel: onLevel,
+        onStatus: onStatus,
+      );
+
   /// Initialises the recogniser once and reports whether the phone has a
   /// usable speech service at all.
+  @override
   Future<bool> ensureReady() => _readiness.ensureReady();
 
   Future<List<LocaleName>> availableLocales() => _readiness.availableLocales();
@@ -126,9 +151,11 @@ class SpeechService {
   }
 
   /// Ends the session and lets the recogniser return its final result.
+  @override
   Future<void> stop() => _gate.end(_engine.stop);
 
   /// Ends the session and drops the pending result.
+  @override
   Future<void> cancel() => _gate.end(_engine.cancel);
 
   /// The plugin's own status channel. It is the only trustworthy word on

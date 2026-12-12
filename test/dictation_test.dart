@@ -207,7 +207,7 @@ Future<NotesCubit> pumpEditor(
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
 
-  final controller = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+  final controller = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
   await controller.load();
   controller.importNotes(<Note>[
     Note(

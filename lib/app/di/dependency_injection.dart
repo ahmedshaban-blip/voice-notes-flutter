@@ -35,7 +35,7 @@ Future<void> configureDependencies({
     ..registerLazySingleton<NotesCubit>(
       () => NotesCubit(
         store: getIt<NotesRepository>(),
-        recordings: getIt<RecordingsRepository>(),
+        recordingsRepository: getIt<RecordingsRepository>(),
       ),
     );
 }

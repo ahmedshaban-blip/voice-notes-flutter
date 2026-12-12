@@ -305,7 +305,7 @@ void main() {
     setUp(() async {
       store = MemoryNotesRepository();
       audio = MemoryRecordingsRepository();
-      controller = NotesCubit(store: store, recordings: audio);
+      controller = NotesCubit(store: store, recordingsRepository: audio);
       await controller.load();
     });
 
@@ -381,7 +381,7 @@ void main() {
       // The note disappears from the notes file behind the app's back.
       final fresh = NotesCubit(
         store: MemoryNotesRepository(),
-        recordings: audio,
+        recordingsRepository: audio,
       );
       await fresh.load();
       expect(fresh.recordings, isEmpty);
@@ -395,7 +395,7 @@ void main() {
       await controller.addRecording(recording('r1', a.id));
       await controller.flush();
 
-      final fresh = NotesCubit(store: store, recordings: MemoryRecordingsRepository());
+      final fresh = NotesCubit(store: store, recordingsRepository: MemoryRecordingsRepository());
       await fresh.load();
       expect(fresh.notes.single.title, 'Still here');
       expect(fresh.latestRecordingFor(a.id), isNull);
@@ -405,7 +405,11 @@ void main() {
 
   group('backup', () {
     test('the JSON backup carries notes and collections, not audio', () {
-      final document = NotesCubit(store: MemoryNotesRepository()).document;
+      final document =
+          NotesCubit(
+            store: MemoryNotesRepository(),
+            recordingsRepository: MemoryRecordingsRepository(),
+          ).document;
       final encoded = document.toJson().toString();
       expect(encoded.contains('m4a'), isFalse);
       expect(encoded.contains('recordings'), isFalse);
@@ -433,7 +437,7 @@ void main() {
 
       final controller = NotesCubit(
         store: MemoryNotesRepository(),
-        recordings: repository ?? MemoryRecordingsRepository(),
+        recordingsRepository: repository ?? MemoryRecordingsRepository(),
       );
       await controller.load();
       final note = controller.createNote();

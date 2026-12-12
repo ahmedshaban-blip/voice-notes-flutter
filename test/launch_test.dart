@@ -22,7 +22,7 @@ void main() {
         (tester) async {
       final controller = NotesCubit(
         store: MemoryNotesRepository(),
-        recordings: MemoryRecordingsRepository(),
+        recordingsRepository: MemoryRecordingsRepository(),
       );
       await controller.load();
       controller.setUiLanguage(language);

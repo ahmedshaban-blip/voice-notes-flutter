@@ -11,7 +11,7 @@ void main() {
 
   setUp(() async {
     store = MemoryNotesRepository();
-    controller = NotesCubit(store: store, recordings: MemoryRecordingsRepository());
+    controller = NotesCubit(store: store, recordingsRepository: MemoryRecordingsRepository());
     await controller.load();
   });
 
@@ -91,7 +91,7 @@ void main() {
     controller.setThemeMode(ThemeMode.dark);
     await controller.flush();
 
-    final reloaded = NotesCubit(store: store, recordings: MemoryRecordingsRepository());
+    final reloaded = NotesCubit(store: store, recordingsRepository: MemoryRecordingsRepository());
     await reloaded.load();
     expect(reloaded.settings.localeId, 'en-GB');
     expect(reloaded.themeMode, ThemeMode.dark);
@@ -103,7 +103,7 @@ void main() {
     controller.editNote(note.id, title: 'Persisted', body: 'still here');
     await controller.flush();
 
-    final reloaded = NotesCubit(store: store, recordings: MemoryRecordingsRepository());
+    final reloaded = NotesCubit(store: store, recordingsRepository: MemoryRecordingsRepository());
     await reloaded.load();
     expect(reloaded.notes.single.title, 'Persisted');
     expect(reloaded.notes.single.body, 'still here');

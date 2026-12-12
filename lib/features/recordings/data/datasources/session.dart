@@ -20,14 +20,14 @@ extension _Session on ClipTranscriber {
       if (!ended.isCompleted) ended.complete();
     }
 
-    final started = await _speech.startSession(
+    final started = await _speech.startClipSession(
       localeId: localeId,
       pauseFor: const Duration(seconds: 8),
       listenFor: window + const Duration(seconds: 25),
-      onResult: (SpeechRecognitionResult result) {
+      onResult: (String heard, bool isFinal) {
         if (session != _sessions) return;
-        final words = result.recognizedWords.trim();
-        if (!result.finalResult) {
+        final words = heard.trim();
+        if (!isFinal) {
           onPartial();
           if (words.isNotEmpty) best = words;
           return;

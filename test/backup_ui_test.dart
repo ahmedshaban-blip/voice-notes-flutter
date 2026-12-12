@@ -97,7 +97,7 @@ Future<NotesCubit> pumpPage(
 }) async {
   final controller = NotesCubit(
     store: MemoryNotesRepository(),
-    recordings: MemoryRecordingsRepository(),
+    recordingsRepository: MemoryRecordingsRepository(),
   );
   await controller.load();
   if (seed.isNotEmpty) {

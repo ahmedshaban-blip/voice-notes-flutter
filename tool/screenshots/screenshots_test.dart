@@ -231,7 +231,7 @@ Future<NotesCubit> _pump(
 
   final controller = NotesCubit(
     store: MemoryNotesRepository(),
-    recordings: MemoryRecordingsRepository(),
+    recordingsRepository: MemoryRecordingsRepository(),
   );
   await controller.load();
   if (seed.isNotEmpty || collections.isNotEmpty) {

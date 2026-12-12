@@ -48,7 +48,7 @@ void main() {
     for (final variant in _variants) {
       final controller = NotesCubit(
         store: MemoryNotesRepository(),
-        recordings: MemoryRecordingsRepository(),
+        recordingsRepository: MemoryRecordingsRepository(),
       );
       await controller.load();
       final work = controller.createCollection('Work');

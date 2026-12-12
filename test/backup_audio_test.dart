@@ -33,7 +33,7 @@ void main() {
   Future<NotesCubit> phoneController(String name) async {
     final controller = NotesCubit(
       store: MemoryNotesRepository(),
-      recordings: phone(name),
+      recordingsRepository: phone(name),
     );
     await controller.load();
     return controller;
@@ -190,7 +190,7 @@ void main() {
 
       final fresh = NotesCubit(
         store: MemoryNotesRepository(),
-        recordings: restoredPhone,
+        recordingsRepository: restoredPhone,
       );
       addTearDown(fresh.close);
       await fresh.load();
@@ -228,7 +228,7 @@ void main() {
       final service = BackupService(recordings: restoredPhone);
       final fresh = NotesCubit(
         store: MemoryNotesRepository(),
-        recordings: restoredPhone,
+        recordingsRepository: restoredPhone,
       );
       addTearDown(fresh.close);
       await fresh.load();
@@ -295,7 +295,7 @@ void main() {
 
       final controller = NotesCubit(
         store: MemoryNotesRepository(),
-        recordings: phone('restored'),
+        recordingsRepository: phone('restored'),
       );
       addTearDown(controller.close);
       await controller.load();

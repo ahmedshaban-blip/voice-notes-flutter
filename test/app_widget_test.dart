@@ -49,7 +49,7 @@ Future<NotesCubit> pumpApp(
   WidgetTester tester, {
   List<Note> seed = const <Note>[],
 }) async {
-  final controller = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+  final controller = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
   await controller.load();
   if (seed.isNotEmpty) {
     controller.importNotes(seed);

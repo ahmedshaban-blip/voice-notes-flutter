@@ -1,10 +1,9 @@
 import 'dart:async';
 
-import 'package:speech_to_text/speech_recognition_result.dart';
 
 import 'package:voicenotesflutter/features/recordings/data/datasources/audio_service.dart';
 import 'package:voicenotesflutter/features/recordings/data/datasources/speaker_audio.dart';
-import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
+import 'package:voicenotesflutter/features/dictation/domain/services/speech_engine.dart';
 import 'package:voicenotesflutter/features/dictation/domain/entities/speech_problem.dart';
 import 'package:voicenotesflutter/features/recordings/data/datasources/transcribe_support.dart';
 import 'package:voicenotesflutter/features/recordings/data/models/clip_transcription_result.dart';
@@ -25,14 +24,14 @@ part 'session.dart';
 
 class ClipTranscriber {
   ClipTranscriber({
-    required SpeechService speech,
+    required SpeechEngine speech,
     required AudioPlayerService player,
     SpeakerAudio? speaker,
   })  : _speech = speech,
         _player = player,
         _speaker = speaker ?? SpeakerAudio();
 
-  final SpeechService _speech;
+  final SpeechEngine _speech;
   final AudioPlayerService _player;
   final SpeakerAudio _speaker;
 

@@ -9,7 +9,6 @@ import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.
 import 'package:voicenotesflutter/features/notes/domain/repositories/notes_repository.dart';
 import 'package:voicenotesflutter/features/notes/domain/usecases/visible_notes.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
-import 'package:voicenotesflutter/features/recordings/data/repositories/recordings_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 import 'package:voicenotesflutter/features/recordings/domain/repositories/recordings_repository.dart';
 
@@ -29,9 +28,8 @@ part 'settings_actions.dart';
 class NotesCubit extends Cubit<NotesState> with _Selectors, _CollectionsActions, _RecordingsActions, _NotesActions, _ImportActions, _SettingsActions {
   NotesCubit({
     required this.store,
-    RecordingsRepository? recordings,
-  })  : recordingsRepository = recordings ?? FileRecordingsRepository(),
-        super(const NotesLoading());
+    required this.recordingsRepository,
+  }) : super(const NotesLoading());
 
   @override
   final NotesRepository store;

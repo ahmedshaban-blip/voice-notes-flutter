@@ -69,7 +69,7 @@ void main() {
   });
 
   testWidgets('the bar starts with All notes and creates a collection', (tester) async {
-    final controller = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+    final controller = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
     await controller.load();
     controller.importNotes(<Note>[_note('n1', 'Loose note')]);
     await _pump(tester, controller);
@@ -95,7 +95,7 @@ void main() {
 
   testWidgets('tapping a chip filters the list and the bucket holds the rest',
       (tester) async {
-    final controller = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+    final controller = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
     await controller.load();
     final work = controller.createCollection('Work');
     controller.importNotes(<Note>[
@@ -126,7 +126,7 @@ void main() {
   });
 
   testWidgets('a note is moved into a collection from the editor', (tester) async {
-    final controller = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+    final controller = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
     await controller.load();
     final work = controller.createCollection('Work');
     controller.importNotes(<Note>[_note('n1', 'Loose note')]);
@@ -145,7 +145,7 @@ void main() {
   });
 
   testWidgets('deleting a collection keeps its notes', (tester) async {
-    final controller = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+    final controller = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
     await controller.load();
     final work = controller.createCollection('Work');
     controller.importNotes(<Note>[_note('n1', 'Inside note', collectionId: work.id)]);

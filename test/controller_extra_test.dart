@@ -41,7 +41,7 @@ void main() {
   }) =>
       NotesCubit(
         store: store ?? MemoryNotesRepository(document),
-        recordings: recordings ?? MemoryRecordingsRepository(index),
+        recordingsRepository: recordings ?? MemoryRecordingsRepository(index),
       );
 
   group('what the list shows', () {

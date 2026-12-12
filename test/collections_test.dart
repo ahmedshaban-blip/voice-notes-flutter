@@ -139,7 +139,7 @@ void main() {
 
     setUp(() async {
       store = MemoryNotesRepository();
-      controller = NotesCubit(store: store, recordings: MemoryRecordingsRepository());
+      controller = NotesCubit(store: store, recordingsRepository: MemoryRecordingsRepository());
       await controller.load();
     });
 
@@ -278,7 +278,7 @@ void main() {
       controller.moveNoteToCollection(a.id, work.id);
       await controller.flush();
 
-      final reopened = NotesCubit(store: store, recordings: MemoryRecordingsRepository());
+      final reopened = NotesCubit(store: store, recordingsRepository: MemoryRecordingsRepository());
       await reopened.load();
       expect(reopened.collections.single.name, 'Work');
       expect(reopened.notes.single.collectionId, work.id);
@@ -290,7 +290,7 @@ void main() {
       await controller.flush();
       final backup = controller.document;
 
-      final fresh = NotesCubit(store: MemoryNotesRepository(), recordings: MemoryRecordingsRepository());
+      final fresh = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
       await fresh.load();
       final added = fresh.importDocument(backup);
       expect(added, 0);
