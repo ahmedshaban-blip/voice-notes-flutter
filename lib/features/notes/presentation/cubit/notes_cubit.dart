@@ -3,11 +3,11 @@ import 'dart:async';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
 import 'package:voicenotesflutter/features/notes/domain/repositories/notes_repository.dart';
+import 'package:voicenotesflutter/features/notes/domain/usecases/visible_notes.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
@@ -43,6 +43,9 @@ class NotesCubit extends Cubit<NotesState> with _Selectors, _CollectionsActions,
 
   static const Duration _saveDebounce = Duration(milliseconds: 450);
 
+  /// The rule that decides what the list shows.
+  static const VisibleNotes _visibleNotes = VisibleNotes();
+
   bool _disposed = false;
 
   Timer? _saveTimer;
@@ -70,19 +73,11 @@ class NotesCubit extends Cubit<NotesState> with _Selectors, _CollectionsActions,
 
   /// The notes the list shows: the open collection first, then the search
   /// query, pinned first and most recently edited after that.
-  List<Note> get visibleNotes {
-    final needle = normalizeForSearch(state.query);
-    final matched = state.notes.where((note) {
-      if (!_inView(note, state.view)) return false;
-      if (needle.isEmpty) return true;
-      return normalizeForSearch('${note.title} ${note.body}').contains(needle);
-    }).toList();
-    matched.sort((a, b) {
-      if (a.pinned != b.pinned) return a.pinned ? -1 : 1;
-      return b.updated.compareTo(a.updated);
-    });
-    return matched;
-  }
+  List<Note> get visibleNotes => _visibleNotes(
+        notes: state.notes,
+        view: state.view,
+        query: state.query,
+      );
 
   @override
   NotesDocument get document => NotesDocument(
