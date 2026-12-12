@@ -33,3 +33,27 @@ Measured on the tree at 2.4.0+36 (commit 29d2692), before any Phase 4 change.
   green, and re-renders the 20 golden boards. A typography change that moves a
   pixel is a change to the design, so the goldens must be inspected board by
   board and the diff stated, not waved through with `--update-goldens`.
+
+## What Phase 4 changed
+
+1. **One type scale.** `theme/tokens/app_type_scale.dart` names the sixteen
+   steps the app draws with, and all 45 `fontSize` sites read from it — widgets,
+   component themes, and `AppText` itself. The steps are named by point size,
+   because that is all they are: this records the scale, it does not redesign
+   it. All 20 golden boards still pass without being re-rendered, which is the
+   evidence.
+2. **No fill is a palette entry.** `AppColors.none` replaced the nine
+   `Colors.transparent` uses, so a feature file no longer reaches into Material
+   for a colour.
+3. **Two widgets moved to `shared/`.** `GroupLabel` replaces the settings
+   sheet's `SheetLabel` and the notes list's `SectionLabel`, which drew the same
+   heading; the padding stays the caller's because the two sit at different
+   gutters. `IconTile` is the 34-point mist square both the settings action
+   cards and the collections sheets were drawing. `Space.s10` joined the spacing
+   scale for a padding that was written as a bare 10.
+4. **Key caps were left alone.** `BarKey`, `EmptyKey`, `FilledKey`,
+   `NewNoteKey`, `RecordKey` and `TextKey` look alike and are not the same
+   widget: an outlined 44-point cap, a filled 40-point cap, a bare text key and
+   the record key with its live signal differ in fill, border, height, radius
+   and press behaviour. One widget with six knobs would be harder to read than
+   six small ones, so the consolidation stops at the icon tile they share.
