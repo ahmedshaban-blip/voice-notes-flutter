@@ -57,7 +57,7 @@ class SettingsSheet extends StatelessWidget {
       builder: (context, state) {
         final colors = AppColors.of(context);
         return ColoredBox(
-          color: colors.panel,
+          color: colors.bg,
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
               Space.gutter,
@@ -70,28 +70,42 @@ class SettingsSheet extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 Center(
-                  child: Container(width: 32, height: 2, color: colors.line2),
+                  child: Container(
+                    width: 36,
+                    height: 4,
+                    decoration: BoxDecoration(
+                      color: colors.line2,
+                      borderRadius: BorderRadius.circular(2),
+                    ),
+                  ),
                 ),
                 const SizedBox(height: Space.s20),
                 Text(
                   l10n.settings,
-                  style: AppText.h1.copyWith(fontSize: 19, color: colors.ink),
+                  style: AppText.display.copyWith(
+                    fontSize: 24,
+                    color: colors.ink,
+                  ),
                 ),
-                const SizedBox(height: Space.s24),
+                const SizedBox(height: Space.s20),
                 SheetLabel(l10n.settingsAppearance),
                 ThemeSelector(controller: controller),
-                const SizedBox(height: Space.s24),
+                const SizedBox(height: Space.s20),
                 SheetLabel(l10n.uiLanguage),
                 UiLanguageSelector(controller: controller),
-                const SizedBox(height: Space.s24),
+                const SizedBox(height: Space.s20),
                 SheetLabel(l10n.recognitionLanguage),
-                for (final language in RecognitionLanguage.all)
-                  LanguageRow(
-                    language: language,
-                    selected: controller.settings.localeId == language.id,
-                    onTap: () => controller.setLocale(language.id),
-                  ),
-                const SizedBox(height: Space.s4),
+                _Card(
+                  children: <Widget>[
+                    for (final language in RecognitionLanguage.all)
+                      LanguageRow(
+                        language: language,
+                        selected: controller.settings.localeId == language.id,
+                        onTap: () => controller.setLocale(language.id),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: Space.s12),
                 Text(
                   l10n.speechServiceNote,
                   style: AppText.metaBase.copyWith(
@@ -99,7 +113,7 @@ class SettingsSheet extends StatelessWidget {
                     color: colors.ink3,
                   ),
                 ),
-                const SizedBox(height: Space.s24),
+                const SizedBox(height: Space.s20),
                 SheetLabel(l10n.settingsNotes),
                 ActionRow(
                   icon: Icons.upload_file_rounded,
@@ -119,16 +133,10 @@ class SettingsSheet extends StatelessWidget {
                     onRestore();
                   },
                 ),
-                const SizedBox(height: Space.s20),
-                Container(height: 1, color: colors.line),
-                const SizedBox(height: Space.s12),
-                Row(
-                  children: <Widget>[
-                    Text(
-                      l10n.settingsVersion(appVersion),
-                      style: AppText.metaBase.copyWith(color: colors.ink3),
-                    ),
-                  ],
+                const SizedBox(height: Space.s16),
+                Text(
+                  l10n.settingsVersion(appVersion),
+                  style: AppText.metaBase.copyWith(color: colors.ink3),
                 ),
                 const SizedBox(height: Space.s4),
                 Text(
@@ -144,7 +152,36 @@ class SettingsSheet extends StatelessWidget {
   }
 }
 
+/// A card that holds rows: white on the canvas, 16px, a hairline, and a rule
+/// between rows so each one reads as its own line.
+class _Card extends StatelessWidget {
+  const _Card({required this.children});
 
+  final List<Widget> children;
 
-
-
+  @override
+  Widget build(BuildContext context) {
+    final colors = AppColors.of(context);
+    final rows = <Widget>[];
+    for (var i = 0; i < children.length; i++) {
+      if (i > 0) {
+        rows.add(
+          Padding(
+            padding: const EdgeInsetsDirectional.only(start: Space.s12),
+            child: Container(height: 1, color: colors.line),
+          ),
+        );
+      }
+      rows.add(children[i]);
+    }
+    return Container(
+      clipBehavior: Clip.antiAlias,
+      decoration: BoxDecoration(
+        color: colors.panel,
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(color: colors.line),
+      ),
+      child: Column(children: rows),
+    );
+  }
+}

@@ -1,6 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 
+/// One thing the sheet can do, as a card: a mist tile holding its icon, the
+/// words, and a chevron that points the way the text reads.
 class ActionRow extends StatelessWidget {
   const ActionRow({
     super.key,
@@ -18,45 +20,72 @@ class ActionRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
-    return InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
-        child: Row(
-          children: <Widget>[
-            Icon(icon, size: 18, color: colors.ink2),
-            const SizedBox(width: Space.s12),
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Text(
-                    title,
-                    style: AppText.metaBase.copyWith(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w500,
-                      color: colors.ink,
-                    ),
-                  ),
-                  const SizedBox(height: Space.s2),
-                  Text(
-                    subtitle,
-                    style: AppText.metaBase.copyWith(
-                      height: 1.45,
-                      color: colors.ink3,
-                    ),
-                  ),
-                ],
-              ),
+    final radius = BorderRadius.circular(Radii.card);
+    return Padding(
+      padding: const EdgeInsets.only(bottom: Space.s8),
+      child: Material(
+        color: colors.panel,
+        borderRadius: radius,
+        child: InkWell(
+          onTap: onTap,
+          borderRadius: radius,
+          child: Container(
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              Space.s12,
+              Space.s12,
+              Space.s12,
+              Space.s12,
             ),
-            Icon(
-              Icons.chevron_right_rounded,
-              size: 18,
-              color: colors.ink3,
-              // The chevron points the way the text reads.
-              textDirection: Directionality.of(context),
+            decoration: BoxDecoration(
+              borderRadius: radius,
+              border: Border.all(color: colors.line),
             ),
-          ],
+            child: Row(
+              children: <Widget>[
+                Container(
+                  width: 34,
+                  height: 34,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: colors.panelHi,
+                    borderRadius: BorderRadius.circular(Radii.card - 6),
+                  ),
+                  child: Icon(icon, size: 18, color: colors.brand),
+                ),
+                const SizedBox(width: Space.s12),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(
+                        title,
+                        style: AppText.metaBase.copyWith(
+                          fontSize: 14,
+                          fontWeight: FontWeight.w600,
+                          color: colors.ink,
+                        ),
+                      ),
+                      const SizedBox(height: Space.s2),
+                      Text(
+                        subtitle,
+                        style: AppText.metaBase.copyWith(
+                          height: 1.45,
+                          color: colors.ink3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+                Icon(
+                  Icons.chevron_right_rounded,
+                  size: 18,
+                  color: colors.ink3,
+                  // The chevron points the way the text reads.
+                  textDirection: Directionality.of(context),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
     );

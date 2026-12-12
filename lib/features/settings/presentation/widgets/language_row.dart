@@ -3,6 +3,9 @@ import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/dictation/domain/entities/recognition_language.dart';
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 
+/// One recognition language inside the sheet's language card. The chosen one
+/// carries a filled mist plate and a petrol tick; nothing here spends the
+/// coral, which is the primary action's alone.
 class LanguageRow extends StatelessWidget {
   const LanguageRow({
     super.key,
@@ -21,8 +24,12 @@ class LanguageRow extends StatelessWidget {
     final l10n = AppLocalizations.of(context);
     return InkWell(
       onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 2),
+      child: Container(
+        color: selected ? colors.panelHi : Colors.transparent,
+        padding: const EdgeInsets.symmetric(
+          vertical: Space.s12,
+          horizontal: Space.s12,
+        ),
         child: Row(
           children: <Widget>[
             Expanded(
@@ -30,22 +37,23 @@ class LanguageRow extends StatelessWidget {
                 language.label(l10n),
                 style: AppText.metaBase.copyWith(
                   fontSize: 14,
-                  fontWeight: FontWeight.w500,
+                  fontWeight: selected ? FontWeight.w600 : FontWeight.w500,
                   color: colors.ink,
                 ),
               ),
             ),
-            // The chosen one is marked with ink: the accent is reserved.
             Text(
               language.short,
               style: AppText.micro(context).copyWith(
                 color: selected ? colors.ink : colors.ink3,
               ),
             ),
-            if (selected) ...<Widget>[
-              const SizedBox(width: Space.s8),
-              Icon(Icons.check_rounded, size: 16, color: colors.ink),
-            ],
+            const SizedBox(width: Space.s8),
+            Icon(
+              selected ? Icons.check_rounded : Icons.circle_outlined,
+              size: 16,
+              color: selected ? colors.brand : colors.line2,
+            ),
           ],
         ),
       ),
