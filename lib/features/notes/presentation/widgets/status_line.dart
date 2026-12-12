@@ -32,53 +32,57 @@ class StatusLine extends StatelessWidget {
       color: isError ? colors.ink : colors.ink2,
     );
 
-    return Container(
-      decoration: BoxDecoration(
-        color: colors.bg,
-        border: Border(
-          top: BorderSide(color: colors.line),
-          bottom: BorderSide(color: colors.line),
-        ),
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(
+        Space.s12,
+        Space.s8,
+        Space.s12,
+        Space.s8,
       ),
-      child: IntrinsicHeight(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: <Widget>[
-            if (isError) Container(width: 2, color: colors.signal),
-            Expanded(
-              child: Padding(
-                padding: EdgeInsetsDirectional.fromSTEB(
-                  isError ? 12 : Space.gutter,
-                  Space.s8,
-                  Space.s8,
-                  Space.s8,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  mainAxisSize: MainAxisSize.min,
-                  children: <Widget>[
-                    if (isError) ...<Widget>[
-                      Text(
-                        l10n.errorLabel,
-                        style: AppText.micro(context).copyWith(
-                          color: colors.signalInk,
+      child: Container(
+        decoration: BoxDecoration(
+          color: colors.panelHi,
+          borderRadius: BorderRadius.circular(Radii.card),
+          border: Border.all(color: isError ? colors.signal : colors.line),
+        ),
+        child: IntrinsicHeight(
+          child: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: <Widget>[
+              Expanded(
+                child: Padding(
+                  padding: const EdgeInsetsDirectional.fromSTEB(
+                    Space.s14,
+                    Space.s12,
+                    Space.s8,
+                    Space.s12,
+                  ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: <Widget>[
+                      if (isError) ...<Widget>[
+                        Text(
+                          l10n.errorLabel,
+                          style: AppText.micro(context)
+                              .copyWith(color: colors.signalInk),
                         ),
-                      ),
-                      const SizedBox(height: Space.s4),
+                        const SizedBox(height: Space.s4),
+                      ],
+                      Text(message, style: text),
                     ],
-                    Text(message, style: text),
-                  ],
+                  ),
                 ),
               ),
-            ),
-            if (onRetry != null)
-              Padding(
-                padding: const EdgeInsetsDirectional.only(end: Space.s12),
-                child: Center(
-                  child: _RetryKey(onPressed: onRetry!, label: l10n.retry),
+              if (onRetry != null)
+                Padding(
+                  padding: const EdgeInsetsDirectional.only(end: Space.s12),
+                  child: Center(
+                    child: _RetryKey(onPressed: onRetry!, label: l10n.retry),
+                  ),
                 ),
-              ),
-          ],
+            ],
+          ),
         ),
       ),
     );

@@ -22,7 +22,7 @@ class BarKey extends StatelessWidget {
     final colors = AppColors.of(context);
     final filled = background != null;
     return Material(
-      color: background ?? Colors.transparent,
+      color: background ?? colors.panel,
       borderRadius: BorderRadius.circular(Radii.key - 1),
       child: InkWell(
         onTap: onPressed,
@@ -34,7 +34,7 @@ class BarKey extends StatelessWidget {
               ? null
               : BoxDecoration(
                   borderRadius: BorderRadius.circular(Radii.key - 1),
-                  border: Border.all(color: colors.line2),
+                  border: Border.all(color: colors.line),
                 ),
           child: Text(
             label,

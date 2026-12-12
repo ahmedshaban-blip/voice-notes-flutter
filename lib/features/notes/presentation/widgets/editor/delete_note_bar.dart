@@ -31,15 +31,21 @@ class DeleteNoteBar extends StatelessWidget {
     final colors = AppColors.of(context);
     final l10n = AppLocalizations.of(context);
     return Container(
+      margin: const EdgeInsetsDirectional.fromSTEB(
+        Space.s12,
+        Space.s4,
+        Space.s12,
+        Space.s8,
+      ),
       decoration: BoxDecoration(
         color: colors.panelHi,
-        border: Border(bottom: BorderSide(color: colors.line)),
+        borderRadius: BorderRadius.circular(Radii.card),
+        border: Border.all(color: colors.signal),
       ),
       child: IntrinsicHeight(
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
-            Container(width: 2, color: colors.signal),
             Expanded(
               child: Padding(
                 padding: const EdgeInsetsDirectional.fromSTEB(

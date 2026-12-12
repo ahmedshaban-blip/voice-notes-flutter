@@ -42,13 +42,14 @@ class EmptyBody extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: <Widget>[
-            Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: <Widget>[
-                Text(label, style: AppText.micro(context)),
-                const SizedBox(width: Space.s8),
-                Container(width: 24, height: 1, color: colors.line),
-              ],
+            Text(
+              label,
+              textAlign: TextAlign.center,
+              style: AppText.metaBase.copyWith(
+                fontSize: 13,
+                fontWeight: FontWeight.w600,
+                color: colors.ink3,
+              ),
             ),
             const SizedBox(height: Space.s16),
             Text(
