@@ -1,5 +1,3 @@
-import 'package:flutter/foundation.dart';
-
 /// Why dictation stopped. [SpeechProblemKind.silence] is not an error: it is
 /// the recogniser reporting that it heard nothing, which the UI uses to decide
 /// whether to keep the session open.
@@ -20,7 +18,6 @@ enum SpeechProblemKind {
   other,
 }
 
-@immutable
 class SpeechProblem {
   const SpeechProblem(this.kind, this.message);
 
