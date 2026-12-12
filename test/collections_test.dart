@@ -7,7 +7,7 @@ import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/repositories/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/repositories/recordings_repository_impl.dart';
-import 'package:voicenotesflutter/features/backup/data/backup_decode.dart';
+import 'package:voicenotesflutter/features/backup/data/models/backup_decode.dart';
 
 Note note(String id, String title, {String? collectionId, String body = ''}) =>
     Note(

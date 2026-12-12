@@ -5,7 +5,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
-import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
+import 'package:voicenotesflutter/features/backup/data/datasources/backup_service.dart';
 import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart';
 import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
@@ -17,7 +17,7 @@ import 'package:voicenotesflutter/features/settings/presentation/widgets/setting
 import 'package:voicenotesflutter/features/notes/presentation/widgets/status_line.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
-import 'package:voicenotesflutter/features/backup/data/backup_decode.dart';
+import 'package:voicenotesflutter/features/backup/data/models/backup_decode.dart';
 import 'package:voicenotesflutter/features/notes/presentation/screens/app_notice.dart';
 
 part 'notices.dart';

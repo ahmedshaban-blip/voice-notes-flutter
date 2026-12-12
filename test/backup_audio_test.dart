@@ -3,8 +3,8 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
-import 'package:voicenotesflutter/features/backup/data/backup_archive.dart';
-import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
+import 'package:voicenotesflutter/features/backup/data/datasources/backup_archive.dart';
+import 'package:voicenotesflutter/features/backup/data/datasources/backup_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/repositories/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/datasources/recordings_file_store.dart';

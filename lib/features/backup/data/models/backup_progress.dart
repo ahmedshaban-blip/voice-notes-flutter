@@ -1,4 +1,4 @@
-import 'package:voicenotesflutter/features/backup/data/backup_decode.dart';
+import 'package:voicenotesflutter/features/backup/data/models/backup_decode.dart';
 
 class BackupProgress {
   const BackupProgress({
