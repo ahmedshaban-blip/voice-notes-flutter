@@ -29,11 +29,11 @@ class Channel extends StatelessWidget {
       label,
       fallback: Directionality.of(context),
     );
-    final foreground = selected ? colors.bg : colors.ink;
+    final foreground = selected ? colors.onControl : colors.ink;
     final radius = BorderRadius.circular(Radii.pill);
 
     return Material(
-      color: selected ? colors.ink : colors.panelHi,
+      color: selected ? colors.controlFill : colors.panelHi,
       borderRadius: radius,
       child: InkWell(
         onTap: onTap,

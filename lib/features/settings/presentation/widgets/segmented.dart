@@ -41,7 +41,7 @@ class Segmented extends StatelessWidget {
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
                     color: selected == option.$1
-                        ? colors.ink
+                        ? colors.controlFill
                         : Colors.transparent,
                     borderRadius: BorderRadius.circular(Radii.card - 4),
                   ),
@@ -52,7 +52,9 @@ class Segmented extends StatelessWidget {
                     style: AppText.metaBase.copyWith(
                       fontSize: 13,
                       fontWeight: FontWeight.w600,
-                      color: selected == option.$1 ? colors.bg : colors.ink2,
+                      color: selected == option.$1
+                          ? colors.onControl
+                          : colors.ink2,
                     ),
                   ),
                 ),

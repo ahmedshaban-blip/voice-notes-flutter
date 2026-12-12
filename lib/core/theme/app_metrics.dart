@@ -21,7 +21,7 @@ abstract final class Space {
 abstract final class Radii {
   static const double none = 0;
   static const double mark = 2;
-  static const double key = 4;
+  static const double key = 12;
   static const double sheet = 6;
   static const double micKey = 23;
 

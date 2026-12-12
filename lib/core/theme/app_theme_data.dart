@@ -45,13 +45,13 @@ ThemeData buildTheme(AppColors c) {
     ),
     tooltipTheme: TooltipThemeData(
       decoration: BoxDecoration(
-        color: c.ink,
+        color: c.controlFill,
         borderRadius: BorderRadius.circular(Radii.key),
       ),
       textStyle: TextStyle(
         fontFamily: AppText.family,
         fontSize: 12,
-        color: c.bg,
+        color: c.onControl,
       ),
     ),
     colorScheme: ColorScheme(

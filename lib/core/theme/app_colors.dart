@@ -57,6 +57,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.heroTo,
     required this.onHero,
     required this.brand,
+    required this.controlFill,
+    required this.onControl,
     required this.track,
   });
 
@@ -105,6 +107,12 @@ class AppColors extends ThemeExtension<AppColors> {
   /// A mark, never a body of text on the page.
   final Color brand;
 
+  /// What a selected control is filled with: petrol in light (white on it
+  /// 9.51), jade in dark with the obsidian on it (5.60 - white would be 3.19).
+  /// Never ink and never the coral: ink is for words, coral for the one action.
+  final Color controlFill;
+  final Color onControl;
+
   /// A progress track, a meter's rail.
   final Color track;
 
@@ -132,6 +140,8 @@ class AppColors extends ThemeExtension<AppColors> {
     heroTo: Color(0xFF16A37F),
     onHero: Color(0xFFFFFFFF),
     brand: Color(0xFF0F4C5C),
+    controlFill: Color(0xFF0F4C5C),
+    onControl: Color(0xFFFFFFFF),
     track: Color(0xFFCBD5E1),
   );
 
@@ -152,6 +162,8 @@ class AppColors extends ThemeExtension<AppColors> {
     heroTo: Color(0xFF0F4C5C),
     onHero: Color(0xFFFFFFFF),
     brand: Color(0xFF16A37F),
+    controlFill: Color(0xFF16A37F),
+    onControl: Color(0xFF0F172A),
     track: Color(0xFF1E293B),
   );
 
@@ -187,6 +199,8 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? heroTo,
     Color? onHero,
     Color? brand,
+    Color? controlFill,
+    Color? onControl,
     Color? track,
   }) =>
       AppColors(
@@ -206,6 +220,8 @@ class AppColors extends ThemeExtension<AppColors> {
         heroTo: heroTo ?? this.heroTo,
         onHero: onHero ?? this.onHero,
         brand: brand ?? this.brand,
+        controlFill: controlFill ?? this.controlFill,
+        onControl: onControl ?? this.onControl,
         track: track ?? this.track,
       );
 
@@ -230,6 +246,8 @@ class AppColors extends ThemeExtension<AppColors> {
       heroTo: mix(heroTo, other.heroTo),
       onHero: mix(onHero, other.onHero),
       brand: mix(brand, other.brand),
+      controlFill: mix(controlFill, other.controlFill),
+      onControl: mix(onControl, other.onControl),
       track: mix(track, other.track),
     );
   }
