@@ -6,7 +6,7 @@ extension _BackupActions on _NotesPageState {
     try {
       final result = await _withProgress(
         l10n.backupTitle,
-        (report) => widget.backupService.save(
+        (report) => _backupService.save(
           widget.controller.document,
           recordings: widget.controller.recordings,
           onProgress: report,
@@ -40,7 +40,7 @@ extension _BackupActions on _NotesPageState {
     try {
       final backup = await _withProgress(
         l10n.restoreTitle,
-        (report) => widget.backupService.pickBackup(
+        (report) => _backupService.pickBackup(
           onProgress: report,
           labels: BackupLabels.of(l10n),
         ),

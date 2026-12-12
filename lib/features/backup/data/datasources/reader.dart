@@ -1,7 +1,7 @@
 part of 'backup_service.dart';
 
 mixin _Reader on Object {
-  RecordingsRepository? get recordings;
+  RecordingsRepository get recordings;
   RecordingsRepository get _audio;
   /// Reads a backup: a ZIP with the audio, or the JSON file the builds before
   /// 1.0.20 wrote. Throws [FormatException] when it is neither.

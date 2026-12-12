@@ -7,7 +7,6 @@ import 'package:voicenotesflutter/features/recordings/domain/repositories/record
 import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 import 'package:voicenotesflutter/features/backup/data/datasources/backup_archive.dart';
-import 'package:voicenotesflutter/features/recordings/data/repositories/recordings_repository_impl.dart';
 import 'package:voicenotesflutter/features/backup/data/models/backup_decode.dart';
 import 'package:voicenotesflutter/features/backup/data/models/backup_labels.dart';
 import 'package:voicenotesflutter/features/backup/data/models/backup_progress.dart';
@@ -32,11 +31,11 @@ const int _maxAudioBytes = 1500 * 1024 * 1024;
 /// on its own; the app passes the localized set.
 @immutable
 class BackupService with _Writer, _Reader {
-  const BackupService({this.recordings});
+  const BackupService({required this.recordings});
   @override
-  /// Where the audio lives. Left null in the app, where it is the real folder
-  /// beside the notes; a test passes a repository pointed at a temp folder.
-  final RecordingsRepository? recordings;
+  /// Where the audio lives. The composition root passes the same repository the
+  /// notes are stored through, so a backup never reaches for a second one.
+  final RecordingsRepository recordings;
   static const String manifestName = _manifestName;
   static const String audioFolder = _audioFolder;
   /// One ZIP cannot describe more than 4 GB, and the phone has to have the
@@ -53,7 +52,7 @@ class BackupService with _Writer, _Reader {
     'application/octet-stream',
   ];
   @override
-  RecordingsRepository get _audio => recordings ?? FileRecordingsRepository();
+  RecordingsRepository get _audio => recordings;
   /// Packs the notes and the audio into a ZIP in the app's temp folder and
   /// hands it to the save dialog. Nothing is kept in memory whole: the clips
   /// are copied one at a time.

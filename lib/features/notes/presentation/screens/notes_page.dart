@@ -35,7 +35,7 @@ class NotesPage extends StatefulWidget {
     super.key,
     required this.controller,
     this.speechService,
-    this.backupService = const BackupService(),
+    this.backupService,
     this.recorder,
     this.player,
     this.transcriber,
@@ -46,7 +46,7 @@ class NotesPage extends StatefulWidget {
   final AudioRecorderService? recorder;
   final AudioPlayerService? player;
   final ClipTranscriber? transcriber;
-  final BackupService backupService;
+  final BackupService? backupService;
 
   @override
   State<NotesPage> createState() => _NotesPageState();
@@ -60,6 +60,10 @@ class _NotesPageState extends State<NotesPage> {
   Widget build(BuildContext context) => _pageView();
   static const double _wideBreakpoint = 900;
   late final SpeechService _speech = widget.speechService ?? SpeechService();
+
+  /// The backup service, given the repository the notes themselves use.
+  late final BackupService _backupService = widget.backupService ??
+      BackupService(recordings: widget.controller.recordingsRepository);
   bool _autoSelected = false;
   AppNotice? _notice;
   Timer? _noticeTimer;

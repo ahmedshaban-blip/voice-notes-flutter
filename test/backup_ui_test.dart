@@ -46,7 +46,11 @@ class FakeSpeech extends SpeechService {
 /// Stands in for the system file dialogs: the packing and unpacking work is
 /// covered in backup_audio_test.dart, this is about what the screen shows.
 class FakeBackupService extends BackupService {
-  const FakeBackupService({this.onSave, this.onPick});
+  const FakeBackupService({
+    required super.recordings,
+    this.onSave,
+    this.onPick,
+  });
 
   final Future<BackupResult> Function(
     NotesDocument document,
@@ -141,6 +145,7 @@ void main() {
     final gate = Completer<void>();
     var recorded = 0;
     final service = FakeBackupService(
+      recordings: MemoryRecordingsRepository(),
       onSave: (document, recordings, report) async {
         recorded = recordings.length;
         report(const BackupProgress(
@@ -185,6 +190,7 @@ void main() {
 
   testWidgets('a clip left out of the backup is said out loud', (tester) async {
     final service = FakeBackupService(
+      recordings: MemoryRecordingsRepository(),
       onSave: (document, recordings, report) async => const BackupResult.saved(
         'voice-notes-2026-12-11.zip',
         clips: 1,
@@ -221,6 +227,7 @@ void main() {
       source: RecordingSource.standalone,
     );
     final service = FakeBackupService(
+      recordings: MemoryRecordingsRepository(),
       onPick: (report) async {
         report(const BackupProgress(
           label: 'Unpacking voice clips',
@@ -249,6 +256,7 @@ void main() {
 
   testWidgets('an old JSON backup says it has no audio in it', (tester) async {
     final service = FakeBackupService(
+      recordings: MemoryRecordingsRepository(),
       onPick: (report) async => BackupRestore(
         document: NotesDocument(notes: <Note>[
           Note(
@@ -278,6 +286,7 @@ void main() {
 
   testWidgets('a file that is not a backup is refused calmly', (tester) async {
     final service = FakeBackupService(
+      recordings: MemoryRecordingsRepository(),
       onPick: (report) async => throw const FormatException('Not a notes backup'),
     );
     final controller = await pumpPage(tester, service);
