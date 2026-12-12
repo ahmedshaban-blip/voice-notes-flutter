@@ -14,9 +14,6 @@ dependencies:
   # current homes of the Material and Cupertino widget libraries.
   material_ui: ^1.12.0
   cupertino_ui: ^1.1.7
-  # Only for GlobalWidgetsLocalizations, which still lives here.
-  flutter_localizations:
-    sdk: flutter
 
   # Native Android speech recognition (SpeechRecognizer). No WebView involved.
   speech_to_text: ^7.5.0
@@ -24,7 +21,6 @@ dependencies:
   path_provider: ^2.1.6
   # Backup / restore through the Android system file picker (SAF).
   intl: ^0.20.3
-  cupertino_icons: ^1.0.8
   flutter_file_dialog: ^3.3.6
   record: ^7.2.0
   just_audio: ^0.10.6
