@@ -12,6 +12,7 @@ import 'package:voicenotesflutter/features/recordings/data/datasources/audio_ser
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_player.dart';
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_recorder.dart';
 import 'package:voicenotesflutter/features/recordings/data/datasources/clip_transcriber.dart';
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_transcription.dart';
 import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
@@ -73,7 +74,7 @@ class NoteEditor extends StatefulWidget {
   /// Injected in tests; the app lets the editor build its own.
   final ClipRecorder? recorder;
   final ClipPlayer? player;
-  final ClipTranscriber? transcriber;
+  final ClipTranscription? transcriber;
 
   @override
   State<NoteEditor> createState() => _NoteEditorState();
@@ -92,7 +93,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   // which keeps the editor harmless in tests and on a phone with no mic.
   ClipPlayer? _playerInstance;
   ClipPlayer? _transcribePlayerInstance;
-  ClipTranscriber? _transcriberInstance;
+  ClipTranscription? _transcriberInstance;
   /// The take that is running, if one is. The editor only draws it.
   late EditorClipRecorder _clipRecorder;
   bool _clipRecorderReady = false;
@@ -107,7 +108,7 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
         handleInterruptions: false,
         handleAudioSessionActivation: false,
       );
-  ClipTranscriber get _transcriber => _transcriberInstance ??=
+  ClipTranscription get _transcriber => _transcriberInstance ??=
       widget.transcriber ??
           ClipTranscriber(speech: widget.speech, player: _transcribePlayer);
   /// Every recording kept for this note, newest first, and which one the

@@ -1,11 +1,8 @@
-import 'package:flutter/foundation.dart';
-
 /// Whether this phone can turn a saved recording into words at all, and why
 /// not when it cannot.
 ///
 /// The native side answers, so the panel can say exactly what is missing
 /// instead of offering a button that fails later.
-@immutable
 class TranscribeSupport {
   const TranscribeSupport._(this.available, this.reason);
 

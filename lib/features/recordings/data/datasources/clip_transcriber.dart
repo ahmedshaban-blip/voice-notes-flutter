@@ -4,12 +4,13 @@ import 'dart:async';
 import 'package:voicenotesflutter/features/recordings/data/datasources/speaker_audio.dart';
 import 'package:voicenotesflutter/features/dictation/domain/services/speech_engine.dart';
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_player.dart';
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_transcription.dart';
 import 'package:voicenotesflutter/features/dictation/domain/entities/speech_problem.dart';
-import 'package:voicenotesflutter/features/recordings/data/datasources/transcribe_support.dart';
+import 'package:voicenotesflutter/features/recordings/domain/entities/transcribe_support.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/clip_transcription_result.dart';
 import 'package:flutter/foundation.dart';
 
-export 'transcribe_support.dart';
+export 'package:voicenotesflutter/features/recordings/domain/entities/transcribe_support.dart';
 export 'package:voicenotesflutter/features/recordings/domain/entities/clip_transcription_result.dart';
 
 part 'session.dart';
@@ -22,7 +23,7 @@ part 'session.dart';
 /// The native side answers, so the panel can say exactly what is missing
 /// instead of offering a button that fails later.
 
-class ClipTranscriber {
+class ClipTranscriber implements ClipTranscription {
   ClipTranscriber({
     required SpeechEngine speech,
     required ClipPlayer player,
@@ -52,6 +53,7 @@ class ClipTranscriber {
   Future<TranscribeSupport>? _support;
 
   /// Asked once: a phone does not grow a speech service while the app runs.
+  @override
   Future<TranscribeSupport> support() => _support ??= _ask();
 
 
@@ -62,6 +64,7 @@ class ClipTranscriber {
   /// [expected] is the length the app recorded for the clip; it is only used
   /// when the player cannot report a length of its own. [cancelled] lets the
   /// caller end the run between parts.
+  @override
   Future<ClipTranscriptionResult> transcribe({
     required String path,
     required Duration expected,
@@ -176,6 +179,7 @@ class ClipTranscriber {
     );
   }
 
+  @override
   Future<void> cancel() async {
     _runs++;
     _sessions++;

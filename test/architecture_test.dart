@@ -58,7 +58,7 @@ void main() {
   /// speech contract replaced its data class. The raw count is one of the
   /// costs of a boundary: a contract has to be named to be used. The rule that
   /// must reach zero is the data one below, and it is falling.
-  const crossFeatureCeiling = 61;
+  const crossFeatureCeiling = 62;
 
   test('no new feature imports another feature', () {
     final offenders = <String>[];
@@ -81,13 +81,13 @@ void main() {
 
   /// One feature reading another feature's data layer, as a second ratchet.
   ///
-  /// Eight sites do it today, all of them a widget or the cubit naming a
+  /// Seven sites do it today, all of them a widget or the cubit naming a
   /// concrete audio, speech or backup service because that service is created
   /// on demand and the type has to be in scope. The honest fix is a domain
   /// contract per service with the implementation bound in app/di, which is
   /// Phase 5 work: the services are stateful platform wrappers and the cubit
   /// split has to land first. Until then the number may only go down.
-  const dataReachInCeiling = 8;
+  const dataReachInCeiling = 7;
 
   test('a feature reaches another feature through its domain, not its data', () {
     final offenders = <String>[];
