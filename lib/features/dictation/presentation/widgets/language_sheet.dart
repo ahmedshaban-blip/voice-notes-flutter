@@ -6,6 +6,7 @@ import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
+import 'package:voicenotesflutter/features/dictation/presentation/widgets/recognition_language_label.dart';
 
 Future<void> showLanguageSheet(
   BuildContext context, {

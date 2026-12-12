@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
+import 'package:meta/meta.dart';
 
 /// A single note. Immutable: edits produce a new instance with a new [updated].
 @immutable

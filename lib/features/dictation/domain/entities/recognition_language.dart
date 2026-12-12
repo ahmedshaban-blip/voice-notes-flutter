@@ -1,5 +1,3 @@
-import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
-
 /// The languages offered for recognition. `id` is the BCP-47 tag handed to the
 /// Android recogniser; `short` is what the chip in the editor shows.
 ///
@@ -17,13 +15,6 @@ class RecognitionLanguage {
     RecognitionLanguage('en-US', 'EN-US'),
     RecognitionLanguage('en-GB', 'EN-GB'),
   ];
-
-  String label(AppLocalizations l10n) => switch (id) {
-        'ar-EG' => l10n.langArEg,
-        'ar-SA' => l10n.langArSa,
-        'en-GB' => l10n.langEnGb,
-        _ => l10n.langEnUs,
-      };
 
   static RecognitionLanguage byId(String id) => all.firstWhere(
         (language) => language.id == id,

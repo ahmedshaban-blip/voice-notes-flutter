@@ -1,6 +1,6 @@
 import 'dart:math';
 
-import 'package:flutter/foundation.dart';
+import 'package:meta/meta.dart';
 
 /// A folder of notes. Every note belongs to at most one collection, and a note
 /// with no collection is not lost: it shows under "No collection".

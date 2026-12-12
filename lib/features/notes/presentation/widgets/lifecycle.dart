@@ -2,7 +2,7 @@ part of 'editor_pane.dart';
 
 extension _EditorLifecycle on _NoteEditorState {
   void _lifecycleDidChangeDependencies() {
-    _problemText = FileProblemText.of(AppLocalizations.of(context));
+    _problemText = problemTextFor(AppLocalizations.of(context));
     if (!_clipRecorderReady) {
       _clipRecorderReady = true;
       _clipRecorder = EditorClipRecorder(

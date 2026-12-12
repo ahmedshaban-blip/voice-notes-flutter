@@ -1,6 +1,5 @@
-import 'package:flutter/foundation.dart';
+import 'package:meta/meta.dart';
 
-import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 
 /// Where the recording index and the audio files live. Swappable so tests
@@ -33,11 +32,6 @@ class FileProblemText {
     this.missing = 'The audio file is missing from this phone.',
     this.empty = 'The audio file is empty, so there is nothing to play.',
   });
-
-  factory FileProblemText.of(AppLocalizations l10n) => FileProblemText(
-        missing: l10n.audioMissing,
-        empty: l10n.audioEmpty,
-      );
 
   final String missing;
   final String empty;

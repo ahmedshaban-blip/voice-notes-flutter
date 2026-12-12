@@ -16,6 +16,7 @@ import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/core/utils/transcript.dart';
 import 'package:voicenotesflutter/features/dictation/presentation/widgets/language_sheet.dart';
+import 'package:voicenotesflutter/features/recordings/presentation/widgets/file_problem_text.dart';
 import 'package:voicenotesflutter/features/recordings/presentation/widgets/recordings_panel.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/delete_note_bar.dart';

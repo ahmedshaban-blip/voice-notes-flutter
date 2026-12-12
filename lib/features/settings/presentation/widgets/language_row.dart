@@ -2,6 +2,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/dictation/domain/entities/recognition_language.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
+import 'package:voicenotesflutter/features/dictation/presentation/widgets/recognition_language_label.dart';
 
 /// One recognition language inside the sheet's language card. The chosen one
 /// carries a filled mist plate and a petrol tick; nothing here spends the
