@@ -2,8 +2,9 @@ import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/core/theme/app_theme.dart';
 
-/// A square key: hairline border, 3px corners, no ripple. Pressing it moves it
-/// down a pixel and fills it, which is the only depth in the system.
+/// A square key: a mist tile with a hairline, 12px corners, no ripple.
+/// Pressing it moves it down a pixel and deepens the fill, which is the only
+/// depth in the system. A key that sits on a gradient passes its own fill.
 class AppIconButton extends StatefulWidget {
   const AppIconButton({
     super.key,
@@ -76,12 +77,10 @@ class _AppIconButtonState extends State<AppIconButton> {
             height: widget.side,
             decoration: BoxDecoration(
               color: _down
-                  ? colors.panelHi
+                  ? colors.line
                   : (widget.background ??
-                      (widget.filled ? colors.panelHi : Colors.transparent)),
-              borderRadius: BorderRadius.circular(
-                widget.radius ?? (Radii.key - 1),
-              ),
+                      (widget.filled ? colors.panelHi : colors.panelHi)),
+              borderRadius: BorderRadius.circular(widget.radius ?? 12),
               border: Border.all(color: colors.line2),
             ),
             child: Icon(widget.icon, size: widget.size, color: foreground),
