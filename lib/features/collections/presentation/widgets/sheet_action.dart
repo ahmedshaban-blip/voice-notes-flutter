@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:voicenotesflutter/shared/widgets/layouts/icon_tile.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
@@ -26,19 +27,13 @@ class SheetAction extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Padding(
-        padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
+        padding: const EdgeInsets.symmetric(
+          vertical: Space.s10,
+          horizontal: Space.s12,
+        ),
         child: Row(
           children: <Widget>[
-            Container(
-              width: 34,
-              height: 34,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: colors.panelHi,
-                borderRadius: BorderRadius.circular(Radii.card - 6),
-              ),
-              child: Icon(icon, size: 18, color: tint),
-            ),
+            IconTile(icon: icon, color: tint),
             const SizedBox(width: Space.s12),
             Expanded(
               child: Text(

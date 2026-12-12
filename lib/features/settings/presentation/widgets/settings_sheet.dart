@@ -4,8 +4,8 @@ import 'package:voicenotesflutter/core/app_version.dart';
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/dictation/domain/entities/recognition_language.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
+import 'package:voicenotesflutter/shared/widgets/layouts/group_label.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
-import 'package:voicenotesflutter/features/settings/presentation/widgets/sheet_label.dart';
 import 'package:voicenotesflutter/features/settings/presentation/widgets/theme_selector.dart';
 import 'package:voicenotesflutter/features/settings/presentation/widgets/ui_language_selector.dart';
 import 'package:voicenotesflutter/features/settings/presentation/widgets/language_row.dart';
@@ -89,13 +89,31 @@ class SettingsSheet extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: Space.s20),
-                SheetLabel(l10n.settingsAppearance),
+                GroupLabel(
+                  l10n.settingsAppearance,
+                  padding: const EdgeInsetsDirectional.only(
+                    start: Space.s4,
+                    bottom: Space.s8,
+                  ),
+                ),
                 ThemeSelector(controller: controller),
                 const SizedBox(height: Space.s20),
-                SheetLabel(l10n.uiLanguage),
+                GroupLabel(
+                  l10n.uiLanguage,
+                  padding: const EdgeInsetsDirectional.only(
+                    start: Space.s4,
+                    bottom: Space.s8,
+                  ),
+                ),
                 UiLanguageSelector(controller: controller),
                 const SizedBox(height: Space.s20),
-                SheetLabel(l10n.recognitionLanguage),
+                GroupLabel(
+                  l10n.recognitionLanguage,
+                  padding: const EdgeInsetsDirectional.only(
+                    start: Space.s4,
+                    bottom: Space.s8,
+                  ),
+                ),
                 _Card(
                   children: <Widget>[
                     for (final language in RecognitionLanguage.all)
@@ -115,7 +133,13 @@ class SettingsSheet extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: Space.s20),
-                SheetLabel(l10n.settingsNotes),
+                GroupLabel(
+                  l10n.settingsNotes,
+                  padding: const EdgeInsetsDirectional.only(
+                    start: Space.s4,
+                    bottom: Space.s8,
+                  ),
+                ),
                 ActionRow(
                   icon: Icons.upload_file_rounded,
                   title: l10n.backupAction,

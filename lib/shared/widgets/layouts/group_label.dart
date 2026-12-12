@@ -1,22 +1,25 @@
 import 'package:material_ui/material_ui.dart';
+
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
-/// A heading inside a sheet: muted, sentence case, no rule. The cards under it
-/// say where the group starts and stops.
-class SheetLabel extends StatelessWidget {
-  const SheetLabel(this.text, {super.key});
+/// The heading over a group of cards: muted, sentence case, no rule. The cards
+/// under it say where the group starts and stops, so the label never needs one.
+///
+/// The padding is the caller's, because a sheet sits at the sheet gutter and
+/// the notes list sits at the list gutter; everything else about the label is
+/// the same in both, which is why it is one widget.
+class GroupLabel extends StatelessWidget {
+  const GroupLabel(this.text, {super.key, required this.padding});
 
   final String text;
+  final EdgeInsetsDirectional padding;
 
   @override
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return Padding(
-      padding: const EdgeInsetsDirectional.only(
-        start: Space.s4,
-        bottom: Space.s8,
-      ),
+      padding: padding,
       child: Text(
         text,
         maxLines: 1,

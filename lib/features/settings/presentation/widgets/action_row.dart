@@ -1,4 +1,5 @@
 import 'package:material_ui/material_ui.dart';
+import 'package:voicenotesflutter/shared/widgets/layouts/icon_tile.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
 
@@ -43,16 +44,7 @@ class ActionRow extends StatelessWidget {
             ),
             child: Row(
               children: <Widget>[
-                Container(
-                  width: 34,
-                  height: 34,
-                  alignment: Alignment.center,
-                  decoration: BoxDecoration(
-                    color: colors.panelHi,
-                    borderRadius: BorderRadius.circular(Radii.card - 6),
-                  ),
-                  child: Icon(icon, size: 18, color: colors.brand),
-                ),
+                IconTile(icon: icon, color: colors.brand),
                 const SizedBox(width: Space.s12),
                 Expanded(
                   child: Column(

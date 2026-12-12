@@ -4,6 +4,7 @@ import 'package:voicenotesflutter/core/localization/generated/app_localizations.
 import 'package:voicenotesflutter/features/collections/domain/entities/collection.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
+import 'package:voicenotesflutter/shared/widgets/layouts/group_label.dart';
 import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_bar.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/empty_states.dart';
@@ -12,7 +13,6 @@ import 'package:voicenotesflutter/features/notes/presentation/widgets/new_note_k
 import 'package:voicenotesflutter/features/notes/presentation/widgets/note_period.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/note_search_field.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/note_tile.dart';
-import 'package:voicenotesflutter/features/notes/presentation/widgets/section_label.dart';
 import 'package:voicenotesflutter/features/collections/presentation/widgets/collection_name_dialog.dart';
 
 class NotesListPane extends StatefulWidget {
@@ -133,7 +133,15 @@ class _NotesListPaneState extends State<NotesListPane> {
     // calendar: what matched, newest first.
     if (searching) {
       return <Widget>[
-        SectionLabel(l10n.sectionResults),
+        GroupLabel(
+          l10n.sectionResults,
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            Space.gutter,
+            Space.s20,
+            Space.gutter,
+            Space.s8,
+          ),
+        ),
         ..._tiles(notes),
       ];
     }
@@ -144,12 +152,28 @@ class _NotesListPaneState extends State<NotesListPane> {
 
     if (pinned.isNotEmpty) {
       children
-        ..add(SectionLabel(l10n.sectionPinned))
+        ..add(GroupLabel(
+          l10n.sectionPinned,
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            Space.gutter,
+            Space.s20,
+            Space.gutter,
+            Space.s8,
+          ),
+        ))
         ..addAll(_tiles(pinned));
     }
     for (final run in groupByPeriod(rest)) {
       children
-        ..add(SectionLabel(_periodLabel(l10n, run.period)))
+        ..add(GroupLabel(
+          _periodLabel(l10n, run.period),
+          padding: const EdgeInsetsDirectional.fromSTEB(
+            Space.gutter,
+            Space.s20,
+            Space.gutter,
+            Space.s8,
+          ),
+        ))
         ..addAll(_tiles(run.notes));
     }
     return children;
