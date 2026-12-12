@@ -6,7 +6,7 @@
 //
 // The tokens live in one file per kind; this file is the door the widgets
 // come in through.
-export 'package:voicenotesflutter/core/theme/app_colors.dart';
-export 'package:voicenotesflutter/core/theme/app_metrics.dart';
-export 'package:voicenotesflutter/core/theme/app_text.dart';
-export 'package:voicenotesflutter/core/theme/app_theme_data.dart';
+export 'package:voicenotesflutter/theme/tokens/app_colors.dart';
+export 'package:voicenotesflutter/theme/tokens/app_spacing.dart';
+export 'package:voicenotesflutter/theme/tokens/app_typography.dart';
+export 'package:voicenotesflutter/theme/app_theme.dart';

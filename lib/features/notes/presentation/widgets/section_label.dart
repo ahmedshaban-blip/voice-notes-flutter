@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/app_theme.dart';
 
 /// The heading over a group of notes: the stretch of time they come from, in
 /// muted ink, aligned with the cards. No rule and no capitals: the cards

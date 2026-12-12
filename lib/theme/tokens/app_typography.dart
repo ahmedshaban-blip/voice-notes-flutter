@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:voicenotesflutter/core/theme/app_colors.dart';
+import 'package:voicenotesflutter/theme/tokens/app_colors.dart';
 
 abstract final class AppText {
   /// Body and labels. Plex Arabic carries Arabic and Latin, so a note that

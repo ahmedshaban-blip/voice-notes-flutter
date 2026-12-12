@@ -1,8 +1,8 @@
 import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
-import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
+import 'package:voicenotesflutter/theme/app_theme.dart';
 
 /// The dictation key: one 46px circle in the dock. Idle it is an outline with a
 /// mic; while it is listening it is filled with the accent and shows a stop

@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
-import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
+import 'package:voicenotesflutter/theme/app_theme.dart';
 
 /// The line that replaces the snackbar.
 ///

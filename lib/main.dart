@@ -1,9 +1,9 @@
 import 'package:audio_session/audio_session.dart';
 import 'package:material_ui/material_ui.dart';
 
-import 'package:voicenotesflutter/app.dart';
+import 'package:voicenotesflutter/app/app.dart';
+import 'package:voicenotesflutter/app/di/dependency_injection.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
-import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -14,7 +14,9 @@ Future<void> main() async {
     await _configureAudio().timeout(const Duration(seconds: 2));
   } catch (_) {}
 
-  final controller = NotesCubit(store: FileNotesRepository());
+  // The graph is built in one place; main only asks for what it needs.
+  await configureDependencies();
+  final controller = getIt<NotesCubit>();
   await controller.load();
 
   // The native launch screen is the app's only splash. It stays up until this

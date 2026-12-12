@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
+import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/empty_body.dart';
 /// Shown in the list when there are no notes at all.

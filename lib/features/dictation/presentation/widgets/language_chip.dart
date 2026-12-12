@@ -1,8 +1,8 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
+import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/dictation/domain/entities/recognition_language.dart';
-import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/app_theme.dart';
 
 /// The recognition-language key: the code in mono on a hairline, because it is
 /// a machine setting and reads the same in both languages.

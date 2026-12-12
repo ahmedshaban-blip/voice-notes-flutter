@@ -4,7 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart' show LocaleName;
-import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
+import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
@@ -12,7 +12,8 @@ import 'package:voicenotesflutter/features/notes/presentation/pages/notes_page.d
 import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
-import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/dark_theme.dart';
+import 'package:voicenotesflutter/theme/light_theme.dart';
 import 'package:voicenotesflutter/features/notes/data/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
@@ -107,8 +108,8 @@ Future<NotesCubit> pumpPage(
     BlocProvider<NotesCubit>.value(
       value: controller,
       child: MaterialApp(
-        theme: AppTheme.light(),
-        darkTheme: AppTheme.dark(),
+        theme: lightTheme(),
+        darkTheme: darkTheme(),
         localizationsDelegates: AppLocalizations.localizationsDelegates,
         supportedLocales: AppLocalizations.supportedLocales,
         home: NotesPage(

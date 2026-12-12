@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/app_theme.dart';
 
 /// One choice out of a few, as a mist pill with the chosen plate filled with
 /// ink: the strongest contrast in the palette without spending the coral, which

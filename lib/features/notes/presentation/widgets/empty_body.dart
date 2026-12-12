@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/app_theme.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/empty_key.dart';
 
 /// The shape every empty state takes: a small label, a heading, one sentence,

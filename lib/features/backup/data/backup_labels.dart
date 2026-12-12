@@ -1,4 +1,4 @@
-import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
+import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 
 class BackupLabels {
   const BackupLabels({

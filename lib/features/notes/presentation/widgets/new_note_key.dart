@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/app_theme.dart';
 
 /// The one filled key on the list: a pill at the foot of the screen that
 /// starts a note. It carries the accent, which is the whole of the accent on

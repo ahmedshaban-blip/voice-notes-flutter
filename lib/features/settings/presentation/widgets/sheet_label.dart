@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/app_theme.dart';
 
 /// A heading inside a sheet: muted, sentence case, no rule. The cards under it
 /// say where the group starts and stops.

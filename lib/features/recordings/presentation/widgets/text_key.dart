@@ -1,5 +1,5 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/app_theme.dart';
 
 class TextKey extends StatelessWidget {
   const TextKey({super.key, required this.label, required this.onPressed});

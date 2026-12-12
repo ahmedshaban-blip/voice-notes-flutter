@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/app_theme.dart';
 
 /// A square key: a mist tile with a hairline, 12px corners, no ripple.
 /// Pressing it moves it down a pixel and deepens the fill, which is the only

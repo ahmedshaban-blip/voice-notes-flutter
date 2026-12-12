@@ -1,6 +1,6 @@
 import 'package:material_ui/material_ui.dart';
 
-import 'package:voicenotesflutter/core/theme/app_theme.dart';
+import 'package:voicenotesflutter/theme/app_theme.dart';
 
 class EmptyKey extends StatelessWidget {
   const EmptyKey({super.key, required this.label, required this.onPressed});
@@ -16,7 +16,7 @@ class EmptyKey extends StatelessWidget {
       child: InkWell(
         onTap: onPressed,
         child: Container(
-          constraints: const BoxConstraints(minHeight: Space.touch),
+          constraints: const BoxConstraints(minHeight: Sizes.touch),
           padding: const EdgeInsets.symmetric(horizontal: Space.s20),
           alignment: Alignment.center,
           decoration: BoxDecoration(

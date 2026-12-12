@@ -1,4 +1,4 @@
-import 'package:voicenotesflutter/core/l10n/generated/app_localizations.dart';
+import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 
 /// The languages offered for recognition. `id` is the BCP-47 tag handed to the
 /// Android recogniser; `short` is what the chip in the editor shows.
