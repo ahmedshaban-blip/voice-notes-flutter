@@ -38,7 +38,7 @@ class SettingsSheet extends StatelessWidget {
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      backgroundColor: Colors.transparent,
+      backgroundColor: AppColors.none,
       builder: (context) => SettingsSheet(
         controller: controller,
         onBackup: onBackup,

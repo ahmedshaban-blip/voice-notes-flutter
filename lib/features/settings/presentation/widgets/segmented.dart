@@ -43,7 +43,7 @@ class Segmented extends StatelessWidget {
                   decoration: BoxDecoration(
                     color: selected == option.$1
                         ? colors.controlFill
-                        : Colors.transparent,
+                        : AppColors.none,
                     borderRadius: BorderRadius.circular(Radii.card - 4),
                   ),
                   child: Text(

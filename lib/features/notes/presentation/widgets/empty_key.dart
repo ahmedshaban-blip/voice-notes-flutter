@@ -13,7 +13,7 @@ class EmptyKey extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = AppColors.of(context);
     return Material(
-      color: Colors.transparent,
+      color: AppColors.none,
       child: InkWell(
         onTap: onPressed,
         child: Container(

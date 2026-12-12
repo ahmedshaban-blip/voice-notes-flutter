@@ -21,7 +21,7 @@ class RoundAction extends StatelessWidget {
       message: tooltip,
       waitDuration: const Duration(milliseconds: 500),
       child: Material(
-        color: Colors.transparent,
+        color: AppColors.none,
         shape: const CircleBorder(),
         clipBehavior: Clip.antiAlias,
         child: InkWell(

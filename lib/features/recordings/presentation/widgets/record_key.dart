@@ -29,7 +29,7 @@ class RecordKey extends StatelessWidget {
       enabled: enabled,
       label: recording ? l10n.panelStop : l10n.panelRecord,
       child: Material(
-        color: recording ? colors.signal : Colors.transparent,
+        color: recording ? colors.signal : AppColors.none,
         borderRadius: BorderRadius.circular(Radii.key - 1),
         child: InkWell(
           key: const ValueKey<String>('clip-record'),

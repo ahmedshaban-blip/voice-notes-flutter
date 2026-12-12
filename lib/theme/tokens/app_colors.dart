@@ -40,6 +40,11 @@ import 'package:material_ui/material_ui.dart';
 /// Every control also has a fill, a label or a mark.
 @immutable
 class AppColors extends ThemeExtension<AppColors> {
+  /// No fill at all. Named here so a widget never reaches for `Colors`, which
+  /// would put a Material colour decision inside a feature file. Every use is
+  /// a control that draws its own fill or mark instead of a background.
+  static const Color none = Color(0x00000000);
+
   const AppColors({
     required this.brightness,
     required this.bg,

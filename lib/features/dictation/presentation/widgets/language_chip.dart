@@ -25,7 +25,7 @@ class LanguageChip extends StatelessWidget {
         message: l10n.languageChipTooltip(language.label(l10n)),
         waitDuration: const Duration(milliseconds: 500),
         child: Material(
-          color: Colors.transparent,
+          color: AppColors.none,
           child: InkWell(
             onTap: onTap,
             child: Container(

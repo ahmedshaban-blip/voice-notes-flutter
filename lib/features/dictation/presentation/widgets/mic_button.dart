@@ -53,7 +53,7 @@ class MicButton extends StatelessWidget {
           height: 46,
           decoration: BoxDecoration(
             shape: BoxShape.circle,
-            color: live ? colors.signal : Colors.transparent,
+            color: live ? colors.signal : AppColors.none,
             border: Border.all(color: live ? colors.signal : colors.line2),
           ),
           child: Icon(

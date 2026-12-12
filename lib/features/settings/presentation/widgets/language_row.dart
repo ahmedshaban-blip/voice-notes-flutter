@@ -27,7 +27,7 @@ class LanguageRow extends StatelessWidget {
     return InkWell(
       onTap: onTap,
       child: Container(
-        color: selected ? colors.panelHi : Colors.transparent,
+        color: selected ? colors.panelHi : AppColors.none,
         padding: const EdgeInsets.symmetric(
           vertical: Space.s12,
           horizontal: Space.s12,
