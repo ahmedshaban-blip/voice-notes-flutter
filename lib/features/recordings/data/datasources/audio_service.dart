@@ -2,10 +2,11 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:just_audio/just_audio.dart';
-import 'package:voicenotesflutter/features/recordings/data/models/playback_result.dart';
+import 'package:voicenotesflutter/features/recordings/domain/entities/playback_result.dart';
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_player.dart';
 
 export 'audio_recorder_service.dart';
-export 'package:voicenotesflutter/features/recordings/data/models/playback_result.dart';
+export 'package:voicenotesflutter/features/recordings/domain/entities/playback_result.dart';
 
 part 'transport.dart';
 part 'window.dart';
@@ -15,7 +16,7 @@ part 'window.dart';
 /// output is held, a file that is gone, a player that never starts. The editor
 /// puts that line on the row.
 
-class AudioPlayerService with _Transport, _Window {
+class AudioPlayerService with _Transport, _Window implements ClipPlayer {
   /// [handleInterruptions] false keeps the player going when something else
   /// asks for the audio focus, and [handleAudioSessionActivation] false stops
   /// it from asking for the focus itself. The transcribe needs both: the
@@ -72,9 +73,11 @@ class AudioPlayerService with _Transport, _Window {
 
   /// True when the player holds a file it can play. Stays true across [stop],
   /// because just_audio keeps the source loaded and reactivates it on play.
+  @override
   bool get hasSource => _hasSource;
 
   /// True when the player holds nothing it can play right now.
+  @override
   bool get isIdle {
     final player = _player;
     return player == null || player.processingState == ProcessingState.idle;
@@ -91,6 +94,7 @@ class AudioPlayerService with _Transport, _Window {
         'volume=${player.volume}';
   }
 
+  @override
   Future<void> dispose() async {
     await _stateSub?.cancel();
     await _positionSub?.cancel();

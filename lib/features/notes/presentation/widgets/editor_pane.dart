@@ -9,6 +9,8 @@ import 'package:voicenotesflutter/features/recordings/domain/repositories/record
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 import 'package:voicenotesflutter/features/recordings/data/datasources/audio_service.dart';
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_player.dart';
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_recorder.dart';
 import 'package:voicenotesflutter/features/recordings/data/datasources/clip_transcriber.dart';
 import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
@@ -69,8 +71,8 @@ class NoteEditor extends StatefulWidget {
   final VoidCallback? onBack;
 
   /// Injected in tests; the app lets the editor build its own.
-  final AudioRecorderService? recorder;
-  final AudioPlayerService? player;
+  final ClipRecorder? recorder;
+  final ClipPlayer? player;
   final ClipTranscriber? transcriber;
 
   @override
@@ -88,19 +90,19 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   final ValueNotifier<double> _level = ValueNotifier<double>(0);
   // Built on first use: a note with no audio must never touch the plugins,
   // which keeps the editor harmless in tests and on a phone with no mic.
-  AudioPlayerService? _playerInstance;
-  AudioPlayerService? _transcribePlayerInstance;
+  ClipPlayer? _playerInstance;
+  ClipPlayer? _transcribePlayerInstance;
   ClipTranscriber? _transcriberInstance;
   /// The take that is running, if one is. The editor only draws it.
   late EditorClipRecorder _clipRecorder;
   bool _clipRecorderReady = false;
-  AudioPlayerService get _player =>
+  ClipPlayer get _player =>
       _playerInstance ??= widget.player ?? AudioPlayerService();
   /// The player a transcribe uses. It is a player of its own because it must
   /// ignore the audio focus the recogniser's service asks for when it opens the
   /// microphone; the ordinary player keeps obeying it, so a phone call still
   /// pauses a clip that is only being listened to by him.
-  AudioPlayerService get _transcribePlayer => _transcribePlayerInstance ??=
+  ClipPlayer get _transcribePlayer => _transcribePlayerInstance ??=
       AudioPlayerService(
         handleInterruptions: false,
         handleAudioSessionActivation: false,

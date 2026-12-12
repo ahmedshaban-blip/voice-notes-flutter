@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'package:record/record.dart';
 
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_recorder.dart';
+
 /// Records one voice clip to a file. Wraps the plugin so the editor can be
 /// tested against a fake, and so the encoder settings live in one
 /// place.
@@ -10,19 +12,21 @@ import 'package:record/record.dart';
 /// (AudioSessionManager.kt requests `AUDIOFOCUS_GAIN`), so holding the recorder
 /// open keeps the output on the capture path and the player silent.
 
-class AudioRecorderService {
+class AudioRecorderService implements ClipRecorder {
   AudioRecorder? _recorder;
   DateTime? _startedAt;
   String? _startError;
   StreamSubscription<RecordStop>? _stops;
 
   /// Why the last [start] failed, for the row.
+  @override
   String? get startError => _startError;
 
   /// Called when the phone ends the take by itself: another app took the
   /// microphone, a call came in, or the capture failed. The message says why,
   /// so the editor can put it on the row instead of showing a timer that
   /// counts over nothing.
+  @override
   void Function(String reason)? onStopped;
 
   static const RecordConfig config = RecordConfig(
@@ -36,6 +40,7 @@ class AudioRecorderService {
 
   AudioRecorder get _instance => _recorder ??= AudioRecorder();
 
+  @override
   Future<bool> hasPermission() async {
     try {
       return await _instance.hasPermission();
@@ -44,13 +49,16 @@ class AudioRecorderService {
     }
   }
 
+  @override
   bool get isRecording => _startedAt != null;
 
   /// When the current recording began, so the editor can show how long it has
   /// been running. Null while nothing is being recorded.
+  @override
   DateTime? get startedAt => _startedAt;
 
   /// How long the current recording has been running.
+  @override
   Duration get elapsed {
     final started = _startedAt;
     if (started == null) return Duration.zero;
@@ -59,6 +67,7 @@ class AudioRecorderService {
 
   /// Starts writing to [path]. Returns false when the recorder refused, and
   /// keeps the reason in [startError].
+  @override
   Future<bool> start(String path) async {
     _startError = null;
     try {
@@ -77,6 +86,7 @@ class AudioRecorderService {
 
   /// True only while the plugin itself says it is capturing, so a start that
   /// reported success but left the microphone closed does not show a timer.
+  @override
   Future<bool> isRunning() async {
     try {
       return await _instance.isRecording();
@@ -97,6 +107,7 @@ class AudioRecorderService {
   }
 
   /// Stops and returns how long the recording lasted, in milliseconds.
+  @override
   Future<int> stop() async {
     final started = _startedAt;
     _startedAt = null;
@@ -111,6 +122,7 @@ class AudioRecorderService {
   }
 
   /// Stops and throws the file away.
+  @override
   Future<void> cancel() async {
     _startedAt = null;
     try {
@@ -120,6 +132,7 @@ class AudioRecorderService {
   }
 
   /// Tears the recorder down. A new one is built for the next recording.
+  @override
   Future<void> release() async {
     await _stops?.cancel();
     _stops = null;
@@ -132,5 +145,6 @@ class AudioRecorderService {
     } catch (_) {}
   }
 
+  @override
   Future<void> dispose() => release();
 }

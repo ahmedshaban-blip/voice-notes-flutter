@@ -1,16 +1,16 @@
 import 'dart:async';
 
 
-import 'package:voicenotesflutter/features/recordings/data/datasources/audio_service.dart';
 import 'package:voicenotesflutter/features/recordings/data/datasources/speaker_audio.dart';
 import 'package:voicenotesflutter/features/dictation/domain/services/speech_engine.dart';
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_player.dart';
 import 'package:voicenotesflutter/features/dictation/domain/entities/speech_problem.dart';
 import 'package:voicenotesflutter/features/recordings/data/datasources/transcribe_support.dart';
-import 'package:voicenotesflutter/features/recordings/data/models/clip_transcription_result.dart';
+import 'package:voicenotesflutter/features/recordings/domain/entities/clip_transcription_result.dart';
 import 'package:flutter/foundation.dart';
 
 export 'transcribe_support.dart';
-export 'package:voicenotesflutter/features/recordings/data/models/clip_transcription_result.dart';
+export 'package:voicenotesflutter/features/recordings/domain/entities/clip_transcription_result.dart';
 
 part 'session.dart';
 
@@ -25,14 +25,14 @@ part 'session.dart';
 class ClipTranscriber {
   ClipTranscriber({
     required SpeechEngine speech,
-    required AudioPlayerService player,
+    required ClipPlayer player,
     SpeakerAudio? speaker,
   })  : _speech = speech,
         _player = player,
         _speaker = speaker ?? SpeakerAudio();
 
   final SpeechEngine _speech;
-  final AudioPlayerService _player;
+  final ClipPlayer _player;
   final SpeakerAudio _speaker;
 
   /// One part of the clip per recogniser session. The recogniser has a limit of

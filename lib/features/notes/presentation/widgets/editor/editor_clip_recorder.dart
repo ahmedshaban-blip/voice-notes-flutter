@@ -4,6 +4,7 @@ import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.
 import 'package:voicenotesflutter/features/notes/presentation/widgets/editor/recorder_text.dart';
 import 'package:voicenotesflutter/features/recordings/data/datasources/audio_service.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_recorder.dart';
 
 /// Records one voice clip into a note: the recorder alone, with no recogniser
 /// running, so the microphone is never shared with dictation.
@@ -21,7 +22,7 @@ class EditorClipRecorder {
     required this.onStatus,
     required this.onMessage,
     required this.beforeStart,
-    AudioRecorderService? recorder,
+    ClipRecorder? recorder,
   }) : _injected = recorder;
 
   final NotesCubit cubit;
@@ -46,8 +47,8 @@ class EditorClipRecorder {
   /// Ends whatever else holds the microphone, before the recorder takes it.
   final Future<void> Function() beforeStart;
 
-  final AudioRecorderService? _injected;
-  AudioRecorderService? _instance;
+  final ClipRecorder? _injected;
+  ClipRecorder? _instance;
 
   bool _recording = false;
   int _runs = 0;
@@ -55,7 +56,7 @@ class EditorClipRecorder {
   Duration _elapsed = Duration.zero;
   Timer? _ticker;
 
-  AudioRecorderService get _recorder =>
+  ClipRecorder get _recorder =>
       _instance ??= _injected ?? AudioRecorderService();
 
   /// True while a take is running, which is what the counter and the stop

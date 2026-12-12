@@ -4,7 +4,8 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
-import 'package:voicenotesflutter/features/recordings/data/datasources/audio_service.dart';
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_player.dart';
+import 'package:voicenotesflutter/features/recordings/domain/services/clip_recorder.dart';
 import 'package:voicenotesflutter/features/backup/data/datasources/backup_service.dart';
 import 'package:voicenotesflutter/features/recordings/data/datasources/clip_transcriber.dart';
 import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
@@ -43,8 +44,8 @@ class NotesPage extends StatefulWidget {
 
   final NotesCubit controller;
   final SpeechService? speechService;
-  final AudioRecorderService? recorder;
-  final AudioPlayerService? player;
+  final ClipRecorder? recorder;
+  final ClipPlayer? player;
   final ClipTranscriber? transcriber;
   final BackupService? backupService;
 
