@@ -7,7 +7,7 @@ import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/repositories/notes_repository_impl.dart';
-import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/repositories/recordings_repository_impl.dart';
 
 /// The controller is what every screen talks to. These pin the rules it has
 /// always had: what the list shows, what a collection does, and what happens

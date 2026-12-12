@@ -7,7 +7,8 @@ import 'package:voicenotesflutter/features/backup/data/backup_archive.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/repositories/notes_repository_impl.dart';
-import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/datasources/recordings_file_store.dart';
+import 'package:voicenotesflutter/features/recordings/data/repositories/recordings_repository_impl.dart';
 
 /// A backup has to carry the audio, not only the words: the clips are the part
 /// that cannot be typed again. These tests pack a real phone folder, read the
@@ -26,7 +27,7 @@ void main() {
   /// A phone's audio folder, pointed at a temp folder instead of the app's.
   FileRecordingsRepository phone(String name) {
     final directory = Directory('${root.path}/$name');
-    return FileRecordingsRepository(directory: () async => directory);
+    return FileRecordingsRepository(store: FileRecordingsStore(directory: () async => directory));
   }
 
   Future<NotesCubit> phoneController(String name) async {

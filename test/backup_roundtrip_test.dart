@@ -7,7 +7,8 @@ import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_archive.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
-import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/datasources/recordings_file_store.dart';
+import 'package:voicenotesflutter/features/recordings/data/repositories/recordings_repository_impl.dart';
 
 /// A backup is the only copy of the notes that leaves the phone. These tests
 /// write a real archive to a real folder and read it back, so a change in the
@@ -31,7 +32,7 @@ void main() {
   setUp(() async {
     root = await Directory.systemTemp.createTemp('vn-backup');
     source = Directory('${root.path}/src');
-    sourceRepo = FileRecordingsRepository(directory: () async => source);
+    sourceRepo = FileRecordingsRepository(store: FileRecordingsStore(directory: () async => source));
   });
 
   tearDown(() async {
@@ -74,7 +75,7 @@ void main() {
 
     final destination = Directory('${root.path}/dst');
     final restoreService = BackupService(
-      recordings: FileRecordingsRepository(directory: () async => destination),
+      recordings: FileRecordingsRepository(store: FileRecordingsStore(directory: () async => destination)),
     );
     final restore = await restoreService.readArchive(target);
 

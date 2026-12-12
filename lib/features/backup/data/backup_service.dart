@@ -7,7 +7,7 @@ import 'package:voicenotesflutter/features/recordings/domain/repositories/record
 import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_archive.dart';
-import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/repositories/recordings_repository_impl.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_decode.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_labels.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_progress.dart';

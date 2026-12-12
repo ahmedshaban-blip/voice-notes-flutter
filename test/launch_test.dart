@@ -3,7 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/app/app.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/features/notes/data/repositories/notes_repository_impl.dart';
-import 'package:voicenotesflutter/features/recordings/data/recordings_repository_impl.dart';
+import 'package:voicenotesflutter/features/recordings/data/repositories/recordings_repository_impl.dart';
 
 /// The launch is one surface: the native launch screen hands over to the list
 /// itself, so the frame the app draws on the way in has to be the list, laid
