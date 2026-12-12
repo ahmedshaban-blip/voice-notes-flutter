@@ -139,8 +139,14 @@ const Object _keepCollection = Object();
 
 final Random _random = Random();
 
+/// A counter in the id, because the millisecond stamp and a 20-bit salt alone
+/// collide about once in fifty runs of a 200-id loop (the birthday bound on
+/// 2^20). With the counter, two ids made in the same process cannot repeat.
+int _sequence = 0;
+
 String newNoteId() {
   final stamp = DateTime.now().millisecondsSinceEpoch.toRadixString(36);
   final salt = _random.nextInt(1 << 20).toRadixString(36).padLeft(4, '0');
-  return '$stamp$salt';
+  final step = (_sequence++ & 0xFFFFFF).toRadixString(36).padLeft(4, '0');
+  return '$stamp$salt$step';
 }
