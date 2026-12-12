@@ -1,4 +1,4 @@
-import 'package:voicenotesflutter/features/dictation/data/speech_problem.dart';
+import 'package:voicenotesflutter/features/dictation/domain/entities/speech_problem.dart';
 
 /// The recogniser reports a code; the row shows a sentence picked from the
 /// kind. The table lives apart from the service so it can be read on its own.

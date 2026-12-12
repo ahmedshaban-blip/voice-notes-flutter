@@ -1,7 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:speech_to_text/speech_to_text.dart';
-import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
-import 'package:voicenotesflutter/features/dictation/data/speech_problem.dart';
+import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
+import 'package:voicenotesflutter/features/dictation/domain/entities/speech_problem.dart';
 
 /// The plugin reports a code; the row shows a sentence in the user's language
 /// picked from the kind. Every code the phone has ever sent is pinned here.

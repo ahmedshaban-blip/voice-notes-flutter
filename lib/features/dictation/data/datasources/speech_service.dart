@@ -1,10 +1,10 @@
 import 'package:speech_to_text/speech_recognition_result.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
-import 'package:voicenotesflutter/features/dictation/data/speech_problem.dart';
-import 'package:voicenotesflutter/features/dictation/data/speech_problem_mapper.dart';
-import 'package:voicenotesflutter/features/dictation/data/speech_readiness.dart';
-import 'package:voicenotesflutter/features/dictation/data/speech_session_gate.dart';
+import 'package:voicenotesflutter/features/dictation/domain/entities/speech_problem.dart';
+import 'package:voicenotesflutter/features/dictation/data/models/speech_problem_mapper.dart';
+import 'package:voicenotesflutter/features/dictation/data/models/speech_readiness.dart';
+import 'package:voicenotesflutter/features/dictation/data/datasources/speech_session_gate.dart';
 
 /// Thin wrapper over `speech_to_text`, which talks to the native Android
 /// `SpeechRecognizer` service. Nothing here goes through a WebView.

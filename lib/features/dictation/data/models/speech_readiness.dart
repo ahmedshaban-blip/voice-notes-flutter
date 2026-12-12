@@ -1,6 +1,6 @@
 import 'package:speech_to_text/speech_to_text.dart';
 
-import 'package:voicenotesflutter/features/dictation/data/speech_problem.dart';
+import 'package:voicenotesflutter/features/dictation/domain/entities/speech_problem.dart';
 
 /// Whether this phone has a speech service at all, and why not when it does
 /// not.

@@ -10,14 +10,14 @@ import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 import 'package:voicenotesflutter/features/notes/presentation/screens/notes_page.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
-import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
+import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
 import 'package:voicenotesflutter/theme/dark_theme.dart';
 import 'package:voicenotesflutter/theme/light_theme.dart';
 import 'package:voicenotesflutter/features/notes/data/repositories/notes_repository_impl.dart';
 import 'package:voicenotesflutter/features/recordings/data/repositories/recordings_repository_impl.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:voicenotesflutter/features/dictation/data/speech_problem.dart';
+import 'package:voicenotesflutter/features/dictation/domain/entities/speech_problem.dart';
 
 class FakeSpeech extends SpeechService {
   @override

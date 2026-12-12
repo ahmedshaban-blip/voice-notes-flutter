@@ -7,7 +7,7 @@ import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
 import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart';
-import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
+import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
 import 'package:voicenotesflutter/theme/dark_theme.dart';
 import 'package:voicenotesflutter/theme/light_theme.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';

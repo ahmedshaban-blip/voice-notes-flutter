@@ -6,7 +6,7 @@ import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.
 import 'package:voicenotesflutter/features/notes/presentation/screens/notes_page.dart';
 import 'package:voicenotesflutter/features/recordings/data/audio_service.dart';
 import 'package:voicenotesflutter/features/recordings/data/clip_transcriber.dart';
-import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
+import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
 
 /// The app's navigation, in one place.
 ///
