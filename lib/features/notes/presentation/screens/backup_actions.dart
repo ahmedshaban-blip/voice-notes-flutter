@@ -10,7 +10,7 @@ extension _BackupActions on _NotesPageState {
           widget.controller.document,
           recordings: widget.controller.recordings,
           onProgress: report,
-          labels: BackupLabels.of(l10n),
+          labels: backupLabelsFor(l10n),
         ),
       );
       if (!mounted) return;
@@ -42,7 +42,7 @@ extension _BackupActions on _NotesPageState {
         l10n.restoreTitle,
         (report) => _backupService.pickBackup(
           onProgress: report,
-          labels: BackupLabels.of(l10n),
+          labels: backupLabelsFor(l10n),
         ),
       );
       if (!mounted) return;

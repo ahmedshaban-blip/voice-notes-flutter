@@ -1,5 +1,7 @@
 import 'dart:convert';
 import 'dart:io';
+
+import 'package:voicenotesflutter/core/utils/bytes.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_file_dialog/flutter_file_dialog.dart';
 import 'package:path_provider/path_provider.dart';
@@ -8,17 +10,18 @@ import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
 import 'package:voicenotesflutter/features/backup/data/datasources/backup_archive.dart';
 import 'package:voicenotesflutter/features/backup/data/models/backup_decode.dart';
-import 'package:voicenotesflutter/features/backup/data/models/backup_labels.dart';
-import 'package:voicenotesflutter/features/backup/data/models/backup_progress.dart';
-import 'package:voicenotesflutter/features/backup/data/models/backup_pack.dart';
-import 'package:voicenotesflutter/features/backup/data/models/backup_result.dart';
-import 'package:voicenotesflutter/features/backup/data/models/backup_restore.dart';
+import 'package:voicenotesflutter/features/backup/domain/entities/backup_labels.dart';
+import 'package:voicenotesflutter/features/backup/domain/repositories/backup_repository.dart';
+import 'package:voicenotesflutter/features/backup/domain/entities/backup_progress.dart';
+import 'package:voicenotesflutter/features/backup/domain/entities/backup_pack.dart';
+import 'package:voicenotesflutter/features/backup/domain/entities/backup_result.dart';
+import 'package:voicenotesflutter/features/backup/domain/entities/backup_restore.dart';
 
-export 'package:voicenotesflutter/features/backup/data/models/backup_labels.dart';
-export 'package:voicenotesflutter/features/backup/data/models/backup_progress.dart';
-export 'package:voicenotesflutter/features/backup/data/models/backup_pack.dart';
-export 'package:voicenotesflutter/features/backup/data/models/backup_result.dart';
-export 'package:voicenotesflutter/features/backup/data/models/backup_restore.dart';
+export 'package:voicenotesflutter/features/backup/domain/entities/backup_labels.dart';
+export 'package:voicenotesflutter/features/backup/domain/entities/backup_progress.dart';
+export 'package:voicenotesflutter/features/backup/domain/entities/backup_pack.dart';
+export 'package:voicenotesflutter/features/backup/domain/entities/backup_result.dart';
+export 'package:voicenotesflutter/features/backup/domain/entities/backup_restore.dart';
 
 part 'writer.dart';
 part 'reader.dart';
@@ -30,7 +33,7 @@ const int _maxAudioBytes = 1500 * 1024 * 1024;
 /// The words the progress line uses. English by default so the service stands
 /// on its own; the app passes the localized set.
 @immutable
-class BackupService with _Writer, _Reader {
+class BackupService with _Writer, _Reader implements BackupRepository {
   const BackupService({required this.recordings});
   @override
   /// Where the audio lives. The composition root passes the same repository the
@@ -56,6 +59,7 @@ class BackupService with _Writer, _Reader {
   /// Packs the notes and the audio into a ZIP in the app's temp folder and
   /// hands it to the save dialog. Nothing is kept in memory whole: the clips
   /// are copied one at a time.
+  @override
   Future<BackupResult> save(
     NotesDocument document, {
     List<Recording> recordings = const <Recording>[],
@@ -107,6 +111,7 @@ class BackupService with _Writer, _Reader {
   }
   /// Returns null when he cancels. Throws [FormatException] when the file is
   /// not a notes backup.
+  @override
   Future<BackupRestore?> pickBackup({
     void Function(BackupProgress progress)? onProgress,
     BackupLabels labels = const BackupLabels(),

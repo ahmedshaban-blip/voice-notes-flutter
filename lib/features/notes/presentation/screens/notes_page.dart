@@ -7,6 +7,8 @@ import 'package:voicenotesflutter/core/localization/generated/app_localizations.
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_player.dart';
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_recorder.dart';
 import 'package:voicenotesflutter/features/backup/data/datasources/backup_service.dart';
+import 'package:voicenotesflutter/features/backup/domain/repositories/backup_repository.dart';
+import 'package:voicenotesflutter/features/backup/presentation/backup_labels_of.dart';
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_transcription.dart';
 import 'package:voicenotesflutter/features/dictation/data/datasources/speech_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';
@@ -18,9 +20,9 @@ import 'package:voicenotesflutter/features/settings/presentation/widgets/setting
 import 'package:voicenotesflutter/features/notes/presentation/widgets/status_line.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
-import 'package:voicenotesflutter/features/backup/data/models/backup_decode.dart';
 import 'package:voicenotesflutter/features/notes/presentation/screens/app_notice.dart';
 import 'package:voicenotesflutter/theme/tokens/app_type_scale.dart';
+import 'package:voicenotesflutter/core/utils/bytes.dart';
 
 part 'notices.dart';
 part 'backup_actions.dart';
@@ -47,7 +49,7 @@ class NotesPage extends StatefulWidget {
   final ClipRecorder? recorder;
   final ClipPlayer? player;
   final ClipTranscription? transcriber;
-  final BackupService? backupService;
+  final BackupRepository? backupService;
 
   @override
   State<NotesPage> createState() => _NotesPageState();
@@ -63,7 +65,7 @@ class _NotesPageState extends State<NotesPage> {
   late final SpeechService _speech = widget.speechService ?? SpeechService();
 
   /// The backup service, given the repository the notes themselves use.
-  late final BackupService _backupService = widget.backupService ??
+  late final BackupRepository _backupService = widget.backupService ??
       BackupService(recordings: widget.controller.recordingsRepository);
   bool _autoSelected = false;
   AppNotice? _notice;

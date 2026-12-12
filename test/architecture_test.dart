@@ -58,7 +58,11 @@ void main() {
   /// speech contract replaced its data class. The raw count is one of the
   /// costs of a boundary: a contract has to be named to be used. The rule that
   /// must reach zero is the data one below, and it is falling.
-  const crossFeatureCeiling = 62;
+  /// 59 -> 65 across Phase 5: each boundary contract a feature uses adds one
+  /// import of that feature's domain, and the data reads it replaces go away.
+  /// A raw count that rises while the coupling falls is the honest shape of
+  /// this step; the data ceiling below is the one that measures the harm.
+  const crossFeatureCeiling = 65;
 
   test('no new feature imports another feature', () {
     final offenders = <String>[];

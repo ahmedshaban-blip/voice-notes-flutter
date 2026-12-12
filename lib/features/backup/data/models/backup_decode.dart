@@ -16,15 +16,6 @@ bool safeFileName(String name) =>
 String stripByteOrderMark(String raw) =>
     raw.startsWith('\uFEFF') ? raw.substring(1) : raw;
 
-/// Bytes as a person reads them, for the progress line and the messages.
-String describeBytes(int bytes) {
-  if (bytes < 1024) return '$bytes B';
-  if (bytes < 1024 * 1024) return '${(bytes / 1024).round()} KB';
-  if (bytes < 1024 * 1024 * 1024) {
-    return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
-  }
-  return '${(bytes / (1024 * 1024 * 1024)).toStringAsFixed(2)} GB';
-}
 
 /// Reads every backup shape the app has ever written, and the web version's
 /// export:
