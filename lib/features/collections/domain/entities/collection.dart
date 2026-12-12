@@ -16,24 +16,23 @@ class Collection {
   final String name;
   final DateTime created;
 
-  Collection copyWith({String? name}) => Collection(
-        id: id,
-        name: name ?? this.name,
-        created: created,
-      );
+  Collection copyWith({String? name}) =>
+      Collection(id: id, name: name ?? this.name, created: created);
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'name': name,
-        'created': created.millisecondsSinceEpoch,
-      };
+    'id': id,
+    'name': name,
+    'created': created.millisecondsSinceEpoch,
+  };
 
   factory Collection.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];
     final name = (json['name'] ?? '').toString().trim();
     final created = json['created'];
     return Collection(
-      id: rawId is String && rawId.trim().isNotEmpty ? rawId : newCollectionId(),
+      id: rawId is String && rawId.trim().isNotEmpty
+          ? rawId
+          : newCollectionId(),
       name: name.isEmpty ? 'Untitled' : name,
       created: created is num
           ? DateTime.fromMillisecondsSinceEpoch(created.toInt())
@@ -71,7 +70,7 @@ class CollectionView {
   const CollectionView.all() : this._(CollectionScope.all, null);
   const CollectionView.unfiled() : this._(CollectionScope.unfiled, null);
   const CollectionView.collection(String id)
-      : this._(CollectionScope.collection, id);
+    : this._(CollectionScope.collection, id);
 
   final CollectionScope scope;
   final String? collectionId;

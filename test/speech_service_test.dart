@@ -70,10 +70,10 @@ class _ScriptedEngine extends SpeechToText {
 }
 
 Future<bool> listen(SpeechService speech) => speech.startListening(
-      localeId: 'ar-EG',
-      onResult: (SpeechRecognitionResult result) {},
-      onProblem: (SpeechProblem problem) {},
-    );
+  localeId: 'ar-EG',
+  onResult: (SpeechRecognitionResult result) {},
+  onProblem: (SpeechProblem problem) {},
+);
 
 void main() {
   group('one session at a time', () {
@@ -112,20 +112,22 @@ void main() {
       expect(engine.calls, <String>['listen', 'stop', 'listen']);
     });
 
-    test('a session the plugin never closes is ended, not waited on for ever',
-        () async {
-      final engine = _ScriptedEngine();
-      final speech = SpeechService(engine: engine);
+    test(
+      'a session the plugin never closes is ended, not waited on for ever',
+      () async {
+        final engine = _ScriptedEngine();
+        final speech = SpeechService(engine: engine);
 
-      expect(await listen(speech), isTrue);
-      // The plugin opens the session and then says nothing about it ending,
-      // which is the state a stale recogniser leaves behind.
-      final started = await listen(speech);
+        expect(await listen(speech), isTrue);
+        // The plugin opens the session and then says nothing about it ending,
+        // which is the state a stale recogniser leaves behind.
+        final started = await listen(speech);
 
-      expect(started, isTrue);
-      expect(engine.calls, contains('cancel'));
-      expect(engine.listens, 2);
-    });
+        expect(started, isTrue);
+        expect(engine.calls, contains('cancel'));
+        expect(engine.listens, 2);
+      },
+    );
   });
 
   group('what the recogniser actually said', () {
@@ -143,7 +145,10 @@ void main() {
 
       // The Android plugin spells this one `error_audio_error`; the old
       // `error_audio` case never matched anything.
-      expect(speech.mapError('error_audio_error').kind, SpeechProblemKind.audio);
+      expect(
+        speech.mapError('error_audio_error').kind,
+        SpeechProblemKind.audio,
+      );
       expect(
         speech.mapError('error_audio_error').message,
         contains('could not record audio'),
@@ -155,7 +160,10 @@ void main() {
       final speech = SpeechService(engine: _ScriptedEngine());
 
       expect(speech.mapError('error_busy').kind, SpeechProblemKind.busy);
-      expect(speech.mapError('error_permission').kind, SpeechProblemKind.permission);
+      expect(
+        speech.mapError('error_permission').kind,
+        SpeechProblemKind.permission,
+      );
       expect(speech.mapError('error_no_match').isSilence, isTrue);
       // `error_unknown (12)` carries the Android code, which is worth showing.
       expect(speech.mapError('error_unknown (12)').message, contains('12'));

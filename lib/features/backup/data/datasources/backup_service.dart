@@ -41,6 +41,7 @@ class BackupService with _Writer, _Reader implements BackupRepository {
   final RecordingsRepository recordings;
   static const String manifestName = _manifestName;
   static const String audioFolder = _audioFolder;
+
   /// One ZIP cannot describe more than 4 GB, and the phone has to have the
   /// room to hold the packed copy before it is handed to the picker.
   static const int maxAudioBytes = _maxAudioBytes;
@@ -56,6 +57,7 @@ class BackupService with _Writer, _Reader implements BackupRepository {
   ];
   @override
   RecordingsRepository get _audio => recordings;
+
   /// Packs the notes and the audio into a ZIP in the app's temp folder and
   /// hands it to the save dialog. Nothing is kept in memory whole: the clips
   /// are copied one at a time.
@@ -109,6 +111,7 @@ class BackupService with _Writer, _Reader implements BackupRepository {
       bytes: pack.bytes,
     );
   }
+
   /// Returns null when he cancels. Throws [FormatException] when the file is
   /// not a notes backup.
   @override

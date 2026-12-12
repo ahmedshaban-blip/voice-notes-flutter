@@ -38,14 +38,16 @@ mixin _NotesActions on Cubit<NotesState>, _Selectors, _RecordingsActions {
         !collections.any((c) => c.id == view.collectionId)) {
       view = const CollectionView.all();
     }
-    emit(NotesReady(
-      notes: notes,
-      collections: collections,
-      recordings: kept,
-      view: view,
-      query: state.query,
-      settings: document.settings,
-    ));
+    emit(
+      NotesReady(
+        notes: notes,
+        collections: collections,
+        recordings: kept,
+        view: view,
+        query: state.query,
+        settings: document.settings,
+      ),
+    );
   }
 
   void select(String? id) {
@@ -64,10 +66,12 @@ mixin _NotesActions on Cubit<NotesState>, _Selectors, _RecordingsActions {
     if (state.view == view) return;
     final selected = selectedNote;
     final keepSelection = selected != null && _inView(selected, view);
-    emit(state.copyWith(
-      view: view,
-      selectedId: keepSelection ? state.selectedId : null,
-    ));
+    emit(
+      state.copyWith(
+        view: view,
+        selectedId: keepSelection ? state.selectedId : null,
+      ),
+    );
   }
 
   /// Creates a note in the open collection. In All notes and in the notes with
@@ -83,11 +87,13 @@ mixin _NotesActions on Cubit<NotesState>, _Selectors, _RecordingsActions {
       created: now,
       updated: now,
     );
-    emit(state.copyWith(
-      notes: <Note>[note, ...state.notes],
-      selectedId: note.id,
-      query: '',
-    ));
+    emit(
+      state.copyWith(
+        notes: <Note>[note, ...state.notes],
+        selectedId: note.id,
+        query: '',
+      ),
+    );
     _scheduleSave(immediately: true);
     return note;
   }
@@ -122,15 +128,20 @@ mixin _NotesActions on Cubit<NotesState>, _Selectors, _RecordingsActions {
 
   void deleteNote(String id) {
     final notes = state.notes.where((n) => n.id != id).toList(growable: false);
-    final mine =
-        state.recordings.where((r) => r.noteId == id).toList(growable: false);
-    emit(state.copyWith(
-      notes: notes,
-      selectedId: state.selectedId == id ? null : state.selectedId,
-      recordings: mine.isEmpty
-          ? null
-          : state.recordings.where((r) => r.noteId != id).toList(growable: false),
-    ));
+    final mine = state.recordings
+        .where((r) => r.noteId == id)
+        .toList(growable: false);
+    emit(
+      state.copyWith(
+        notes: notes,
+        selectedId: state.selectedId == id ? null : state.selectedId,
+        recordings: mine.isEmpty
+            ? null
+            : state.recordings
+                  .where((r) => r.noteId != id)
+                  .toList(growable: false),
+      ),
+    );
     if (mine.isNotEmpty) unawaited(_dropRecordingFiles(mine));
     _scheduleSave(immediately: true);
   }

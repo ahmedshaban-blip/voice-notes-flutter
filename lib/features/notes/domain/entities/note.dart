@@ -33,7 +33,9 @@ class Note {
     if (trimmed.isNotEmpty) return trimmed;
     final firstLine = body.trim().split('\n').first.trim();
     if (firstLine.isEmpty) return 'Untitled';
-    return firstLine.length > 60 ? '${firstLine.substring(0, 60).trimRight()}…' : firstLine;
+    return firstLine.length > 60
+        ? '${firstLine.substring(0, 60).trimRight()}…'
+        : firstLine;
   }
 
   /// One-line preview for the list.
@@ -66,16 +68,16 @@ class Note {
   /// Kept compatible with the JSON the web version exports: `pin` is 0/1 and
   /// timestamps are epoch milliseconds.
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'title': title,
-        'body': body,
-        'pin': pinned ? 1 : 0,
-        'created': created.millisecondsSinceEpoch,
-        'updated': updated.millisecondsSinceEpoch,
-        // Only written when there is one, so older builds and the web version
-        // read the same file without seeing a field they do not know.
-        if (collectionId != null) 'collectionId': collectionId,
-      };
+    'id': id,
+    'title': title,
+    'body': body,
+    'pin': pinned ? 1 : 0,
+    'created': created.millisecondsSinceEpoch,
+    'updated': updated.millisecondsSinceEpoch,
+    // Only written when there is one, so older builds and the web version
+    // read the same file without seeing a field they do not know.
+    if (collectionId != null) 'collectionId': collectionId,
+  };
 
   factory Note.fromJson(Map<String, dynamic> json) {
     final rawId = json['id'];

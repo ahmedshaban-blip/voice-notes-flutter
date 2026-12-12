@@ -30,7 +30,8 @@ extension _EditorSpeechCallbacks on _NoteEditorState {
   void _writeSegment(String words) {
     final spoken = words.trim();
     if (spoken.isEmpty) return;
-    final same = _segStart != null &&
+    final same =
+        _segStart != null &&
         _segText.isNotEmpty &&
         isSameSegment(spoken, _segWords);
     final write = writeSegment(
@@ -134,7 +135,10 @@ extension _EditorSpeechCallbacks on _NoteEditorState {
   String _wordLabel() {
     final trimmed = _body.text.trim();
     if (trimmed.isEmpty) return '';
-    final count = trimmed.split(RegExp(r'\s+')).where((w) => w.isNotEmpty).length;
+    final count = trimmed
+        .split(RegExp(r'\s+'))
+        .where((w) => w.isNotEmpty)
+        .length;
     return count == 0 ? '' : _l10n.wordCount(count);
   }
 }

@@ -38,35 +38,39 @@ void main() {
     RecordingsIndex index = const RecordingsIndex(),
     NotesRepository? store,
     MemoryRecordingsRepository? recordings,
-  }) =>
-      NotesCubit(
-        store: store ?? MemoryNotesRepository(document),
-        recordingsRepository: recordings ?? MemoryRecordingsRepository(index),
-      );
+  }) => NotesCubit(
+    store: store ?? MemoryNotesRepository(document),
+    recordingsRepository: recordings ?? MemoryRecordingsRepository(index),
+  );
 
   group('what the list shows', () {
     test('pinned notes first, then the most recently edited', () async {
       final controller = build(
-        document: NotesDocument(notes: <Note>[
-          note('a', title: 'a', hour: 8),
-          note('b', title: 'b', pinned: true, hour: 9),
-          note('c', title: 'c', hour: 12),
-        ]),
+        document: NotesDocument(
+          notes: <Note>[
+            note('a', title: 'a', hour: 8),
+            note('b', title: 'b', pinned: true, hour: 9),
+            note('c', title: 'c', hour: 12),
+          ],
+        ),
       );
       await controller.load();
-      expect(
-        controller.visibleNotes.map((Note n) => n.id).toList(),
-        <String>['b', 'c', 'a'],
-      );
+      expect(controller.visibleNotes.map((Note n) => n.id).toList(), <String>[
+        'b',
+        'c',
+        'a',
+      ]);
       controller.close();
     });
 
     test('the search folds the Arabic letter variants', () async {
       final controller = build(
-        document: NotesDocument(notes: <Note>[
-          note('a', title: 'أحمد في الشغل'),
-          note('b', title: 'قهوة'),
-        ]),
+        document: NotesDocument(
+          notes: <Note>[
+            note('a', title: 'أحمد في الشغل'),
+            note('b', title: 'قهوة'),
+          ],
+        ),
       );
       await controller.load();
       controller.setQuery('احمد');
@@ -106,7 +110,10 @@ void main() {
     test('opening another view lets go of a note that is not in it', () async {
       final controller = build(
         document: NotesDocument(
-          notes: <Note>[note('a', collectionId: 'c1'), note('b')],
+          notes: <Note>[
+            note('a', collectionId: 'c1'),
+            note('b'),
+          ],
           collections: <Collection>[
             Collection(id: 'c1', name: 'x', created: DateTime(2026)),
           ],
@@ -237,17 +244,19 @@ void main() {
         ),
       );
       await controller.load();
-      final added = controller.importDocument(NotesDocument(
-        notes: <Note>[
-          note('a'),
-          note('b', collectionId: 'c1'),
-          note('c', collectionId: 'gone'),
-        ],
-        collections: <Collection>[
-          Collection(id: 'c1', name: 'x', created: DateTime(2026)),
-          Collection(id: 'c9', name: 'new', created: DateTime(2026)),
-        ],
-      ));
+      final added = controller.importDocument(
+        NotesDocument(
+          notes: <Note>[
+            note('a'),
+            note('b', collectionId: 'c1'),
+            note('c', collectionId: 'gone'),
+          ],
+          collections: <Collection>[
+            Collection(id: 'c1', name: 'x', created: DateTime(2026)),
+            Collection(id: 'c9', name: 'new', created: DateTime(2026)),
+          ],
+        ),
+      );
       expect(added, 2);
       expect(controller.notes.length, 3);
       expect(controller.collections.length, 2);
@@ -275,9 +284,27 @@ void main() {
       );
       await controller.load();
       final added = await controller.importRecordings(<Recording>[
-        Recording(id: 'r1', noteId: 'a', fileName: '1.m4a', durationMs: 1, created: DateTime(2026)),
-        Recording(id: 'r2', noteId: 'gone', fileName: '2.m4a', durationMs: 1, created: DateTime(2026)),
-        Recording(id: 'r1', noteId: 'a', fileName: '3.m4a', durationMs: 1, created: DateTime(2026)),
+        Recording(
+          id: 'r1',
+          noteId: 'a',
+          fileName: '1.m4a',
+          durationMs: 1,
+          created: DateTime(2026),
+        ),
+        Recording(
+          id: 'r2',
+          noteId: 'gone',
+          fileName: '2.m4a',
+          durationMs: 1,
+          created: DateTime(2026),
+        ),
+        Recording(
+          id: 'r1',
+          noteId: 'a',
+          fileName: '3.m4a',
+          durationMs: 1,
+          created: DateTime(2026),
+        ),
       ]);
       expect(added, 1);
       expect(controller.recordings.single.id, 'r1');
@@ -286,41 +313,89 @@ void main() {
   });
 
   group('recordings', () {
-    test('loading drops the clips whose note is gone and deletes their files', () async {
-      final recordings = MemoryRecordingsRepository(RecordingsIndex(recordings: <Recording>[
-        Recording(id: 'r1', noteId: 'a', fileName: '1.m4a', durationMs: 1, created: DateTime(2026)),
-        Recording(id: 'r2', noteId: 'gone', fileName: '2.m4a', durationMs: 1, created: DateTime(2026)),
-      ]));
-      recordings.files.addAll(<String>['1.m4a', '2.m4a']);
-      final controller = build(
-        document: NotesDocument(notes: <Note>[note('a')]),
-        recordings: recordings,
-      );
-      await controller.load();
-      expect(controller.recordings.map((Recording r) => r.id), <String>['r1']);
-      expect(recordings.files, <String>['1.m4a']);
-      controller.close();
-    });
+    test(
+      'loading drops the clips whose note is gone and deletes their files',
+      () async {
+        final recordings = MemoryRecordingsRepository(
+          RecordingsIndex(
+            recordings: <Recording>[
+              Recording(
+                id: 'r1',
+                noteId: 'a',
+                fileName: '1.m4a',
+                durationMs: 1,
+                created: DateTime(2026),
+              ),
+              Recording(
+                id: 'r2',
+                noteId: 'gone',
+                fileName: '2.m4a',
+                durationMs: 1,
+                created: DateTime(2026),
+              ),
+            ],
+          ),
+        );
+        recordings.files.addAll(<String>['1.m4a', '2.m4a']);
+        final controller = build(
+          document: NotesDocument(notes: <Note>[note('a')]),
+          recordings: recordings,
+        );
+        await controller.load();
+        expect(controller.recordings.map((Recording r) => r.id), <String>[
+          'r1',
+        ]);
+        expect(recordings.files, <String>['1.m4a']);
+        controller.close();
+      },
+    );
 
     test('a note keeps its clips newest first', () async {
       final controller = build(
         document: NotesDocument(notes: <Note>[note('a')]),
-        index: RecordingsIndex(recordings: <Recording>[
-          Recording(id: 'old', noteId: 'a', fileName: '1.m4a', durationMs: 1, created: DateTime(2026, 1, 1)),
-          Recording(id: 'new', noteId: 'a', fileName: '2.m4a', durationMs: 1, created: DateTime(2026, 2, 1)),
-        ]),
+        index: RecordingsIndex(
+          recordings: <Recording>[
+            Recording(
+              id: 'old',
+              noteId: 'a',
+              fileName: '1.m4a',
+              durationMs: 1,
+              created: DateTime(2026, 1, 1),
+            ),
+            Recording(
+              id: 'new',
+              noteId: 'a',
+              fileName: '2.m4a',
+              durationMs: 1,
+              created: DateTime(2026, 2, 1),
+            ),
+          ],
+        ),
       );
       await controller.load();
-      expect(controller.recordingsFor('a').map((Recording r) => r.id), <String>['new', 'old']);
+      expect(controller.recordingsFor('a').map((Recording r) => r.id), <String>[
+        'new',
+        'old',
+      ]);
       expect(controller.latestRecordingFor('a')?.id, 'new');
       expect(controller.latestRecordingFor('other'), isNull);
       controller.close();
     });
 
     test('deleting a note takes its audio with it', () async {
-      final recordings = MemoryRecordingsRepository(RecordingsIndex(recordings: <Recording>[
-        Recording(id: 'r1', noteId: 'a', fileName: '1.m4a', durationMs: 1, created: DateTime(2026)),
-      ]));
+      final recordings = MemoryRecordingsRepository(
+        RecordingsIndex(
+          recordings: <Recording>[
+            Recording(
+              id: 'r1',
+              noteId: 'a',
+              fileName: '1.m4a',
+              durationMs: 1,
+              created: DateTime(2026),
+            ),
+          ],
+        ),
+      );
       recordings.files.add('1.m4a');
       final controller = build(
         document: NotesDocument(notes: <Note>[note('a')]),
@@ -346,7 +421,13 @@ void main() {
       await controller.load();
       final before = recordings.saveCount;
       await controller.addRecording(
-        Recording(id: 'r1', noteId: 'a', fileName: '1.m4a', durationMs: 1, created: DateTime(2026)),
+        Recording(
+          id: 'r1',
+          noteId: 'a',
+          fileName: '1.m4a',
+          durationMs: 1,
+          created: DateTime(2026),
+        ),
       );
       expect(recordings.saveCount, before + 1);
       await controller.removeRecording('r1');
@@ -409,17 +490,18 @@ void main() {
     });
   });
 
-  test('a view pointing at a collection that is gone falls back to all', () async {
-    final controller = build(
-      document: NotesDocument(
-        notes: <Note>[note('a', collectionId: 'c1')],
-      ),
-    );
-    await controller.load();
-    expect(controller.view.isAll, isTrue);
-    expect(controller.isReady, isTrue);
-    controller.close();
-  });
+  test(
+    'a view pointing at a collection that is gone falls back to all',
+    () async {
+      final controller = build(
+        document: NotesDocument(notes: <Note>[note('a', collectionId: 'c1')]),
+      );
+      await controller.load();
+      expect(controller.view.isAll, isTrue);
+      expect(controller.isReady, isTrue);
+      controller.close();
+    },
+  );
 }
 
 /// A store that writes once and then refuses, the way a full disk would.

@@ -7,7 +7,7 @@ import 'package:voicenotesflutter/features/backup/domain/entities/backup_labels.
 /// with it; the translation stays in the presentation layer, because the
 /// domain may not read the generated localizations.
 BackupLabels backupLabelsFor(AppLocalizations l10n) => BackupLabels(
-      checking: l10n.backupChecking,
-      packing: l10n.backupPacking,
-      unpacking: l10n.backupUnpacking,
-    );
+  checking: l10n.backupChecking,
+  packing: l10n.backupPacking,
+  unpacking: l10n.backupUnpacking,
+);

@@ -3,6 +3,7 @@ part of 'notes_cubit.dart';
 mixin _ImportActions on Cubit<NotesState>, _Selectors {
   NotesDocument get document;
   void _scheduleSave({bool immediately = false});
+
   /// Merges notes from a backup file. Notes whose id is already present are
   /// skipped, matching how the web version restores. Returns how many landed.
   int importNotes(Iterable<Note> incoming) =>
@@ -35,12 +36,16 @@ mixin _ImportActions on Cubit<NotesState>, _Selectors {
 
     if (addedCollections.isEmpty && addedNotes.isEmpty) return 0;
 
-    emit(state.copyWith(
-      collections: addedCollections.isEmpty
-          ? null
-          : <Collection>[...state.collections, ...addedCollections],
-      notes: addedNotes.isEmpty ? null : <Note>[...addedNotes, ...state.notes],
-    ));
+    emit(
+      state.copyWith(
+        collections: addedCollections.isEmpty
+            ? null
+            : <Collection>[...state.collections, ...addedCollections],
+        notes: addedNotes.isEmpty
+            ? null
+            : <Note>[...addedNotes, ...state.notes],
+      ),
+    );
     _scheduleSave(immediately: true);
     return addedNotes.length;
   }

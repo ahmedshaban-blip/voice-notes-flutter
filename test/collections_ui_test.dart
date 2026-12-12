@@ -24,8 +24,7 @@ class _FakeSpeech extends SpeechService {
     required void Function(SpeechProblem problem) onProblem,
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
-  }) async =>
-      false;
+  }) async => false;
 
   @override
   Future<void> stop() async {}
@@ -35,13 +34,13 @@ class _FakeSpeech extends SpeechService {
 }
 
 Note _note(String id, String title, {String? collectionId}) => Note(
-      id: id,
-      title: title,
-      body: '',
-      collectionId: collectionId,
-      created: DateTime(2026, 12, 1, 10),
-      updated: DateTime(2026, 12, 6, 18, 20),
-    );
+  id: id,
+  title: title,
+  body: '',
+  collectionId: collectionId,
+  created: DateTime(2026, 12, 1, 10),
+  updated: DateTime(2026, 12, 6, 18, 20),
+);
 
 /// The chips scroll sideways on a phone, so bring one into view before tapping.
 Future<void> _tapChip(WidgetTester tester, String key) async {
@@ -63,12 +62,20 @@ Future<NotesCubit> _pump(WidgetTester tester, NotesCubit controller) async {
 void main() {
   setUp(() {
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
-    binding.platformDispatcher.implicitView!.physicalSize = const Size(1080, 2340);
+    binding.platformDispatcher.implicitView!.physicalSize = const Size(
+      1080,
+      2340,
+    );
     binding.platformDispatcher.implicitView!.devicePixelRatio = 2.625;
   });
 
-  testWidgets('the bar starts with All notes and creates a collection', (tester) async {
-    final controller = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
+  testWidgets('the bar starts with All notes and creates a collection', (
+    tester,
+  ) async {
+    final controller = NotesCubit(
+      store: MemoryNotesRepository(),
+      recordingsRepository: MemoryRecordingsRepository(),
+    );
     await controller.load();
     controller.importNotes(<Note>[_note('n1', 'Loose note')]);
     await _pump(tester, controller);
@@ -87,14 +94,20 @@ void main() {
     expect(controller.collections.single.name, 'Work');
     // The new collection opens, and it is empty.
     expect(controller.view.scope, CollectionScope.collection);
-    expect(find.text('Nothing in this collection yet. A new note lands here.'),
-        findsOneWidget);
+    expect(
+      find.text('Nothing in this collection yet. A new note lands here.'),
+      findsOneWidget,
+    );
     controller.close();
   });
 
-  testWidgets('tapping a chip filters the list and the bucket holds the rest',
-      (tester) async {
-    final controller = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
+  testWidgets('tapping a chip filters the list and the bucket holds the rest', (
+    tester,
+  ) async {
+    final controller = NotesCubit(
+      store: MemoryNotesRepository(),
+      recordingsRepository: MemoryRecordingsRepository(),
+    );
     await controller.load();
     final work = controller.createCollection('Work');
     controller.importNotes(<Note>[
@@ -124,8 +137,13 @@ void main() {
     controller.close();
   });
 
-  testWidgets('a note is moved into a collection from the editor', (tester) async {
-    final controller = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
+  testWidgets('a note is moved into a collection from the editor', (
+    tester,
+  ) async {
+    final controller = NotesCubit(
+      store: MemoryNotesRepository(),
+      recordingsRepository: MemoryRecordingsRepository(),
+    );
     await controller.load();
     final work = controller.createCollection('Work');
     controller.importNotes(<Note>[_note('n1', 'Loose note')]);
@@ -144,10 +162,15 @@ void main() {
   });
 
   testWidgets('deleting a collection keeps its notes', (tester) async {
-    final controller = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
+    final controller = NotesCubit(
+      store: MemoryNotesRepository(),
+      recordingsRepository: MemoryRecordingsRepository(),
+    );
     await controller.load();
     final work = controller.createCollection('Work');
-    controller.importNotes(<Note>[_note('n1', 'Inside note', collectionId: work.id)]);
+    controller.importNotes(<Note>[
+      _note('n1', 'Inside note', collectionId: work.id),
+    ]);
     await _pump(tester, controller);
 
     await _tapChip(tester, 'view-${work.id}');

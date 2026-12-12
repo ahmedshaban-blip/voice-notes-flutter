@@ -54,21 +54,20 @@ class ListHeader extends StatelessWidget {
       required IconData icon,
       required String tooltip,
       required VoidCallback onPressed,
-    }) =>
-        Padding(
-          padding: const EdgeInsetsDirectional.only(start: Space.s8),
-          child: AppIconButton(
-            key: id,
-            icon: icon,
-            tooltip: tooltip,
-            onPressed: onPressed,
-            side: 40,
-            size: 19,
-            color: colors.heroFrom,
-            background: colors.onHero,
-            radius: 12,
-          ),
-        );
+    }) => Padding(
+      padding: const EdgeInsetsDirectional.only(start: Space.s8),
+      child: AppIconButton(
+        key: id,
+        icon: icon,
+        tooltip: tooltip,
+        onPressed: onPressed,
+        side: 40,
+        size: 19,
+        color: colors.heroFrom,
+        background: colors.onHero,
+        radius: 12,
+      ),
+    );
 
     return Padding(
       padding: const EdgeInsetsDirectional.fromSTEB(

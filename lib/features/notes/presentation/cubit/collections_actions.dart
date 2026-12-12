@@ -10,9 +10,11 @@ mixin _CollectionsActions on Cubit<NotesState>, _Selectors {
       name: trimmed.isEmpty ? 'Untitled' : trimmed,
       created: now,
     );
-    emit(state.copyWith(
-      collections: <Collection>[...state.collections, collection],
-    ));
+    emit(
+      state.copyWith(
+        collections: <Collection>[...state.collections, collection],
+      ),
+    );
     _scheduleSave(immediately: true);
     return collection;
   }
@@ -33,11 +35,15 @@ mixin _CollectionsActions on Cubit<NotesState>, _Selectors {
   /// reference and show up under "No collection".
   void deleteCollection(String id) {
     if (collectionById(id) == null) return;
-    final collections =
-        state.collections.where((c) => c.id != id).toList(growable: false);
+    final collections = state.collections
+        .where((c) => c.id != id)
+        .toList(growable: false);
     final notes = state.notes
-        .map((note) =>
-            note.collectionId == id ? note.copyWith(collectionId: null) : note)
+        .map(
+          (note) => note.collectionId == id
+              ? note.copyWith(collectionId: null)
+              : note,
+        )
         .toList(growable: false);
     final view = state.view.collectionId == id
         ? const CollectionView.all()

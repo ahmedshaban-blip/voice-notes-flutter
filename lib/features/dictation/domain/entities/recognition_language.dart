@@ -16,8 +16,6 @@ class RecognitionLanguage {
     RecognitionLanguage('en-GB', 'EN-GB'),
   ];
 
-  static RecognitionLanguage byId(String id) => all.firstWhere(
-        (language) => language.id == id,
-        orElse: () => all.first,
-      );
+  static RecognitionLanguage byId(String id) =>
+      all.firstWhere((language) => language.id == id, orElse: () => all.first);
 }

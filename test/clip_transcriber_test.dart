@@ -37,10 +37,9 @@ class _ScriptedSpeech extends SpeechService {
     onLevel?.call(0.7);
     if (words.isNotEmpty) {
       onResult(
-        SpeechRecognitionResult(
-          <SpeechRecognitionWords>[SpeechRecognitionWords(words, null, 0.9)],
-          ResultType.finalResult.value,
-        ),
+        SpeechRecognitionResult(<SpeechRecognitionWords>[
+          SpeechRecognitionWords(words, null, 0.9),
+        ], ResultType.finalResult.value),
       );
     }
     onStatus?.call('done');
@@ -59,7 +58,10 @@ class _ScriptedSpeech extends SpeechService {
 }
 
 class _ScriptedPlayer extends AudioPlayerService {
-  _ScriptedPlayer({this.loadResult = const PlaybackResult.ready(), this.length = const Duration(seconds: 3)});
+  _ScriptedPlayer({
+    this.loadResult = const PlaybackResult.ready(),
+    this.length = const Duration(seconds: 3),
+  });
 
   final PlaybackResult loadResult;
   final Duration length;
@@ -92,7 +94,14 @@ class _ScriptedPlayer extends AudioPlayerService {
 }
 
 class _ScriptedSpeaker extends SpeakerAudio {
-  _ScriptedSpeaker({this.prep = const SpeakerPrep(volume: 7, maxVolume: 7, raised: true, external: <String>[])});
+  _ScriptedSpeaker({
+    this.prep = const SpeakerPrep(
+      volume: 7,
+      maxVolume: 7,
+      raised: true,
+      external: <String>[],
+    ),
+  });
 
   final SpeakerPrep prep;
   int restores = 0;
@@ -110,12 +119,11 @@ ClipTranscriber build({
   SpeechService? speech,
   AudioPlayerService? player,
   SpeakerAudio? speaker,
-}) =>
-    ClipTranscriber(
-      speech: speech ?? _ScriptedSpeech(),
-      player: player ?? _ScriptedPlayer(),
-      speaker: speaker ?? _ScriptedSpeaker(),
-    );
+}) => ClipTranscriber(
+  speech: speech ?? _ScriptedSpeech(),
+  player: player ?? _ScriptedPlayer(),
+  speaker: speaker ?? _ScriptedSpeaker(),
+);
 
 void main() {
   test('a phone with a recogniser can transcribe', () async {
@@ -123,7 +131,8 @@ void main() {
   });
 
   test('a phone without one says why', () async {
-    final support = await build(speech: _ScriptedSpeech(ready: false)).support();
+    final support = await build(speech: _ScriptedSpeech(ready: false))
+        .support();
     expect(support.available, isFalse);
     expect(support.reason, 'noRecognizer');
     expect(support.message, contains('no speech recogniser'));
@@ -170,7 +179,9 @@ void main() {
 
   test('a clip that will not open says so', () async {
     final player = _ScriptedPlayer(
-      loadResult: const PlaybackResult.failed('The audio file is missing from this phone.'),
+      loadResult: const PlaybackResult.failed(
+        'The audio file is missing from this phone.',
+      ),
     );
     final result = await build(player: player).transcribe(
       path: '/tmp/clip.m4a',
@@ -195,17 +206,21 @@ void main() {
     expect(result.played, const Duration(seconds: 3));
   });
 
-  test('a clip that did not play at all is told apart from one not heard', () async {
-    final player = _ScriptedPlayer(length: Duration.zero)..completed = false;
-    final result = await build(speech: _ScriptedSpeech(), player: player).transcribe(
-      path: '/tmp/clip.m4a',
-      expected: Duration.zero,
-      localeId: 'ar-EG',
-      onWords: (String words) {},
-    );
-    expect(result.ok, isFalse);
-    expect(result.error, contains('did not play'));
-  });
+  test(
+    'a clip that did not play at all is told apart from one not heard',
+    () async {
+      final player = _ScriptedPlayer(length: Duration.zero)..completed = false;
+      final result = await build(speech: _ScriptedSpeech(), player: player)
+          .transcribe(
+            path: '/tmp/clip.m4a',
+            expected: Duration.zero,
+            localeId: 'ar-EG',
+            onWords: (String words) {},
+          );
+      expect(result.ok, isFalse);
+      expect(result.error, contains('did not play'));
+    },
+  );
 
   test('cancelling stops the sound, the microphone and the volume', () async {
     final speech = _ScriptedSpeech();

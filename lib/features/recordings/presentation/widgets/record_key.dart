@@ -47,11 +47,7 @@ class RecordKey extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: <Widget>[
                 if (recording)
-                  Container(
-                    width: 9,
-                    height: 9,
-                    color: colors.onSignal,
-                  )
+                  Container(width: 9, height: 9, color: colors.onSignal)
                 else
                   Container(
                     width: 5,
@@ -74,9 +70,8 @@ class RecordKey extends StatelessWidget {
                   const SizedBox(width: Space.s8),
                   Readout(
                     clock(elapsed),
-                    style: AppText.readout(context).copyWith(
-                      color: colors.onSignal,
-                    ),
+                    style: AppText.readout(context)
+                        .copyWith(color: colors.onSignal),
                   ),
                 ],
               ],

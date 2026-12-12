@@ -25,11 +25,16 @@ part 'settings_actions.dart';
 ///
 /// Everything it knows lives in one [NotesState]: a rebuild never sees half of
 /// a change.
-class NotesCubit extends Cubit<NotesState> with _Selectors, _CollectionsActions, _RecordingsActions, _NotesActions, _ImportActions, _SettingsActions {
-  NotesCubit({
-    required this.store,
-    required this.recordingsRepository,
-  }) : super(const NotesLoading());
+class NotesCubit extends Cubit<NotesState>
+    with
+        _Selectors,
+        _CollectionsActions,
+        _RecordingsActions,
+        _NotesActions,
+        _ImportActions,
+        _SettingsActions {
+  NotesCubit({required this.store, required this.recordingsRepository})
+    : super(const NotesLoading());
 
   @override
   final NotesRepository store;
@@ -71,18 +76,15 @@ class NotesCubit extends Cubit<NotesState> with _Selectors, _CollectionsActions,
 
   /// The notes the list shows: the open collection first, then the search
   /// query, pinned first and most recently edited after that.
-  List<Note> get visibleNotes => _visibleNotes(
-        notes: state.notes,
-        view: state.view,
-        query: state.query,
-      );
+  List<Note> get visibleNotes =>
+      _visibleNotes(notes: state.notes, view: state.view, query: state.query);
 
   @override
   NotesDocument get document => NotesDocument(
-        notes: state.notes,
-        collections: state.collections,
-        settings: state.settings,
-      );
+    notes: state.notes,
+    collections: state.collections,
+    settings: state.settings,
+  );
 
   /// Writes immediately; used before the app goes to the background and by
   /// the backup flow.
@@ -90,8 +92,9 @@ class NotesCubit extends Cubit<NotesState> with _Selectors, _CollectionsActions,
     _saveTimer?.cancel();
     _saveTimer = null;
     await _persist();
-    await recordingsRepository
-        .save(RecordingsIndex(recordings: state.recordings));
+    await recordingsRepository.save(
+      RecordingsIndex(recordings: state.recordings),
+    );
   }
 
   @override
@@ -108,18 +111,22 @@ class NotesCubit extends Cubit<NotesState> with _Selectors, _CollectionsActions,
     try {
       await store.save(document);
       if (!_disposed) {
-        emit(state.copyWith(
-          status: NotesStatus.ready,
-          lastSavedAt: DateTime.now(),
-          saveError: null,
-        ));
+        emit(
+          state.copyWith(
+            status: NotesStatus.ready,
+            lastSavedAt: DateTime.now(),
+            saveError: null,
+          ),
+        );
       }
     } catch (error) {
       if (!_disposed) {
-        emit(state.copyWith(
-          status: NotesStatus.error,
-          saveError: 'Could not save: $error',
-        ));
+        emit(
+          state.copyWith(
+            status: NotesStatus.error,
+            saveError: 'Could not save: $error',
+          ),
+        );
       }
     }
   }

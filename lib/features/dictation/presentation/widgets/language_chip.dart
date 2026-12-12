@@ -42,17 +42,12 @@ class LanguageChip extends StatelessWidget {
                     textDirection: TextDirection.ltr,
                     child: Text(
                       language.short,
-                      style: AppText.readout(context).copyWith(
-                        color: colors.ink2,
-                      ),
+                      style: AppText.readout(context)
+                          .copyWith(color: colors.ink2),
                     ),
                   ),
                   const SizedBox(width: Space.s4),
-                  Icon(
-                    Icons.expand_more_rounded,
-                    size: 15,
-                    color: colors.ink3,
-                  ),
+                  Icon(Icons.expand_more_rounded, size: 15, color: colors.ink3),
                 ],
               ),
             ),

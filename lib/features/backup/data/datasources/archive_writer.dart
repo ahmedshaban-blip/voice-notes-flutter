@@ -48,7 +48,9 @@ class BackupArchiveWriter {
   }
 
   Future<void> _add(String name, int size, Stream<List<int>> data) async {
-    if (_closed) throw const BackupArchiveException('This backup is already closed.');
+    if (_closed) {
+      throw const BackupArchiveException('This backup is already closed.');
+    }
     if (name.isEmpty) {
       throw ArgumentError.value(name, 'name', 'An archive entry needs a name');
     }
@@ -80,7 +82,9 @@ class BackupArchiveWriter {
       _offset += chunk.length;
     }
     if (written != size) {
-      throw BackupArchiveException('$name changed while the backup was being written.');
+      throw BackupArchiveException(
+        '$name changed while the backup was being written.',
+      );
     }
     // The checksum and the sizes are only known once the bytes are on disk, so
     // they go into the header that is already written, and the position goes
@@ -104,7 +108,9 @@ class BackupArchiveWriter {
       await _write(_centralHeader(entry, utf8.encode(entry.name)));
     }
     final directorySize = _offset - directoryStart;
-    await _write(_endOfCentralDirectory(_written.length, directoryStart, directorySize));
+    await _write(
+      _endOfCentralDirectory(_written.length, directoryStart, directorySize),
+    );
     await _handle.flush();
     await _handle.close();
   }
@@ -157,13 +163,13 @@ class BackupArchiveWriter {
   }
 
   List<int> _endOfCentralDirectory(int count, int offset, int size) => <int>[
-        ..._u32(0x06054b50),
-        ..._u16(0), // this disk
-        ..._u16(0), // disk with the directory
-        ..._u16(count),
-        ..._u16(count),
-        ..._u32(size),
-        ..._u32(offset),
-        ..._u16(0), // no comment
-      ];
+    ..._u32(0x06054b50),
+    ..._u16(0), // this disk
+    ..._u16(0), // disk with the directory
+    ..._u16(count),
+    ..._u16(count),
+    ..._u32(size),
+    ..._u32(offset),
+    ..._u16(0), // no comment
+  ];
 }

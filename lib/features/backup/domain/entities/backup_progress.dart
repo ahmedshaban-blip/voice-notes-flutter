@@ -20,8 +20,7 @@ class BackupProgress {
 
   /// 0 to 1, or null when the work cannot say how long it is (one file, or
   /// nothing to count yet).
-  double? get fraction =>
-      total <= 0 ? null : (done / total).clamp(0.0, 1.0);
+  double? get fraction => total <= 0 ? null : (done / total).clamp(0.0, 1.0);
 
   String get detail {
     if (total <= 0) return label;

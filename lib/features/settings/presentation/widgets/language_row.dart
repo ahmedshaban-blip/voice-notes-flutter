@@ -46,9 +46,8 @@ class LanguageRow extends StatelessWidget {
             ),
             Text(
               language.short,
-              style: AppText.micro(context).copyWith(
-                color: selected ? colors.ink : colors.ink3,
-              ),
+              style: AppText.micro(context)
+                  .copyWith(color: selected ? colors.ink : colors.ink3),
             ),
             const SizedBox(width: Space.s8),
             Icon(

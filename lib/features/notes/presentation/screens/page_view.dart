@@ -7,7 +7,8 @@ extension _PageView on _NotesPageState {
       builder: (context, _) {
         return LayoutBuilder(
           builder: (context, constraints) {
-            final wide = constraints.maxWidth >= _NotesPageState._wideBreakpoint;
+            final wide =
+                constraints.maxWidth >= _NotesPageState._wideBreakpoint;
             final selected = widget.controller.selectedNote;
 
             if (wide && selected == null && !_autoSelected) {
@@ -48,7 +49,9 @@ extension _PageView on _NotesPageState {
                     footer: statusLine,
                     onDeleted: () {
                       if (wide) {
-                        widget.controller.select(widget.controller.firstVisibleId);
+                        widget.controller.select(
+                          widget.controller.firstVisibleId,
+                        );
                       } else {
                         widget.controller.select(null);
                       }
@@ -97,7 +100,10 @@ extension _PageView on _NotesPageState {
                               switchInCurve: Motion.curve,
                               switchOutCurve: Motion.curve,
                               transitionBuilder: (child, animation) =>
-                                  FadeTransition(opacity: animation, child: child),
+                                  FadeTransition(
+                                    opacity: animation,
+                                    child: child,
+                                  ),
                               child: selected == null
                                   ? KeyedSubtree(
                                       key: const ValueKey<String>('list'),

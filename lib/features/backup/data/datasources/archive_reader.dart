@@ -42,8 +42,8 @@ class BackupArchive {
       0 => raw,
       8 => ZLibCodec(raw: true).decode(raw),
       _ => throw FormatException(
-          'This backup is compressed in a way the app cannot read (method ${entry.method}).',
-        ),
+        'This backup is compressed in a way the app cannot read (method ${entry.method}).',
+      ),
     };
   }
 
@@ -64,7 +64,9 @@ class BackupArchive {
       while (left > 0) {
         final chunk = await _handle.read(left < 1 << 16 ? left : 1 << 16);
         if (chunk.isEmpty) {
-          throw const FormatException('This backup ends before that clip does.');
+          throw const FormatException(
+            'This backup ends before that clip does.',
+          );
         }
         await out.writeFrom(chunk);
         left -= chunk.length;

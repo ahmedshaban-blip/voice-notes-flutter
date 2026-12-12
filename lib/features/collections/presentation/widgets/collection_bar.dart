@@ -34,9 +34,8 @@ class CollectionBar extends StatelessWidget {
           label: collection.name,
           count: controller.countFor(CollectionView.collection(collection.id)),
           selected: view.collectionId == collection.id,
-          onTap: () => controller.openView(
-            CollectionView.collection(collection.id),
-          ),
+          onTap: () =>
+              controller.openView(CollectionView.collection(collection.id)),
           onLongPress: () => showCollectionActions(
             context,
             controller: controller,
@@ -44,7 +43,8 @@ class CollectionBar extends StatelessWidget {
           ),
         ),
       if (controller.collections.isNotEmpty &&
-          (controller.unfiledCount > 0 || view.scope == CollectionScope.unfiled))
+          (controller.unfiledCount > 0 ||
+              view.scope == CollectionScope.unfiled))
         Channel(
           key: const ValueKey<String>('view-unfiled'),
           label: l10n.noCollection,

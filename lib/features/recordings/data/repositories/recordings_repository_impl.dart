@@ -11,12 +11,13 @@ import 'package:voicenotesflutter/features/recordings/domain/repositories/record
 /// overwritten. Where the bytes sit is the store's business.
 class FileRecordingsRepository implements RecordingsRepository {
   FileRecordingsRepository({RecordingsFileStore? store})
-      : _store = store ?? FileRecordingsStore();
+    : _store = store ?? FileRecordingsStore();
 
   final RecordingsFileStore _store;
 
   static const String indexFileName = FileRecordingsStore.defaultIndexFileName;
-  static const String audioFolderName = FileRecordingsStore.defaultAudioFolderName;
+  static const String audioFolderName =
+      FileRecordingsStore.defaultAudioFolderName;
 
   @override
   Future<RecordingsIndex> load() async {
@@ -51,13 +52,12 @@ class FileRecordingsRepository implements RecordingsRepository {
   Future<String?> fileProblem(
     String fileName, {
     FileProblemText text = const FileProblemText(),
-  }) =>
-      _store.problemFor(
-        fileName,
-        missing: text.missing,
-        empty: text.empty,
-        unreadable: text.unreadable,
-      );
+  }) => _store.problemFor(
+    fileName,
+    missing: text.missing,
+    empty: text.empty,
+    unreadable: text.unreadable,
+  );
 }
 
 /// In-memory repository for tests.
@@ -99,6 +99,5 @@ class MemoryRecordingsRepository implements RecordingsRepository {
   Future<String?> fileProblem(
     String fileName, {
     FileProblemText text = const FileProblemText(),
-  }) async =>
-      null;
+  }) async => null;
 }

@@ -30,7 +30,8 @@ void main() {
       final path = file.path.replaceAll(r'\', '/');
       if (!RegExp(r'lib/features/[^/]+/domain/').hasMatch(path)) continue;
       for (final line in importsOf(file)) {
-        final forbidden = line.contains('package:flutter/') ||
+        final forbidden =
+            line.contains('package:flutter/') ||
             line.contains('package:material_ui/') ||
             line.contains('package:cupertino_ui/') ||
             line.contains('package:flutter_bloc/') ||
@@ -93,30 +94,34 @@ void main() {
   /// split has to land first. Until then the number may only go down.
   const dataReachInCeiling = 3;
 
-  test('a feature reaches another feature through its domain, not its data', () {
-    final offenders = <String>[];
-    for (final file in libFiles) {
-      final path = file.path.replaceAll(r'\', '/');
-      final owner = featureOf(path);
-      if (owner == null) continue;
-      for (final line in importsOf(file)) {
-        final match = RegExp(r'features/([^/]+)/data/').firstMatch(line);
-        if (match == null || match.group(1) == owner) continue;
-        offenders.add('$path ($owner) -> ${match.group(1)}/data');
+  test(
+    'a feature reaches another feature through its domain, not its data',
+    () {
+      final offenders = <String>[];
+      for (final file in libFiles) {
+        final path = file.path.replaceAll(r'\', '/');
+        final owner = featureOf(path);
+        if (owner == null) continue;
+        for (final line in importsOf(file)) {
+          final match = RegExp(r'features/([^/]+)/data/').firstMatch(line);
+          if (match == null || match.group(1) == owner) continue;
+          offenders.add('$path ($owner) -> ${match.group(1)}/data');
+        }
       }
-    }
-    expect(
-      offenders.length,
-      lessThanOrEqualTo(dataReachInCeiling),
-      reason: offenders.join('\n'),
-    );
-  });
+      expect(
+        offenders.length,
+        lessThanOrEqualTo(dataReachInCeiling),
+        reason: offenders.join('\n'),
+      );
+    },
+  );
 
   test('core and theme import no feature', () {
     final offenders = <String>[];
     for (final file in libFiles) {
       final path = file.path.replaceAll(r'\', '/');
-      final inCore = path.startsWith('lib/core/') || path.startsWith('lib/theme/');
+      final inCore =
+          path.startsWith('lib/core/') || path.startsWith('lib/theme/');
       if (!inCore) continue;
       for (final line in importsOf(file)) {
         if (line.contains('/features/')) offenders.add('$path -> $line');

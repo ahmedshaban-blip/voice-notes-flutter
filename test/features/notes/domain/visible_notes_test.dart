@@ -16,16 +16,15 @@ void main() {
     bool pinned = false,
     String? collectionId,
     int hoursOld = 0,
-  }) =>
-      Note(
-        id: id,
-        title: title,
-        body: body,
-        pinned: pinned,
-        collectionId: collectionId,
-        created: base,
-        updated: base.add(Duration(hours: hoursOld)),
-      );
+  }) => Note(
+    id: id,
+    title: title,
+    body: body,
+    pinned: pinned,
+    collectionId: collectionId,
+    created: base,
+    updated: base.add(Duration(hours: hoursOld)),
+  );
 
   test('pinned notes come first, then the newest', () {
     final notes = <Note>[
@@ -72,13 +71,19 @@ void main() {
       note('c', title: 'Shopping', body: 'milk and bread'),
     ];
     expect(
-      useCase(notes: notes, view: const CollectionView.all(), query: 'احمد')
-          .map((n) => n.id),
+      useCase(
+        notes: notes,
+        view: const CollectionView.all(),
+        query: 'احمد',
+      ).map((n) => n.id),
       <String>['a'],
     );
     expect(
-      useCase(notes: notes, view: const CollectionView.all(), query: 'MILK')
-          .map((n) => n.id),
+      useCase(
+        notes: notes,
+        view: const CollectionView.all(),
+        query: 'MILK',
+      ).map((n) => n.id),
       <String>['c'],
     );
     expect(

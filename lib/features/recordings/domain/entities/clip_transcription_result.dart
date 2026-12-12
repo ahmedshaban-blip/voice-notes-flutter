@@ -5,9 +5,9 @@
 /// a failure can be reported exactly instead of guessed at.
 class ClipTranscriptionResult {
   const ClipTranscriptionResult.ok()
-      : error = null,
-        facts = '',
-        played = Duration.zero;
+    : error = null,
+      facts = '',
+      played = Duration.zero;
 
   const ClipTranscriptionResult.failed(
     this.error, {

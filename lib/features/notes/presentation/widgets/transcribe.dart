@@ -46,7 +46,10 @@ extension _EditorTranscribe on _NoteEditorState {
 
     try {
       final path = await widget.controller.pathOf(recording);
-      final problem = await widget.controller.fileProblem(recording, text: _problemText);
+      final problem = await widget.controller.fileProblem(
+        recording,
+        text: _problemText,
+      );
       if (!mounted || run != _transcribeRuns) return;
       if (problem != null) {
         _missing = <String>{..._missing, id};
@@ -108,7 +111,10 @@ extension _EditorTranscribe on _NoteEditorState {
   /// settle after the sound stops, and to hand back its last words.
   static Duration _transcribeBudget(Recording recording) {
     final int ms = recording.durationMs <= 0 ? 60000 : recording.durationMs;
-    final int budget = (ms * 1.5 + 90000).round().clamp(120000, 1200000).toInt();
+    final int budget = (ms * 1.5 + 90000)
+        .round()
+        .clamp(120000, 1200000)
+        .toInt();
     return Duration(milliseconds: budget);
   }
 

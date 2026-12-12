@@ -6,10 +6,10 @@ import 'package:voicenotesflutter/theme/tokens.dart';
 /// corners stay at the sheet radius the screens were drawn with; the card
 /// radius is a Phase 4 decision, not a side effect of moving a file.
 BottomSheetThemeData bottomSheetTheme(AppColors c) => BottomSheetThemeData(
-      backgroundColor: c.bg,
-      surfaceTintColor: Colors.transparent,
-      showDragHandle: false,
-      shape: const RoundedRectangleBorder(
-        borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet)),
-      ),
-    );
+  backgroundColor: c.bg,
+  surfaceTintColor: Colors.transparent,
+  showDragHandle: false,
+  shape: const RoundedRectangleBorder(
+    borderRadius: BorderRadius.vertical(top: Radius.circular(Radii.sheet)),
+  ),
+);

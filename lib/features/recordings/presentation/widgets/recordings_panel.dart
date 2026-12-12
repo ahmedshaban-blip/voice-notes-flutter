@@ -125,8 +125,8 @@ class RecordingsPanel extends StatelessWidget {
             ClipRow(
               recording: shown[index],
               index: index + 1,
-              playing: loadedId == shown[index].id &&
-                  playingId == shown[index].id,
+              playing:
+                  loadedId == shown[index].id && playingId == shown[index].id,
               position: loadedId == shown[index].id ? position : Duration.zero,
               total: loadedId == shown[index].id && total > Duration.zero
                   ? total
@@ -159,7 +159,6 @@ class RecordingsPanel extends StatelessWidget {
       ),
     );
   }
-
 }
 
 /// The record key: a hairline and an LED when it is idle, filled with the

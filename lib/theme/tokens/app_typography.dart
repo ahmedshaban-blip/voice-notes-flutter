@@ -69,11 +69,11 @@ abstract final class AppText {
 
   /// Arabic needs more leading than Latin at the same size.
   static TextStyle bodyFor(BuildContext context) => TextStyle(
-        fontFamily: family,
-        fontSize: AppTypeSize.s16,
-        height: Directionality.of(context) == TextDirection.rtl ? 1.81 : 1.625,
-        color: AppColors.of(context).ink,
-      );
+    fontFamily: family,
+    fontSize: AppTypeSize.s16,
+    height: Directionality.of(context) == TextDirection.rtl ? 1.81 : 1.625,
+    color: AppColors.of(context).ink,
+  );
 
   static TextStyle previewFor(BuildContext context) =>
       previewBase.copyWith(color: AppColors.of(context).ink2);
@@ -106,15 +106,15 @@ abstract final class AppText {
   }
 
   static TextStyle readout(BuildContext context) => TextStyle(
-        fontFamily: mono,
-        fontFamilyFallback: fallback,
-        fontSize: AppTypeSize.s11_5,
-        height: 1.22,
-        fontWeight: FontWeight.w500,
-        letterSpacing: 0.3,
-        color: AppColors.of(context).ink,
-        fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
-      );
+    fontFamily: mono,
+    fontFamilyFallback: fallback,
+    fontSize: AppTypeSize.s11_5,
+    height: 1.22,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.3,
+    color: AppColors.of(context).ink,
+    fontFeatures: const <FontFeature>[FontFeature.tabularFigures()],
+  );
 
   // --- names the older widgets still use -------------------------------
   static TextStyle brand(AppColors c) => h1.copyWith(color: c.ink);
@@ -123,33 +123,29 @@ abstract final class AppText {
       h1.copyWith(fontSize: AppTypeSize.s19, color: c.ink);
   static TextStyle noteTitle(AppColors c) => rowTitle.copyWith(color: c.ink);
   static TextStyle body(AppColors c) => TextStyle(
-        fontFamily: family,
-        fontSize: AppTypeSize.s16,
-        height: 1.85,
-        color: c.ink,
-      );
-  static TextStyle preview(AppColors c) =>
-      previewBase.copyWith(color: c.ink2);
-  static TextStyle label(AppColors c) => metaBase.copyWith(
-        fontSize: AppTypeSize.s12,
-        height: 1.4,
-        color: c.ink2,
-      );
+    fontFamily: family,
+    fontSize: AppTypeSize.s16,
+    height: 1.85,
+    color: c.ink,
+  );
+  static TextStyle preview(AppColors c) => previewBase.copyWith(color: c.ink2);
+  static TextStyle label(AppColors c) =>
+      metaBase.copyWith(fontSize: AppTypeSize.s12, height: 1.4, color: c.ink2);
   static TextStyle section(AppColors c) => TextStyle(
-        fontFamily: mono,
-        fontFamilyFallback: fallback,
-        fontSize: AppTypeSize.s10_5,
-        height: 1.33,
-        fontWeight: FontWeight.w500,
-        letterSpacing: 0.9,
-        color: c.ink3,
-      );
+    fontFamily: mono,
+    fontFamilyFallback: fallback,
+    fontSize: AppTypeSize.s10_5,
+    height: 1.33,
+    fontWeight: FontWeight.w500,
+    letterSpacing: 0.9,
+    color: c.ink3,
+  );
   static TextStyle meta(AppColors c) => metaBase.copyWith(color: c.ink3);
   static TextStyle button(AppColors c) => TextStyle(
-        fontFamily: family,
-        fontSize: AppTypeSize.s14,
-        height: 1.2,
-        fontWeight: FontWeight.w600,
-        color: c.ink,
-      );
+    fontFamily: family,
+    fontSize: AppTypeSize.s14,
+    height: 1.2,
+    fontWeight: FontWeight.w600,
+    color: c.ink,
+  );
 }

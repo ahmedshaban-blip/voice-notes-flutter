@@ -57,11 +57,11 @@ class _Crc32 {
 List<int> _u16(int value) => <int>[value & 0xFF, (value >> 8) & 0xFF];
 
 List<int> _u32(int value) => <int>[
-      value & 0xFF,
-      (value >> 8) & 0xFF,
-      (value >> 16) & 0xFF,
-      (value >> 24) & 0xFF,
-    ];
+  value & 0xFF,
+  (value >> 8) & 0xFF,
+  (value >> 16) & 0xFF,
+  (value >> 24) & 0xFF,
+];
 
 int _readU16(List<int> bytes, int at) => bytes[at] | (bytes[at + 1] << 8);
 

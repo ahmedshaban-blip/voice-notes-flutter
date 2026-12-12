@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:voicenotesflutter/core/localization/generated/app_localizations.dart';
 import 'package:voicenotesflutter/core/utils/text_utils.dart';
 import 'package:voicenotesflutter/features/notes/presentation/widgets/empty_body.dart';
+
 /// Shown in the list when there are no notes at all.
 class EmptyNotesList extends StatelessWidget {
   const EmptyNotesList({super.key, required this.onCreate});
@@ -25,7 +26,11 @@ class EmptyNotesList extends StatelessWidget {
 
 /// Shown in the list when a search finds nothing.
 class NoSearchResults extends StatelessWidget {
-  const NoSearchResults({super.key, required this.query, required this.onClear});
+  const NoSearchResults({
+    super.key,
+    required this.query,
+    required this.onClear,
+  });
 
   final String query;
   final VoidCallback onClear;
@@ -68,7 +73,11 @@ class EditorPlaceholder extends StatelessWidget {
 
 /// Shown when the open collection holds nothing yet.
 class EmptyCollection extends StatelessWidget {
-  const EmptyCollection({super.key, required this.name, required this.onCreate});
+  const EmptyCollection({
+    super.key,
+    required this.name,
+    required this.onCreate,
+  });
 
   final String name;
   final VoidCallback onCreate;

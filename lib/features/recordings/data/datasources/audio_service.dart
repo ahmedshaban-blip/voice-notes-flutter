@@ -6,10 +6,12 @@ import 'package:voicenotesflutter/features/recordings/domain/entities/playback_r
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_player.dart';
 
 export 'audio_recorder_service.dart';
+
 export 'package:voicenotesflutter/features/recordings/domain/entities/playback_result.dart';
 
 part 'transport.dart';
 part 'window.dart';
+
 /// Plays one saved recording at a time. The editor only ever needs one.
 ///
 /// Every call reports what happened instead of failing silently: a phone whose
@@ -25,8 +27,8 @@ class AudioPlayerService with _Transport, _Window implements ClipPlayer {
   AudioPlayerService({
     bool handleInterruptions = true,
     bool handleAudioSessionActivation = true,
-  })  : _handleInterruptions = handleInterruptions,
-        _handleAudioSessionActivation = handleAudioSessionActivation;
+  }) : _handleInterruptions = handleInterruptions,
+       _handleAudioSessionActivation = handleAudioSessionActivation;
 
   final bool _handleInterruptions;
 
@@ -67,9 +69,9 @@ class AudioPlayerService with _Transport, _Window implements ClipPlayer {
 
   @override
   AudioPlayer get _instance => _player ??= AudioPlayer(
-        handleInterruptions: _handleInterruptions,
-        handleAudioSessionActivation: _handleAudioSessionActivation,
-      );
+    handleInterruptions: _handleInterruptions,
+    handleAudioSessionActivation: _handleAudioSessionActivation,
+  );
 
   /// True when the player holds a file it can play. Stays true across [stop],
   /// because just_audio keeps the source loaded and reactivates it on play.
@@ -148,7 +150,6 @@ class AudioPlayerService with _Transport, _Window implements ClipPlayer {
     });
     return completer.future;
   }
-
 }
 
 String _describe(Object error) {

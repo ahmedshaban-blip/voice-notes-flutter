@@ -65,7 +65,6 @@ class ScriptedSpeech extends SpeechService {
   }
 }
 
-
 /// Stands in for a long dictation on Android: the recogniser reports interim
 /// text only, and ends the session on its own after each stretch without ever
 /// sending a final result. The app has to keep every stretch.
@@ -110,7 +109,6 @@ class SessionSpeech extends SpeechService {
   @override
   Future<void> cancel() async {}
 }
-
 
 /// Plays a scripted sequence of recogniser callbacks, one list per listening
 /// session, so a test can reproduce exactly what Android does: guesses that
@@ -189,7 +187,10 @@ Future<NotesCubit> pumpEditor(
   tester.view.devicePixelRatio = 2.625;
   addTearDown(tester.view.reset);
 
-  final controller = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
+  final controller = NotesCubit(
+    store: MemoryNotesRepository(),
+    recordingsRepository: MemoryRecordingsRepository(),
+  );
   await controller.load();
   controller.importNotes(<Note>[
     Note(
@@ -258,8 +259,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('a permission failure is shown instead of silence',
-      (tester) async {
+  testWidgets('a permission failure is shown instead of silence', (
+    tester,
+  ) async {
     final speech = ScriptedSpeech(
       spoken: '',
       failWith: const SpeechProblem(
@@ -294,8 +296,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('a long dictation that never sends a final result still lands',
-      (tester) async {
+  testWidgets('a long dictation that never sends a final result still lands', (
+    tester,
+  ) async {
     final speech = SessionSpeech(<List<String>>[
       <String>['واحد', 'واحد اتنين'],
       <String>['تلاتة', 'تلاتة اربعة'],
@@ -323,8 +326,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('a guess that starts over keeps the words before it',
-      (tester) async {
+  testWidgets('a guess that starts over keeps the words before it', (
+    tester,
+  ) async {
     final speech = CueSpeech(<List<(String, String)>>[
       <(String, String)>[
         ('partial', 'الجزء الأول'),
@@ -347,8 +351,9 @@ void main() {
     await tester.pump(const Duration(seconds: 1));
   });
 
-  testWidgets('speak, pause, speak, pause, speak, then stop keeps everything',
-      (tester) async {
+  testWidgets('speak, pause, speak, pause, speak, then stop keeps everything', (
+    tester,
+  ) async {
     final speech = CueSpeech(<List<(String, String)>>[
       <(String, String)>[('partial', 'أول حاجة'), ('done', '')],
       <(String, String)>[('partial', 'تاني حاجة'), ('done', '')],

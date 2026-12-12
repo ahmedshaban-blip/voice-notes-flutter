@@ -1,4 +1,3 @@
-
 class BackupResult {
   const BackupResult._({
     this.fileName,
@@ -16,11 +15,11 @@ class BackupResult {
     int missingClips = 0,
     int bytes = 0,
   }) : this._(
-          fileName: name,
-          clips: clips,
-          missingClips: missingClips,
-          bytes: bytes,
-        );
+         fileName: name,
+         clips: clips,
+         missingClips: missingClips,
+         bytes: bytes,
+       );
 
   final String? fileName;
   final bool cancelled;

@@ -11,7 +11,10 @@ void main() {
 
   setUp(() async {
     store = MemoryNotesRepository();
-    controller = NotesCubit(store: store, recordingsRepository: MemoryRecordingsRepository());
+    controller = NotesCubit(
+      store: store,
+      recordingsRepository: MemoryRecordingsRepository(),
+    );
     await controller.load();
   });
 
@@ -78,7 +81,12 @@ void main() {
     controller.editNote(note.id, body: 'keep me');
     final incoming = <Note>[
       controller.notes.single,
-      Note(id: 'new', body: 'fresh', created: DateTime(2026), updated: DateTime(2026)),
+      Note(
+        id: 'new',
+        body: 'fresh',
+        created: DateTime(2026),
+        updated: DateTime(2026),
+      ),
     ];
     final added = controller.importNotes(incoming);
     expect(added, 1);
@@ -91,7 +99,10 @@ void main() {
     controller.setThemeMode(ThemeMode.dark);
     await controller.flush();
 
-    final reloaded = NotesCubit(store: store, recordingsRepository: MemoryRecordingsRepository());
+    final reloaded = NotesCubit(
+      store: store,
+      recordingsRepository: MemoryRecordingsRepository(),
+    );
     await reloaded.load();
     expect(reloaded.settings.localeId, 'en-GB');
     expect(reloaded.themeMode, ThemeMode.dark);
@@ -103,7 +114,10 @@ void main() {
     controller.editNote(note.id, title: 'Persisted', body: 'still here');
     await controller.flush();
 
-    final reloaded = NotesCubit(store: store, recordingsRepository: MemoryRecordingsRepository());
+    final reloaded = NotesCubit(
+      store: store,
+      recordingsRepository: MemoryRecordingsRepository(),
+    );
     await reloaded.load();
     expect(reloaded.notes.single.title, 'Persisted');
     expect(reloaded.notes.single.body, 'still here');

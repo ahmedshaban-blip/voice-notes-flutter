@@ -65,15 +65,18 @@ void main() {
       expect(again.toJson()['version'], NotesDocument.currentVersion);
     });
 
-    test('a note pointing at a collection missing from the file keeps the note', () {
-      const raw = '''
+    test(
+      'a note pointing at a collection missing from the file keeps the note',
+      () {
+        const raw = '''
       {"version": 2, "notes": [{"id": "n1", "title": "Kept", "collectionId": "gone"}],
        "collections": []}
       ''';
-      final document = NotesDocument.decode(raw);
-      expect(document.notes.single.title, 'Kept');
-      expect(document.notes.single.collectionId, isNull);
-    });
+        final document = NotesDocument.decode(raw);
+        expect(document.notes.single.title, 'Kept');
+        expect(document.notes.single.collectionId, isNull);
+      },
+    );
 
     test('a note with no collection writes no collectionId field', () {
       expect(note('n1', 'Loose').toJson().containsKey('collectionId'), isFalse);
@@ -122,7 +125,9 @@ void main() {
       expect(decoded, isA<Map<String, dynamic>>());
       final notes = (decoded as Map<String, dynamic>)['notes'];
       expect(notes, isA<List<Object?>>());
-      final first = Note.fromJson((notes as List<Object?>).first as Map<String, dynamic>);
+      final first = Note.fromJson(
+        (notes as List<Object?>).first as Map<String, dynamic>,
+      );
       expect(first.id, 'n1');
       expect(first.title, 'Plan');
     });
@@ -139,7 +144,10 @@ void main() {
 
     setUp(() async {
       store = MemoryNotesRepository();
-      controller = NotesCubit(store: store, recordingsRepository: MemoryRecordingsRepository());
+      controller = NotesCubit(
+        store: store,
+        recordingsRepository: MemoryRecordingsRepository(),
+      );
       await controller.load();
     });
 
@@ -177,7 +185,10 @@ void main() {
       expect(controller.notes.length, 2);
       expect(controller.notes.every((n) => n.collectionId == null), isTrue);
       expect(controller.unfiledCount, 2);
-      expect(controller.notes.map((n) => n.id), containsAll(<String>[a.id, b.id]));
+      expect(
+        controller.notes.map((n) => n.id),
+        containsAll(<String>[a.id, b.id]),
+      );
       await controller.flush();
       expect(store.document.notes.length, 2);
     });
@@ -278,7 +289,10 @@ void main() {
       controller.moveNoteToCollection(a.id, work.id);
       await controller.flush();
 
-      final reopened = NotesCubit(store: store, recordingsRepository: MemoryRecordingsRepository());
+      final reopened = NotesCubit(
+        store: store,
+        recordingsRepository: MemoryRecordingsRepository(),
+      );
       await reopened.load();
       expect(reopened.collections.single.name, 'Work');
       expect(reopened.notes.single.collectionId, work.id);
@@ -290,7 +304,10 @@ void main() {
       await controller.flush();
       final backup = controller.document;
 
-      final fresh = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
+      final fresh = NotesCubit(
+        store: MemoryNotesRepository(),
+        recordingsRepository: MemoryRecordingsRepository(),
+      );
       await fresh.load();
       final added = fresh.importDocument(backup);
       expect(added, 0);
@@ -299,34 +316,51 @@ void main() {
       fresh.close();
     });
 
-    test('import merges collections by id instead of duplicating them', () async {
-      final work = controller.createCollection('Work');
-      final a = controller.createNote();
-      controller.moveNoteToCollection(a.id, work.id);
+    test(
+      'import merges collections by id instead of duplicating them',
+      () async {
+        final work = controller.createCollection('Work');
+        final a = controller.createNote();
+        controller.moveNoteToCollection(a.id, work.id);
 
-      final added = controller.importDocument(
-        NotesDocument(
-          notes: <Note>[
-            note('n9', 'From backup', collectionId: work.id),
-            note('n8', 'Orphan', collectionId: 'missing'),
-          ],
-          collections: <Collection>[
-            Collection(id: work.id, name: 'Work', created: DateTime(2026, 12, 1)),
-            Collection(id: 'c2', name: 'Travel', created: DateTime(2026, 12, 2)),
-          ],
-        ),
-      );
+        final added = controller.importDocument(
+          NotesDocument(
+            notes: <Note>[
+              note('n9', 'From backup', collectionId: work.id),
+              note('n8', 'Orphan', collectionId: 'missing'),
+            ],
+            collections: <Collection>[
+              Collection(
+                id: work.id,
+                name: 'Work',
+                created: DateTime(2026, 12, 1),
+              ),
+              Collection(
+                id: 'c2',
+                name: 'Travel',
+                created: DateTime(2026, 12, 2),
+              ),
+            ],
+          ),
+        );
 
-      expect(added, 2);
-      expect(controller.collections.map((c) => c.name), <String>['Work', 'Travel']);
-      expect(controller.notes.length, 3);
-      expect(
-        controller.notes.firstWhere((n) => n.id == 'n9').collectionId,
-        work.id,
-      );
-      // A collection the backup never carried cannot be referenced: the note
-      // is kept and simply has no collection.
-      expect(controller.notes.firstWhere((n) => n.id == 'n8').collectionId, isNull);
-    });
+        expect(added, 2);
+        expect(controller.collections.map((c) => c.name), <String>[
+          'Work',
+          'Travel',
+        ]);
+        expect(controller.notes.length, 3);
+        expect(
+          controller.notes.firstWhere((n) => n.id == 'n9').collectionId,
+          work.id,
+        );
+        // A collection the backup never carried cannot be referenced: the note
+        // is kept and simply has no collection.
+        expect(
+          controller.notes.firstWhere((n) => n.id == 'n8').collectionId,
+          isNull,
+        );
+      },
+    );
   });
 }

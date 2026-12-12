@@ -60,15 +60,14 @@ class EditorTopBar extends StatelessWidget {
                 : Icons.folder_rounded,
             tooltip: l10n.tooltipMove,
             side: 38,
-            onPressed: () => showMoveSheet(
-              context,
-              controller: cubit,
-              note: note,
-            ),
+            onPressed: () =>
+                showMoveSheet(context, controller: cubit, note: note),
           ),
           AppIconButton(
             key: const ValueKey<String>('pin-note'),
-            icon: note.pinned ? Icons.push_pin_rounded : Icons.push_pin_outlined,
+            icon: note.pinned
+                ? Icons.push_pin_rounded
+                : Icons.push_pin_outlined,
             tooltip: note.pinned ? l10n.tooltipUnpin : l10n.tooltipPin,
             side: 38,
             color: note.pinned ? colors.signalInk : null,

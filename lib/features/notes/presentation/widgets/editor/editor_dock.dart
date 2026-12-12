@@ -114,7 +114,9 @@ class EditorDock extends StatelessWidget {
                             style: AppText.previewBase.copyWith(
                               fontSize: AppTypeSize.s12_5,
                               height: 1.4,
-                              color: statusIsError ? colors.signal : colors.ink2,
+                              color: statusIsError
+                                  ? colors.signal
+                                  : colors.ink2,
                             ),
                           ),
                         ),

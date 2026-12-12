@@ -51,15 +51,14 @@ class SpeechService implements SpeechEngine {
     required void Function(SpeechProblem problem) onProblem,
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
-  }) =>
-      startSession(
-        localeId: localeId,
-        onResult: (SpeechRecognitionResult result) =>
-            onResult(result.recognizedWords, result.finalResult),
-        onProblem: onProblem,
-        onLevel: onLevel,
-        onStatus: onStatus,
-      );
+  }) => startSession(
+    localeId: localeId,
+    onResult: (SpeechRecognitionResult result) =>
+        onResult(result.recognizedWords, result.finalResult),
+    onProblem: onProblem,
+    onLevel: onLevel,
+    onStatus: onStatus,
+  );
 
   /// The clip transcription path, in the domain's words. The recogniser hands
   /// back a plugin result; this is the one place that shape is unpacked.
@@ -72,17 +71,16 @@ class SpeechService implements SpeechEngine {
     Duration listenFor = const Duration(minutes: 5),
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
-  }) =>
-      startSession(
-        localeId: localeId,
-        pauseFor: pauseFor,
-        listenFor: listenFor,
-        onResult: (SpeechRecognitionResult result) =>
-            onResult(result.recognizedWords.trim(), result.finalResult),
-        onProblem: onProblem,
-        onLevel: onLevel,
-        onStatus: onStatus,
-      );
+  }) => startSession(
+    localeId: localeId,
+    pauseFor: pauseFor,
+    listenFor: listenFor,
+    onResult: (SpeechRecognitionResult result) =>
+        onResult(result.recognizedWords.trim(), result.finalResult),
+    onProblem: onProblem,
+    onLevel: onLevel,
+    onStatus: onStatus,
+  );
 
   /// Initialises the recogniser once and reports whether the phone has a
   /// usable speech service at all.
@@ -99,14 +97,13 @@ class SpeechService implements SpeechEngine {
     required void Function(SpeechProblem problem) onProblem,
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
-  }) =>
-      startSession(
-        localeId: localeId,
-        onResult: onResult,
-        onProblem: onProblem,
-        onLevel: onLevel,
-        onStatus: onStatus,
-      );
+  }) => startSession(
+    localeId: localeId,
+    onResult: onResult,
+    onProblem: onProblem,
+    onLevel: onLevel,
+    onStatus: onStatus,
+  );
 
   /// The same session with its own limits. [pauseFor] is how long a silence has
   /// to last before the recogniser ends the session, and [listenFor] its own
@@ -133,10 +130,12 @@ class SpeechService implements SpeechEngine {
 
     try {
       if (!await _engine.hasPermission) {
-        onProblem(const SpeechProblem(
-          SpeechProblemKind.permission,
-          'Microphone permission is off. Allow it in Android settings, then try again.',
-        ));
+        onProblem(
+          const SpeechProblem(
+            SpeechProblemKind.permission,
+            'Microphone permission is off. Allow it in Android settings, then try again.',
+          ),
+        );
         return false;
       }
     } catch (_) {
@@ -160,10 +159,12 @@ class SpeechService implements SpeechEngine {
       );
       return true;
     } catch (error) {
-      onProblem(SpeechProblem(
-        SpeechProblemKind.other,
-        'Could not start the microphone: $error',
-      ));
+      onProblem(
+        SpeechProblem(
+          SpeechProblemKind.other,
+          'Could not start the microphone: $error',
+        ),
+      );
       return false;
     }
   }

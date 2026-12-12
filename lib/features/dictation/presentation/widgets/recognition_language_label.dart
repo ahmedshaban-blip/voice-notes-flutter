@@ -7,9 +7,9 @@ import 'package:voicenotesflutter/features/dictation/domain/entities/recognition
 /// recogniser needs and the short code the chip shows.
 extension RecognitionLanguageLabel on RecognitionLanguage {
   String label(AppLocalizations l10n) => switch (id) {
-        'ar-EG' => l10n.langArEg,
-        'ar-SA' => l10n.langArSa,
-        'en-GB' => l10n.langEnGb,
-        _ => l10n.langEnUs,
-      };
+    'ar-EG' => l10n.langArEg,
+    'ar-SA' => l10n.langArSa,
+    'en-GB' => l10n.langEnGb,
+    _ => l10n.langEnUs,
+  };
 }

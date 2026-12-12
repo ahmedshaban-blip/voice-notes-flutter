@@ -18,16 +18,16 @@ class RecorderText {
   });
 
   factory RecorderText.of(AppLocalizations l10n) => RecorderText(
-        permissionOff: l10n.micPermissionOff,
-        recordingNow: l10n.recordingNow,
-        notStarted: l10n.recorderNotStarted,
-        notStartedWith: l10n.recorderNotStartedWhy,
-        recordFileFailed: l10n.recordFileFailed,
-        notCapturing: l10n.recorderNotCapturing,
-        tooShort: l10n.tooShort,
-        clipSavedStatus: l10n.clipSavedStatus,
-        clipSavedMessage: l10n.clipSavedMessage,
-      );
+    permissionOff: l10n.micPermissionOff,
+    recordingNow: l10n.recordingNow,
+    notStarted: l10n.recorderNotStarted,
+    notStartedWith: l10n.recorderNotStartedWhy,
+    recordFileFailed: l10n.recordFileFailed,
+    notCapturing: l10n.recorderNotCapturing,
+    tooShort: l10n.tooShort,
+    clipSavedStatus: l10n.clipSavedStatus,
+    clipSavedMessage: l10n.clipSavedMessage,
+  );
 
   final String permissionOff;
   final String recordingNow;

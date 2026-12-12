@@ -7,9 +7,9 @@ import 'package:voicenotesflutter/core/utils/transcript.dart';
 /// revised guess must replace itself instead of piling up.
 void main() {
   TextEditingValue at(String text, int caret) => TextEditingValue(
-        text: text,
-        selection: TextSelection.collapsed(offset: caret),
-      );
+    text: text,
+    selection: TextSelection.collapsed(offset: caret),
+  );
 
   group('insertTranscript', () {
     test('appends at the caret with one separating space', () {
@@ -78,16 +78,19 @@ void main() {
       expect(out.value.text, 'before goodbye after');
     });
 
-    test('inserts when the text at the start is no longer what was written', () {
-      final out = writeSegment(
-        at('typed', 5),
-        words: 'hello',
-        start: 0,
-        previous: 'gone',
-        replace: true,
-      );
-      expect(out.value.text, 'typed hello');
-    });
+    test(
+      'inserts when the text at the start is no longer what was written',
+      () {
+        final out = writeSegment(
+          at('typed', 5),
+          words: 'hello',
+          start: 0,
+          previous: 'gone',
+          replace: true,
+        );
+        expect(out.value.text, 'typed hello');
+      },
+    );
 
     test('inserts when not replacing', () {
       final out = writeSegment(
@@ -104,7 +107,13 @@ void main() {
 
     test('empty words leave the value alone', () {
       final value = at('hello', 5);
-      final out = writeSegment(value, words: '  ', start: 2, previous: 'll', replace: true);
+      final out = writeSegment(
+        value,
+        words: '  ',
+        start: 2,
+        previous: 'll',
+        replace: true,
+      );
       expect(out.value.text, 'hello');
       expect(out.start, 2);
       expect(out.inserted, 'll');

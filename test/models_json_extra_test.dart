@@ -73,16 +73,21 @@ void main() {
 
   group('RecordingsIndex', () {
     test('round trips through encode and decode', () {
-      final index = RecordingsIndex(recordings: <Recording>[
-        Recording(
-          id: 'r1',
-          noteId: 'n1',
-          fileName: 'a.m4a',
-          durationMs: 10,
-          created: created,
-        ),
-      ]);
-      expect(RecordingsIndex.decode(index.encode()).recordings, index.recordings);
+      final index = RecordingsIndex(
+        recordings: <Recording>[
+          Recording(
+            id: 'r1',
+            noteId: 'n1',
+            fileName: 'a.m4a',
+            durationMs: 10,
+            created: created,
+          ),
+        ],
+      );
+      expect(
+        RecordingsIndex.decode(index.encode()).recordings,
+        index.recordings,
+      );
     });
 
     test('skips a row with no file and a repeated id', () {
@@ -101,7 +106,8 @@ void main() {
       expect(() => RecordingsIndex.decode('not json'), throwsFormatException);
       expect(RecordingsIndex.decode('[]').recordings, isEmpty);
       expect(
-        RecordingsIndex.fromJson(<String, dynamic>{'recordings': 'x'}).recordings,
+        RecordingsIndex.fromJson(<String, dynamic>{'recordings': 'x'})
+            .recordings,
         isEmpty,
       );
     });
@@ -111,10 +117,23 @@ void main() {
     test('round trips notes, collections and settings', () {
       final document = NotesDocument(
         notes: <Note>[
-          Note(id: 'n1', title: 't', body: 'b', collectionId: 'c1', created: created, updated: created),
+          Note(
+            id: 'n1',
+            title: 't',
+            body: 'b',
+            collectionId: 'c1',
+            created: created,
+            updated: created,
+          ),
         ],
-        collections: <Collection>[Collection(id: 'c1', name: 'a', created: _dec1)],
-        settings: const AppSettings(localeId: 'en-US', themeModeName: 'dark', uiLanguageName: 'ar'),
+        collections: <Collection>[
+          Collection(id: 'c1', name: 'a', created: _dec1),
+        ],
+        settings: const AppSettings(
+          localeId: 'en-US',
+          themeModeName: 'dark',
+          uiLanguageName: 'ar',
+        ),
       );
       final back = NotesDocument.fromJson(document.toJson());
       expect(back.notes, document.notes);
@@ -136,15 +155,18 @@ void main() {
       expect(back.settings.uiLanguageName, 'system');
     });
 
-    test('a note pointing at a collection the file does not have keeps the note', () {
-      final back = NotesDocument.fromJson(<String, dynamic>{
-        'notes': <Object?>[
-          <String, dynamic>{'id': 'n1', 'collectionId': 'gone'},
-        ],
-      });
-      expect(back.notes.single.id, 'n1');
-      expect(back.notes.single.collectionId, isNull);
-    });
+    test(
+      'a note pointing at a collection the file does not have keeps the note',
+      () {
+        final back = NotesDocument.fromJson(<String, dynamic>{
+          'notes': <Object?>[
+            <String, dynamic>{'id': 'n1', 'collectionId': 'gone'},
+          ],
+        });
+        expect(back.notes.single.id, 'n1');
+        expect(back.notes.single.collectionId, isNull);
+      },
+    );
 
     test('decode refuses something that is not an object', () {
       expect(() => NotesDocument.decode('[]'), throwsFormatException);
@@ -152,9 +174,13 @@ void main() {
     });
 
     test('decode reads a document', () {
-      final back = NotesDocument.decode(jsonEncode(<String, dynamic>{
-        'notes': <Object?>[<String, dynamic>{'id': 'n1'}],
-      }));
+      final back = NotesDocument.decode(
+        jsonEncode(<String, dynamic>{
+          'notes': <Object?>[
+            <String, dynamic>{'id': 'n1'},
+          ],
+        }),
+      );
       expect(back.notes.length, 1);
     });
   });
@@ -164,16 +190,21 @@ void main() {
       const settings = AppSettings();
       expect(settings.copyWith(localeId: 'en-GB').localeId, 'en-GB');
       expect(settings.copyWith(localeId: 'en-GB').themeModeName, 'system');
-      expect(settings.copyWith(themeModeName: 'light').uiLanguageName, 'system');
+      expect(
+        settings.copyWith(themeModeName: 'light').uiLanguageName,
+        'system',
+      );
     });
 
     test('an unknown ui language reads back as system', () {
       expect(
-        AppSettings.fromJson(<String, dynamic>{'uiLanguage': 'fr'}).uiLanguageName,
+        AppSettings.fromJson(<String, dynamic>{'uiLanguage': 'fr'})
+            .uiLanguageName,
         'system',
       );
       expect(
-        AppSettings.fromJson(<String, dynamic>{'uiLanguage': 'AR'}).uiLanguageName,
+        AppSettings.fromJson(<String, dynamic>{'uiLanguage': 'AR'})
+            .uiLanguageName,
         'ar',
       );
     });
@@ -203,27 +234,60 @@ void main() {
 
   group('Note helpers', () {
     test('displayTitle falls back to the first line of the body', () {
-      final note = Note(id: 'n', body: 'line one\nline two', created: created, updated: created);
+      final note = Note(
+        id: 'n',
+        body: 'line one\nline two',
+        created: created,
+        updated: created,
+      );
       expect(note.displayTitle, 'line one');
-      expect(Note(id: 'n', created: created, updated: created).displayTitle, 'Untitled');
+      expect(
+        Note(id: 'n', created: created, updated: created).displayTitle,
+        'Untitled',
+      );
     });
 
     test('previewText flattens the body', () {
-      final note = Note(id: 'n', body: 'a\n\nb   c', created: created, updated: created);
+      final note = Note(
+        id: 'n',
+        body: 'a\n\nb   c',
+        created: created,
+        updated: created,
+      );
       expect(note.previewText, 'a b c');
-      expect(Note(id: 'n', created: created, updated: created).previewText, 'Empty note');
+      expect(
+        Note(id: 'n', created: created, updated: created).previewText,
+        'Empty note',
+      );
     });
 
     test('copyWith keeps the collection unless it is named', () {
-      final note = Note(id: 'n', collectionId: 'c1', created: created, updated: created);
+      final note = Note(
+        id: 'n',
+        collectionId: 'c1',
+        created: created,
+        updated: created,
+      );
       expect(note.copyWith(title: 'x').collectionId, 'c1');
       expect(note.copyWith(collectionId: null).collectionId, isNull);
       expect(note.copyWith(collectionId: 'c2').collectionId, 'c2');
     });
 
     test('isBlank looks past whitespace', () {
-      expect(Note(id: 'n', title: ' ', body: '\n', created: created, updated: created).isBlank, isTrue);
-      expect(Note(id: 'n', title: 'x', created: created, updated: created).isBlank, isFalse);
+      expect(
+        Note(
+          id: 'n',
+          title: ' ',
+          body: '\n',
+          created: created,
+          updated: created,
+        ).isBlank,
+        isTrue,
+      );
+      expect(
+        Note(id: 'n', title: 'x', created: created, updated: created).isBlank,
+        isFalse,
+      );
     });
   });
 }

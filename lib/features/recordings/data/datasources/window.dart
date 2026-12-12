@@ -26,31 +26,37 @@ mixin _Window on _Transport {
       if (!done.isCompleted) done.complete();
     }
 
-    subs.add(player.playerStateStream.listen((state) {
-      if (state.processingState == ProcessingState.completed) {
-        completed = true;
-        finish();
-        return;
-      }
-      if (done.isCompleted) return;
-      if (!state.playing &&
-          resumes < 8 &&
-          state.processingState != ProcessingState.idle &&
-          state.processingState != ProcessingState.loading) {
-        resumes++;
-        unawaited(player.play().catchError((Object error) {
-          lastError = _describe(error);
-        }));
-      }
-    }));
+    subs.add(
+      player.playerStateStream.listen((state) {
+        if (state.processingState == ProcessingState.completed) {
+          completed = true;
+          finish();
+          return;
+        }
+        if (done.isCompleted) return;
+        if (!state.playing &&
+            resumes < 8 &&
+            state.processingState != ProcessingState.idle &&
+            state.processingState != ProcessingState.loading) {
+          resumes++;
+          unawaited(
+            player.play().catchError((Object error) {
+              lastError = _describe(error);
+            }),
+          );
+        }
+      }),
+    );
 
     final guard = Timer(window, finish);
     playing = true;
     _onChange?.call();
-    unawaited(player.play().catchError((Object error) {
-      lastError = _describe(error);
-      finish();
-    }));
+    unawaited(
+      player.play().catchError((Object error) {
+        lastError = _describe(error);
+        finish();
+      }),
+    );
     if (until != null) unawaited(until.then((_) => finish()));
 
     await done.future;

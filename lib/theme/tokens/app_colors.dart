@@ -123,10 +123,10 @@ class AppColors extends ThemeExtension<AppColors> {
 
   /// The hero card's fill: the sheet's 135deg brand gradient, one per screen.
   LinearGradient get heroGradient => LinearGradient(
-        begin: Alignment.topLeft,
-        end: Alignment.bottomRight,
-        colors: <Color>[heroFrom, heroTo],
-      );
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: <Color>[heroFrom, heroTo],
+  );
 
   static const light = AppColors(
     brightness: Brightness.light,
@@ -207,28 +207,27 @@ class AppColors extends ThemeExtension<AppColors> {
     Color? controlFill,
     Color? onControl,
     Color? track,
-  }) =>
-      AppColors(
-        brightness: brightness ?? this.brightness,
-        bg: bg ?? this.bg,
-        panel: panel ?? this.panel,
-        panelHi: panelHi ?? this.panelHi,
-        ink: ink ?? this.ink,
-        ink2: ink2 ?? this.ink2,
-        ink3: ink3 ?? this.ink3,
-        line: line ?? this.line,
-        line2: line2 ?? this.line2,
-        signal: signal ?? this.signal,
-        onSignal: onSignal ?? this.onSignal,
-        signalInk: signalInk ?? this.signalInk,
-        heroFrom: heroFrom ?? this.heroFrom,
-        heroTo: heroTo ?? this.heroTo,
-        onHero: onHero ?? this.onHero,
-        brand: brand ?? this.brand,
-        controlFill: controlFill ?? this.controlFill,
-        onControl: onControl ?? this.onControl,
-        track: track ?? this.track,
-      );
+  }) => AppColors(
+    brightness: brightness ?? this.brightness,
+    bg: bg ?? this.bg,
+    panel: panel ?? this.panel,
+    panelHi: panelHi ?? this.panelHi,
+    ink: ink ?? this.ink,
+    ink2: ink2 ?? this.ink2,
+    ink3: ink3 ?? this.ink3,
+    line: line ?? this.line,
+    line2: line2 ?? this.line2,
+    signal: signal ?? this.signal,
+    onSignal: onSignal ?? this.onSignal,
+    signalInk: signalInk ?? this.signalInk,
+    heroFrom: heroFrom ?? this.heroFrom,
+    heroTo: heroTo ?? this.heroTo,
+    onHero: onHero ?? this.onHero,
+    brand: brand ?? this.brand,
+    controlFill: controlFill ?? this.controlFill,
+    onControl: onControl ?? this.onControl,
+    track: track ?? this.track,
+  );
 
   @override
   AppColors lerp(ThemeExtension<AppColors>? other, double t) {

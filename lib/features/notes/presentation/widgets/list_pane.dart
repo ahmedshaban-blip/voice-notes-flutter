@@ -32,8 +32,9 @@ class NotesListPane extends StatefulWidget {
 }
 
 class _NotesListPaneState extends State<NotesListPane> {
-  late final TextEditingController _search =
-      TextEditingController(text: widget.controller.query);
+  late final TextEditingController _search = TextEditingController(
+    text: widget.controller.query,
+  );
 
   @override
   void dispose() {
@@ -111,7 +112,8 @@ class _NotesListPaneState extends State<NotesListPane> {
     }
     if (controller.view.scope == CollectionScope.collection) {
       return EmptyCollection(
-        name: controller.openCollection?.name ??
+        name:
+            controller.openCollection?.name ??
             AppLocalizations.of(context).noCollection,
         onCreate: widget.onCreate,
       );
@@ -152,28 +154,32 @@ class _NotesListPaneState extends State<NotesListPane> {
 
     if (pinned.isNotEmpty) {
       children
-        ..add(GroupLabel(
-          l10n.sectionPinned,
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            Space.gutter,
-            Space.s20,
-            Space.gutter,
-            Space.s8,
+        ..add(
+          GroupLabel(
+            l10n.sectionPinned,
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              Space.gutter,
+              Space.s20,
+              Space.gutter,
+              Space.s8,
+            ),
           ),
-        ))
+        )
         ..addAll(_tiles(pinned));
     }
     for (final run in groupByPeriod(rest)) {
       children
-        ..add(GroupLabel(
-          _periodLabel(l10n, run.period),
-          padding: const EdgeInsetsDirectional.fromSTEB(
-            Space.gutter,
-            Space.s20,
-            Space.gutter,
-            Space.s8,
+        ..add(
+          GroupLabel(
+            _periodLabel(l10n, run.period),
+            padding: const EdgeInsetsDirectional.fromSTEB(
+              Space.gutter,
+              Space.s20,
+              Space.gutter,
+              Space.s8,
+            ),
           ),
-        ))
+        )
         ..addAll(_tiles(run.notes));
     }
     return children;

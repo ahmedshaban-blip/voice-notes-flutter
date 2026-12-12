@@ -16,7 +16,6 @@ bool safeFileName(String name) =>
 String stripByteOrderMark(String raw) =>
     raw.startsWith('\uFEFF') ? raw.substring(1) : raw;
 
-
 /// Reads every backup shape the app has ever written, and the web version's
 /// export:
 ///   * a plain array of notes (the web app),

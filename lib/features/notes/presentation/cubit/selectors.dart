@@ -12,9 +12,11 @@ mixin _Selectors on Cubit<NotesState> {
 
   String? get saveError => state.saveError;
 
-  List<Collection> get collections => List<Collection>.unmodifiable(state.collections);
+  List<Collection> get collections =>
+      List<Collection>.unmodifiable(state.collections);
 
-  List<Recording> get recordings => List<Recording>.unmodifiable(state.recordings);
+  List<Recording> get recordings =>
+      List<Recording>.unmodifiable(state.recordings);
 
   /// Every recording kept for a note, newest first.
   List<Recording> recordingsFor(String noteId) {
@@ -39,8 +41,7 @@ mixin _Selectors on Cubit<NotesState> {
   Future<String?> fileProblem(
     Recording recording, {
     FileProblemText text = const FileProblemText(),
-  }) =>
-      recordingsRepository.fileProblem(recording.fileName, text: text);
+  }) => recordingsRepository.fileProblem(recording.fileName, text: text);
 
   CollectionView get view => state.view;
 
@@ -56,7 +57,8 @@ mixin _Selectors on Cubit<NotesState> {
     return null;
   }
 
-  String collectionName(String? id) => collectionById(id)?.name ?? 'No collection';
+  String collectionName(String? id) =>
+      collectionById(id)?.name ?? 'No collection';
 
   /// How many notes a given view holds, ignoring the search query.
   int countFor(CollectionView view) {
@@ -66,7 +68,9 @@ mixin _Selectors on Cubit<NotesState> {
       case CollectionScope.unfiled:
         return state.notes.where((n) => n.collectionId == null).length;
       case CollectionScope.collection:
-        return state.notes.where((n) => n.collectionId == view.collectionId).length;
+        return state.notes
+            .where((n) => n.collectionId == view.collectionId)
+            .length;
     }
   }
 

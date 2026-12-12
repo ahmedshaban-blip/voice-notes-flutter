@@ -104,7 +104,10 @@ Future<void> showCollectionActions(
       backgroundColor: colors.bg,
       title: Text(
         l10n.deleteCollectionTitle(collection.name),
-        style: AppText.display.copyWith(fontSize: AppTypeSize.s20, color: colors.ink),
+        style: AppText.display.copyWith(
+          fontSize: AppTypeSize.s20,
+          color: colors.ink,
+        ),
       ),
       content: Text(
         count == 0

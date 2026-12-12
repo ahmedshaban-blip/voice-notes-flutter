@@ -45,7 +45,8 @@ SegmentWrite writeSegment(
     return SegmentWrite(value, start ?? value.text.length, previous);
   }
 
-  final canReplace = replace &&
+  final canReplace =
+      replace &&
       start != null &&
       previous.isNotEmpty &&
       start >= 0 &&
@@ -58,22 +59,29 @@ SegmentWrite writeSegment(
       return SegmentWrite(value, start ?? value.text.length, previous);
     }
     final begin = _commonPrefixLength(value.text, next.text);
-    final inserted =
-        next.text.substring(begin, next.text.length - _commonSuffixLength(value.text, next.text, begin));
+    final inserted = next.text.substring(
+      begin,
+      next.text.length - _commonSuffixLength(value.text, next.text, begin),
+    );
     return SegmentWrite(next, begin, inserted);
   }
 
   final base = value.text.replaceRange(start, start + previous.length, '');
   final before = base.substring(0, start);
   final after = base.substring(start);
-  final needsLeadingSpace = before.isNotEmpty && !_endsWithSpace.hasMatch(before);
-  final needsTrailingSpace = after.isNotEmpty && !_startsWithSpace.hasMatch(after);
-  final inserted = '${needsLeadingSpace ? ' ' : ''}$spoken${needsTrailingSpace ? ' ' : ''}';
+  final needsLeadingSpace =
+      before.isNotEmpty && !_endsWithSpace.hasMatch(before);
+  final needsTrailingSpace =
+      after.isNotEmpty && !_startsWithSpace.hasMatch(after);
+  final inserted =
+      '${needsLeadingSpace ? ' ' : ''}$spoken${needsTrailingSpace ? ' ' : ''}';
 
   return SegmentWrite(
     TextEditingValue(
       text: '$before$inserted$after',
-      selection: TextSelection.collapsed(offset: before.length + inserted.length),
+      selection: TextSelection.collapsed(
+        offset: before.length + inserted.length,
+      ),
     ),
     start,
     inserted,
@@ -114,12 +122,17 @@ TextEditingValue insertTranscript(TextEditingValue value, String transcript) {
   final before = value.text.substring(0, start);
   final after = value.text.substring(end);
 
-  final needsLeadingSpace = before.isNotEmpty && !_endsWithSpace.hasMatch(before);
-  final needsTrailingSpace = after.isNotEmpty && !_startsWithSpace.hasMatch(after);
-  final insertion = '${needsLeadingSpace ? ' ' : ''}$spoken${needsTrailingSpace ? ' ' : ''}';
+  final needsLeadingSpace =
+      before.isNotEmpty && !_endsWithSpace.hasMatch(before);
+  final needsTrailingSpace =
+      after.isNotEmpty && !_startsWithSpace.hasMatch(after);
+  final insertion =
+      '${needsLeadingSpace ? ' ' : ''}$spoken${needsTrailingSpace ? ' ' : ''}';
 
   return TextEditingValue(
     text: '$before$insertion$after',
-    selection: TextSelection.collapsed(offset: before.length + insertion.length),
+    selection: TextSelection.collapsed(
+      offset: before.length + insertion.length,
+    ),
   );
 }

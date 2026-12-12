@@ -18,7 +18,6 @@ extension _EditorClips on _NoteEditorState {
     unawaited(_loadClips());
   }
 
-
   /// Loads the recordings of this note and puts the newest into the player, so
   /// its row shows a length straight away.
   ///
@@ -44,7 +43,10 @@ extension _EditorClips on _NoteEditorState {
     // button over a file that is not there.
     final missing = <String>{};
     for (final clip in clips) {
-      final problem = await widget.controller.fileProblem(clip, text: _problemText);
+      final problem = await widget.controller.fileProblem(
+        clip,
+        text: _problemText,
+      );
       if (problem != null) {
         missing.add(clip.id);
         _rowNotes[clip.id] = problem;
@@ -90,8 +92,7 @@ extension _EditorClips on _NoteEditorState {
     if (_audioBusy) return;
     final id = recording.id;
     if (_missing.contains(id)) {
-      _refresh(() => _rowNotes[id] =
-          _l10n.missingAudioPlay);
+      _refresh(() => _rowNotes[id] = _l10n.missingAudioPlay);
       return;
     }
     _refresh(() => _rowNotes.remove(id));
@@ -148,5 +149,6 @@ extension _EditorClips on _NoteEditorState {
   }
 
   /// Ends the voice clip and keeps it in the note as its own row.
-  Future<void> _stopClip({String? because}) => _clipRecorder.stop(because: because);
+  Future<void> _stopClip({String? because}) =>
+      _clipRecorder.stop(because: because);
 }

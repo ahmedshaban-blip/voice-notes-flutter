@@ -58,12 +58,30 @@ void main() {
 
   group('formatClockTime', () {
     test('is a fixed 12-hour clock', () {
-      expect(formatClockTime(DateTime(2026, 1, 1, 0, 5), arabic: false), '12:05 AM');
-      expect(formatClockTime(DateTime(2026, 1, 1, 12, 0), arabic: false), '12:00 PM');
-      expect(formatClockTime(DateTime(2026, 1, 1, 13, 5), arabic: false), '1:05 PM');
-      expect(formatClockTime(DateTime(2026, 1, 1, 23, 59), arabic: false), '11:59 PM');
-      expect(formatClockTime(DateTime(2026, 1, 1, 13, 5), arabic: true), '1:05 م');
-      expect(formatClockTime(DateTime(2026, 1, 1, 9, 0), arabic: true), '9:00 ص');
+      expect(
+        formatClockTime(DateTime(2026, 1, 1, 0, 5), arabic: false),
+        '12:05 AM',
+      );
+      expect(
+        formatClockTime(DateTime(2026, 1, 1, 12, 0), arabic: false),
+        '12:00 PM',
+      );
+      expect(
+        formatClockTime(DateTime(2026, 1, 1, 13, 5), arabic: false),
+        '1:05 PM',
+      );
+      expect(
+        formatClockTime(DateTime(2026, 1, 1, 23, 59), arabic: false),
+        '11:59 PM',
+      );
+      expect(
+        formatClockTime(DateTime(2026, 1, 1, 13, 5), arabic: true),
+        '1:05 م',
+      );
+      expect(
+        formatClockTime(DateTime(2026, 1, 1, 9, 0), arabic: true),
+        '9:00 ص',
+      );
     });
   });
 

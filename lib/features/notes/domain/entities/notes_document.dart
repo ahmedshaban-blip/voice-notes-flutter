@@ -20,11 +20,11 @@ class NotesDocument {
   final AppSettings settings;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'version': currentVersion,
-        'notes': notes.map((n) => n.toJson()).toList(growable: false),
-        'collections': collections.map((c) => c.toJson()).toList(growable: false),
-        'settings': settings.toJson(),
-      };
+    'version': currentVersion,
+    'notes': notes.map((n) => n.toJson()).toList(growable: false),
+    'collections': collections.map((c) => c.toJson()).toList(growable: false),
+    'settings': settings.toJson(),
+  };
 
   /// Reads any version the app has ever written. A version 1 file has no
   /// collections, and its notes simply have none; a note pointing at a
@@ -35,26 +35,31 @@ class NotesDocument {
     final rawCollections = json['collections'];
     final collections = rawCollections is List
         ? rawCollections
-            .whereType<Map>()
-            .map((m) => Collection.fromJson(m.cast<String, dynamic>()))
-            .toList(growable: false)
+              .whereType<Map>()
+              .map((m) => Collection.fromJson(m.cast<String, dynamic>()))
+              .toList(growable: false)
         : const <Collection>[];
     final known = collections.map((c) => c.id).toSet();
 
     final notes = rawNotes is List
-        ? rawNotes.whereType<Map>().map((m) {
-            final note = Note.fromJson(m.cast<String, dynamic>());
-            final id = note.collectionId;
-            if (id == null || known.contains(id)) return note;
-            return note.copyWith(collectionId: null);
-          }).toList(growable: false)
+        ? rawNotes
+              .whereType<Map>()
+              .map((m) {
+                final note = Note.fromJson(m.cast<String, dynamic>());
+                final id = note.collectionId;
+                if (id == null || known.contains(id)) return note;
+                return note.copyWith(collectionId: null);
+              })
+              .toList(growable: false)
         : const <Note>[];
 
     return NotesDocument(
       notes: notes,
       collections: collections,
       settings: json['settings'] is Map
-          ? AppSettings.fromJson((json['settings'] as Map).cast<String, dynamic>())
+          ? AppSettings.fromJson(
+              (json['settings'] as Map).cast<String, dynamic>(),
+            )
           : const AppSettings(),
     );
   }
@@ -92,28 +97,27 @@ class AppSettings {
     String? localeId,
     String? themeModeName,
     String? uiLanguageName,
-  }) =>
-      AppSettings(
-        localeId: localeId ?? this.localeId,
-        themeModeName: themeModeName ?? this.themeModeName,
-        uiLanguageName: uiLanguageName ?? this.uiLanguageName,
-      );
+  }) => AppSettings(
+    localeId: localeId ?? this.localeId,
+    themeModeName: themeModeName ?? this.themeModeName,
+    uiLanguageName: uiLanguageName ?? this.uiLanguageName,
+  );
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'localeId': localeId,
-        'themeMode': themeModeName,
-        'uiLanguage': uiLanguageName,
-      };
+    'localeId': localeId,
+    'themeMode': themeModeName,
+    'uiLanguage': uiLanguageName,
+  };
 
   static AppSettings fromJson(Map<String, dynamic> json) => AppSettings(
-        localeId: (json['localeId'] as String?)?.trim().isNotEmpty == true
-            ? (json['localeId'] as String).trim()
-            : 'ar-EG',
-        themeModeName: (json['themeMode'] as String?)?.trim().isNotEmpty == true
-            ? (json['themeMode'] as String).trim()
-            : 'system',
-        uiLanguageName: _uiLanguage(json['uiLanguage']),
-      );
+    localeId: (json['localeId'] as String?)?.trim().isNotEmpty == true
+        ? (json['localeId'] as String).trim()
+        : 'ar-EG',
+    themeModeName: (json['themeMode'] as String?)?.trim().isNotEmpty == true
+        ? (json['themeMode'] as String).trim()
+        : 'system',
+    uiLanguageName: _uiLanguage(json['uiLanguage']),
+  );
 
   static String _uiLanguage(Object? value) {
     final name = (value as String?)?.trim().toLowerCase();

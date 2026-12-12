@@ -61,7 +61,10 @@ Future<void> showLanguageSheet(
                     },
                     borderRadius: BorderRadius.circular(10),
                     child: Padding(
-                      padding: const EdgeInsets.symmetric(vertical: 11, horizontal: 4),
+                      padding: const EdgeInsets.symmetric(
+                        vertical: 11,
+                        horizontal: 4,
+                      ),
                       child: Row(
                         children: <Widget>[
                           Expanded(
@@ -81,7 +84,11 @@ Future<void> showLanguageSheet(
                             ),
                           ),
                           if (controller.settings.localeId == language.id)
-                            Icon(Icons.check_rounded, size: 18, color: colors.signalInk),
+                            Icon(
+                              Icons.check_rounded,
+                              size: 18,
+                              color: colors.signalInk,
+                            ),
                         ],
                       ),
                     ),

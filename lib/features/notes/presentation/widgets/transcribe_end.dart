@@ -68,8 +68,10 @@ extension _EditorTranscribeEnd on _NoteEditorState {
     if (!mounted || run != _transcribeRuns) return;
 
     if (!result.ok) {
-      final reason = (result.error ?? 'Transcribing failed')
-          .replaceFirst(RegExp(r'\.$'), '');
+      final reason = (result.error ?? 'Transcribing failed').replaceFirst(
+        RegExp(r'\.$'),
+        '',
+      );
       final facts = result.facts.isEmpty ? '' : ' (${result.facts})';
       _endTranscribe(
         run,
@@ -80,11 +82,7 @@ extension _EditorTranscribeEnd on _NoteEditorState {
       );
       return;
     }
-    _endTranscribe(
-      run,
-      recording.id,
-      _l10n.transcribedStatus,
-    );
+    _endTranscribe(run, recording.id, _l10n.transcribedStatus);
     widget.onMessage(_l10n.transcribedMessage);
   }
 }

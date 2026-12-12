@@ -32,8 +32,7 @@ class FakeSpeech extends SpeechService {
     required void Function(SpeechProblem problem) onProblem,
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
-  }) async =>
-      false;
+  }) async => false;
 
   @override
   Future<void> stop() async {}
@@ -55,11 +54,13 @@ class FakeBackupService extends BackupService {
     NotesDocument document,
     List<Recording> recordings,
     void Function(BackupProgress progress) report,
-  )? onSave;
+  )?
+  onSave;
 
   final Future<BackupRestore?> Function(
     void Function(BackupProgress progress) report,
-  )? onPick;
+  )?
+  onPick;
 
   @override
   Future<BackupResult> save(
@@ -135,24 +136,30 @@ Future<void> openSettings(WidgetTester tester) async {
 void main() {
   setUp(() {
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
-    binding.platformDispatcher.implicitView!.physicalSize = const Size(1080, 2340);
+    binding.platformDispatcher.implicitView!.physicalSize = const Size(
+      1080,
+      2340,
+    );
     binding.platformDispatcher.implicitView!.devicePixelRatio = 2.625;
   });
 
-  testWidgets('a backup shows what it is doing, then what the file holds',
-      (tester) async {
+  testWidgets('a backup shows what it is doing, then what the file holds', (
+    tester,
+  ) async {
     final gate = Completer<void>();
     var recorded = 0;
     final service = FakeBackupService(
       recordings: MemoryRecordingsRepository(),
       onSave: (document, recordings, report) async {
         recorded = recordings.length;
-        report(const BackupProgress(
-          label: 'Packing voice clips',
-          done: 1,
-          total: 2,
-          bytes: 1024,
-        ));
+        report(
+          const BackupProgress(
+            label: 'Packing voice clips',
+            done: 1,
+            total: 2,
+            bytes: 1024,
+          ),
+        );
         await gate.future;
         return const BackupResult.saved(
           'voice-notes-2026-12-11.zip',
@@ -179,7 +186,9 @@ void main() {
 
     expect(find.text('Backing up'), findsNothing);
     expect(
-      find.textContaining('Backup saved as voice-notes-2026-12-11.zip (3.0 MB)'),
+      find.textContaining(
+        'Backup saved as voice-notes-2026-12-11.zip (3.0 MB)',
+      ),
       findsOneWidget,
     );
     expect(find.textContaining('2 voice clips'), findsOneWidget);
@@ -205,7 +214,9 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(
-      find.textContaining('1 clip was left out: their audio is not on this phone.'),
+      find.textContaining(
+        '1 clip was left out: their audio is not on this phone.',
+      ),
       findsOneWidget,
     );
   });
@@ -228,12 +239,14 @@ void main() {
     final service = FakeBackupService(
       recordings: MemoryRecordingsRepository(),
       onPick: (report) async {
-        report(const BackupProgress(
-          label: 'Unpacking voice clips',
-          done: 1,
-          total: 1,
-          bytes: 4096,
-        ));
+        report(
+          const BackupProgress(
+            label: 'Unpacking voice clips',
+            done: 1,
+            total: 1,
+            bytes: 4096,
+          ),
+        );
         return BackupRestore(
           document: NotesDocument(notes: <Note>[note]),
           recordings: <Recording>[clip],
@@ -257,14 +270,16 @@ void main() {
     final service = FakeBackupService(
       recordings: MemoryRecordingsRepository(),
       onPick: (report) async => BackupRestore(
-        document: NotesDocument(notes: <Note>[
-          Note(
-            id: 'n1',
-            title: 'Old note',
-            created: DateTime(2026, 12, 9, 8),
-            updated: DateTime(2026, 12, 9, 8),
-          ),
-        ]),
+        document: NotesDocument(
+          notes: <Note>[
+            Note(
+              id: 'n1',
+              title: 'Old note',
+              created: DateTime(2026, 12, 9, 8),
+              updated: DateTime(2026, 12, 9, 8),
+            ),
+          ],
+        ),
         legacy: true,
       ),
     );
@@ -286,7 +301,8 @@ void main() {
   testWidgets('a file that is not a backup is refused calmly', (tester) async {
     final service = FakeBackupService(
       recordings: MemoryRecordingsRepository(),
-      onPick: (report) async => throw const FormatException('Not a notes backup'),
+      onPick: (report) async =>
+          throw const FormatException('Not a notes backup'),
     );
     final controller = await pumpPage(tester, service);
     addTearDown(controller.close);

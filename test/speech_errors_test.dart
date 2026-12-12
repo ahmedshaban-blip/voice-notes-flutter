@@ -17,8 +17,7 @@ class _Engine extends SpeechToText {
     debugLogging = false,
     Duration finalTimeout = SpeechToText.defaultFinalTimeout,
     List<SpeechConfigOption>? options,
-  }) async =>
-      ready;
+  }) async => ready;
 }
 
 void main() {
@@ -53,7 +52,10 @@ void main() {
       expect(kindOf('error_server'), SpeechProblemKind.server);
       expect(kindOf('error_server_disconnected'), SpeechProblemKind.server);
       expect(kindOf('error_server_timeout'), SpeechProblemKind.server);
-      expect(kindOf('error_language_not_supported'), SpeechProblemKind.language);
+      expect(
+        kindOf('error_language_not_supported'),
+        SpeechProblemKind.language,
+      );
       expect(kindOf('error_language_unavailable'), SpeechProblemKind.language);
     });
 

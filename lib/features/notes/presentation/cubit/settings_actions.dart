@@ -10,16 +10,16 @@ mixin _SettingsActions on Cubit<NotesState>, _Selectors {
 
   /// The interface language, or null to follow the phone.
   Locale? get uiLocale => switch (state.settings.uiLanguageName) {
-        'ar' => const Locale('ar'),
-        'en' => const Locale('en'),
-        _ => null,
-      };
+    'ar' => const Locale('ar'),
+    'en' => const Locale('en'),
+    _ => null,
+  };
 
   void setUiLanguage(String name) {
     if (state.settings.uiLanguageName == name) return;
-    emit(state.copyWith(
-      settings: state.settings.copyWith(uiLanguageName: name),
-    ));
+    emit(
+      state.copyWith(settings: state.settings.copyWith(uiLanguageName: name)),
+    );
     _scheduleSave(immediately: true);
   }
 
@@ -30,15 +30,15 @@ mixin _SettingsActions on Cubit<NotesState>, _Selectors {
       ThemeMode.system => 'system',
     };
     if (state.settings.themeModeName == name) return;
-    emit(state.copyWith(
-      settings: state.settings.copyWith(themeModeName: name),
-    ));
+    emit(
+      state.copyWith(settings: state.settings.copyWith(themeModeName: name)),
+    );
     _scheduleSave(immediately: true);
   }
 
   ThemeMode get themeMode => switch (state.settings.themeModeName) {
-        'light' => ThemeMode.light,
-        'dark' => ThemeMode.dark,
-        _ => ThemeMode.system,
-      };
+    'light' => ThemeMode.light,
+    'dark' => ThemeMode.dark,
+    _ => ThemeMode.system,
+  };
 }

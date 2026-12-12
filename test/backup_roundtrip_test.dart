@@ -21,18 +21,20 @@ void main() {
   final created = DateTime(2026, 12, 1, 8, 30);
 
   Recording clip(String id, String noteId, String fileName) => Recording(
-        id: id,
-        noteId: noteId,
-        fileName: fileName,
-        durationMs: 4200,
-        created: created,
-        source: RecordingSource.standalone,
-      );
+    id: id,
+    noteId: noteId,
+    fileName: fileName,
+    durationMs: 4200,
+    created: created,
+    source: RecordingSource.standalone,
+  );
 
   setUp(() async {
     root = await Directory.systemTemp.createTemp('vn-backup');
     source = Directory('${root.path}/src');
-    sourceRepo = FileRecordingsRepository(store: FileRecordingsStore(directory: () async => source));
+    sourceRepo = FileRecordingsRepository(
+      store: FileRecordingsStore(directory: () async => source),
+    );
   });
 
   tearDown(() async {
@@ -50,7 +52,13 @@ void main() {
 
     final document = NotesDocument(
       notes: <Note>[
-        Note(id: 'n1', title: 't', body: 'b', created: created, updated: created),
+        Note(
+          id: 'n1',
+          title: 't',
+          body: 'b',
+          created: created,
+          updated: created,
+        ),
       ],
     );
     final target = File('${root.path}/backup.zip');
@@ -58,7 +66,10 @@ void main() {
     final progress = <BackupProgress>[];
     final pack = await service.writeArchive(
       document: document,
-      recordings: <Recording>[clip('r1', 'n1', 'a.m4a'), clip('r2', 'n1', 'b.m4a')],
+      recordings: <Recording>[
+        clip('r1', 'n1', 'a.m4a'),
+        clip('r2', 'n1', 'b.m4a'),
+      ],
       target: target,
       onProgress: progress.add,
     );
@@ -75,7 +86,9 @@ void main() {
 
     final destination = Directory('${root.path}/dst');
     final restoreService = BackupService(
-      recordings: FileRecordingsRepository(store: FileRecordingsStore(directory: () async => destination)),
+      recordings: FileRecordingsRepository(
+        store: FileRecordingsStore(directory: () async => destination),
+      ),
     );
     final restore = await restoreService.readArchive(target);
 
@@ -128,12 +141,15 @@ void main() {
 
   test('an old json backup still restores as notes', () async {
     final file = File('${root.path}/notes.json')
-      ..writeAsStringSync(jsonEncode(<String, dynamic>{
-        'notes': <Object?>[
-          <String, dynamic>{'id': 'n1', 'title': 'قديم'},
-        ],
-      }));
-    final restore = await BackupService(recordings: sourceRepo).readArchive(file);
+      ..writeAsStringSync(
+        jsonEncode(<String, dynamic>{
+          'notes': <Object?>[
+            <String, dynamic>{'id': 'n1', 'title': 'قديم'},
+          ],
+        }),
+      );
+    final restore = await BackupService(recordings: sourceRepo)
+        .readArchive(file);
     expect(restore.legacy, isTrue);
     expect(restore.document.notes.single.title, 'قديم');
     expect(restore.recordings, isEmpty);
@@ -141,14 +157,20 @@ void main() {
 
   test('a byte order mark on a json backup does not stop it', () async {
     final file = File('${root.path}/bom.json')
-      ..writeAsStringSync('\uFEFF${jsonEncode(<Object?>[<String, dynamic>{'id': 'n1'}])}');
-    final restore = await BackupService(recordings: sourceRepo).readArchive(file);
+      ..writeAsStringSync(
+        '\uFEFF${jsonEncode(<Object?>[
+          <String, dynamic>{'id': 'n1'},
+        ])}',
+      );
+    final restore = await BackupService(recordings: sourceRepo)
+        .readArchive(file);
     expect(restore.legacy, isTrue);
     expect(restore.document.notes.single.id, 'n1');
   });
 
   test('a file that is not a backup is refused', () async {
-    final file = File('${root.path}/other.json')..writeAsStringSync('{"other":1}');
+    final file = File('${root.path}/other.json')
+      ..writeAsStringSync('{"other":1}');
     await expectLater(
       BackupService(recordings: sourceRepo).readArchive(file),
       throwsFormatException,
@@ -157,7 +179,8 @@ void main() {
 
   test('a file that is gone is refused', () async {
     await expectLater(
-      BackupService(recordings: sourceRepo).readArchive(File('${root.path}/nope.zip')),
+      BackupService(recordings: sourceRepo)
+          .readArchive(File('${root.path}/nope.zip')),
       throwsFormatException,
     );
   });
@@ -180,10 +203,7 @@ void main() {
         const BackupProgress(label: 'x', done: 1, total: 4).fraction,
         0.25,
       );
-      expect(
-        const BackupProgress(label: 'x', done: 9, total: 4).fraction,
-        1.0,
-      );
+      expect(const BackupProgress(label: 'x', done: 9, total: 4).fraction, 1.0);
     });
 
     test('the line under the bar reads like a sentence', () {
@@ -193,8 +213,12 @@ void main() {
         'Packing 1 of 3',
       );
       expect(
-        const BackupProgress(label: 'Packing', done: 1, total: 3, bytes: 2048)
-            .detail,
+        const BackupProgress(
+          label: 'Packing',
+          done: 1,
+          total: 3,
+          bytes: 2048,
+        ).detail,
         'Packing 1 of 3 · 2 KB',
       );
     });

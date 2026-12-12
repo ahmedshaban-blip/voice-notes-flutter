@@ -18,6 +18,7 @@ mixin _Transport on Object {
   String diagnostics();
   void _listen(AudioPlayer player);
   Future<bool> _positionMoves(Duration window);
+
   /// Loads [path] and reports progress through [onChange].
   Future<PlaybackResult> load(String path, {void Function()? onChange}) async {
     final generation = ++_loads;
@@ -49,7 +50,9 @@ mixin _Transport on Object {
     } on PlayerInterruptedException {
       // A newer load took the player over mid-flight.
       return generation == _loads
-          ? const PlaybackResult.failed('The player restarted before this clip loaded.')
+          ? const PlaybackResult.failed(
+              'The player restarted before this clip loaded.',
+            )
           : const PlaybackResult.superseded();
     } on TimeoutException {
       return const PlaybackResult.failed(
@@ -113,7 +116,6 @@ mixin _Transport on Object {
         'The clip did not start playing, so the phone heard nothing. '
             '(${diagnostics()})';
   }
-
 
   /// Moves the play head, so a part of the clip can be played on its own.
   Future<void> seekTo(Duration position) async {

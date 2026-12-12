@@ -51,7 +51,8 @@ class _VoiceNotesAppState extends State<VoiceNotesApp> {
   /// implementation: everything below it takes a contract. A test passes its
   /// own and replaces exactly that one.
   late final SpeechEngine _speech = widget.speechService ?? SpeechService();
-  late final BackupRepository _backup = widget.backupService ??
+  late final BackupRepository _backup =
+      widget.backupService ??
       BackupService(recordings: widget.controller.recordingsRepository);
   late final GoRouter _router = buildRouter(
     controller: widget.controller,

@@ -12,14 +12,17 @@ import 'package:voicenotesflutter/features/recordings/data/repositories/recordin
 void main() {
   setUp(() {
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
-    binding.platformDispatcher.implicitView!.physicalSize =
-        const Size(1080, 2340);
+    binding.platformDispatcher.implicitView!.physicalSize = const Size(
+      1080,
+      2340,
+    );
     binding.platformDispatcher.implicitView!.devicePixelRatio = 2.625;
   });
 
   for (final language in <String>['en', 'ar']) {
-    testWidgets('the first frame is the list, inside the screen ($language)',
-        (tester) async {
+    testWidgets('the first frame is the list, inside the screen ($language)', (
+      tester,
+    ) async {
       final controller = NotesCubit(
         store: MemoryNotesRepository(),
         recordingsRepository: MemoryRecordingsRepository(),

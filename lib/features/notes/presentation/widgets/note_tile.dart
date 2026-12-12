@@ -95,9 +95,8 @@ class NoteTile extends StatelessWidget {
                     if (clipCount > 0) ...<Widget>[
                       Readout(
                         '$clipCount×',
-                        style: AppText.readout(context).copyWith(
-                          color: colors.ink3,
-                        ),
+                        style: AppText.readout(context)
+                            .copyWith(color: colors.ink3),
                       ),
                       const SizedBox(width: Space.s4),
                       Icon(

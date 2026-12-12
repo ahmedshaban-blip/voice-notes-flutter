@@ -31,9 +31,7 @@ class RoundAction extends StatelessWidget {
             height: 26,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              border: Border.all(
-                color: enabled ? colors.line2 : colors.line,
-              ),
+              border: Border.all(color: enabled ? colors.line2 : colors.line),
             ),
             child: Icon(
               icon,

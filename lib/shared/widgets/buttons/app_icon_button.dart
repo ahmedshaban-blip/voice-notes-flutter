@@ -79,7 +79,7 @@ class _AppIconButtonState extends State<AppIconButton> {
               color: _down
                   ? colors.line
                   : (widget.background ??
-                      (widget.filled ? colors.panelHi : colors.panelHi)),
+                        (widget.filled ? colors.panelHi : colors.panelHi)),
               borderRadius: BorderRadius.circular(widget.radius ?? 12),
               border: Border.all(color: colors.line2),
             ),

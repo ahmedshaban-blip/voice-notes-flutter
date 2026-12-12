@@ -5,7 +5,9 @@ extension _Notices on _NotesPageState {
   /// on its own, the way the snackbar used to.
   void _show(String message, {bool isError = false, VoidCallback? retry}) {
     _noticeTimer?.cancel();
-    _refresh(() => _notice = AppNotice(message, isError: isError, retry: retry));
+    _refresh(
+      () => _notice = AppNotice(message, isError: isError, retry: retry),
+    );
     if (!isError) {
       _noticeTimer = Timer(const Duration(seconds: 4), () {
         if (mounted) _refresh(() => _notice = null);

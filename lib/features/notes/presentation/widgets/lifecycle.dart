@@ -32,14 +32,17 @@ extension _EditorLifecycle on _NoteEditorState {
 
   void _lifecycleInitState() {
     WidgetsBinding.instance.addObserver(this);
-    _recordingsSub = widget.controller.stream.listen((_) => _onRecordingsChanged());
+    _recordingsSub = widget.controller.stream.listen(
+      (_) => _onRecordingsChanged(),
+    );
     unawaited(_loadClips());
     unawaited(_checkTranscribeSupport());
   }
 
   void _lifecycleDidChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.resumed) return;
-    final reallyAway = state == AppLifecycleState.paused ||
+    final reallyAway =
+        state == AppLifecycleState.paused ||
         state == AppLifecycleState.hidden ||
         state == AppLifecycleState.detached;
     // The recogniser must not keep the microphone while the app is away. A
@@ -53,9 +56,7 @@ extension _EditorLifecycle on _NoteEditorState {
     // recording at the very moment permission was granted: the counter went
     // back to zero and nothing was captured.
     if (reallyAway) {
-      unawaited(_stopClip(
-        because: _l10n.clipStoppedAway,
-      ));
+      unawaited(_stopClip(because: _l10n.clipStoppedAway));
     }
   }
 

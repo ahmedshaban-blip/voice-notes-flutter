@@ -3,6 +3,7 @@ part of 'backup_service.dart';
 mixin _Writer on Object {
   RecordingsRepository get recordings;
   RecordingsRepository get _audio;
+
   /// Packs [document] and the audio of [recordings] into [target]. A clip whose
   /// file is not on the phone any more is left out and counted, instead of
   /// failing the whole backup.

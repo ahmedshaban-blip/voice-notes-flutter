@@ -8,18 +8,21 @@ import 'package:flutter_test/flutter_test.dart';
 /// a blank line in it, and a placeholder that only one of them has is a crash
 /// the moment that screen is opened in that language.
 void main() {
-  final en = jsonDecode(File('lib/core/localization/app_en.arb').readAsStringSync())
-      as Map<String, dynamic>;
-  final ar = jsonDecode(File('lib/core/localization/app_ar.arb').readAsStringSync())
-      as Map<String, dynamic>;
+  final en = jsonDecode(
+    File('lib/core/localization/app_en.arb').readAsStringSync(),
+  ) as Map<String, dynamic>;
+  final ar = jsonDecode(
+    File('lib/core/localization/app_ar.arb').readAsStringSync(),
+  ) as Map<String, dynamic>;
 
   List<String> messages(Map<String, dynamic> file) =>
       file.keys.where((String key) => !key.startsWith('@')).toList()..sort();
 
-  Set<String> placeholders(String message) => RegExp(r'\{(\w+)\s*[,}]')
-      .allMatches(message)
-      .map((Match match) => match.group(1)!)
-      .toSet();
+  Set<String> placeholders(String message) =>
+      RegExp(r'\{(\w+)\s*[,}]')
+          .allMatches(message)
+          .map((Match match) => match.group(1)!)
+          .toSet();
 
   test('both languages carry the same keys', () {
     expect(messages(ar), messages(en));
@@ -61,8 +64,9 @@ void main() {
   });
 
   test('the generated class carries every key', () {
-    final generated =
-        File('lib/core/localization/generated/app_localizations.dart').readAsStringSync();
+    final generated = File(
+      'lib/core/localization/generated/app_localizations.dart',
+    ).readAsStringSync();
     for (final key in messages(en)) {
       expect(generated.contains(key), isTrue, reason: key);
     }

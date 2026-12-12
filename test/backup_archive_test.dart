@@ -23,7 +23,8 @@ void main() {
     final file = File('${root.path}/a.zip');
     final writer = await BackupArchiveWriter.open(file);
     await writer.addBytes('manifest.json', utf8.encode('{"notes":[]}'));
-    final clip = File('${root.path}/clip.m4a')..writeAsBytesSync(<int>[1, 2, 3, 4, 5]);
+    final clip = File('${root.path}/clip.m4a')
+      ..writeAsBytesSync(<int>[1, 2, 3, 4, 5]);
     await writer.addFile('audio/clip.m4a', clip);
     expect(writer.entryCount, 2);
     expect(writer.length, greaterThan(0));
@@ -31,11 +32,17 @@ void main() {
 
     final archive = await BackupArchive.open(file);
     try {
-      expect(archive.names, containsAll(<String>['manifest.json', 'audio/clip.m4a']));
+      expect(
+        archive.names,
+        containsAll(<String>['manifest.json', 'audio/clip.m4a']),
+      );
       expect(archive.has('audio/clip.m4a'), isTrue);
       expect(archive.has('nope'), isFalse);
       expect(archive.sizeOf('audio/clip.m4a'), 5);
-      expect(utf8.decode(await archive.readBytes('manifest.json')), '{"notes":[]}');
+      expect(
+        utf8.decode(await archive.readBytes('manifest.json')),
+        '{"notes":[]}',
+      );
       expect(await archive.readBytes('audio/clip.m4a'), <int>[1, 2, 3, 4, 5]);
 
       final out = File('${root.path}/out.m4a');
@@ -94,7 +101,8 @@ void main() {
   });
 
   test('something that is not a zip is not a backup', () async {
-    final file = File('${root.path}/e.zip')..writeAsStringSync('hello there, not a zip');
+    final file = File('${root.path}/e.zip')
+      ..writeAsStringSync('hello there, not a zip');
     await expectLater(BackupArchive.open(file), throwsFormatException);
   });
 
@@ -147,7 +155,9 @@ void main() {
 
   group('decodeBackup', () {
     test('reads the web version array of notes', () {
-      final notes = decodeBackup('[{"id":"n1","title":"t","body":"b","pin":1}]');
+      final notes = decodeBackup(
+        '[{"id":"n1","title":"t","body":"b","pin":1}]',
+      );
       expect(notes.notes.single.id, 'n1');
       expect(notes.notes.single.pinned, isTrue);
     });
@@ -235,8 +245,8 @@ List<int> _zipWithDeflatedEntry(String name, List<int> deflated, int plain) {
 List<int> _u16(int value) => <int>[value & 0xFF, (value >> 8) & 0xFF];
 
 List<int> _u32(int value) => <int>[
-      value & 0xFF,
-      (value >> 8) & 0xFF,
-      (value >> 16) & 0xFF,
-      (value >> 24) & 0xFF,
-    ];
+  value & 0xFF,
+  (value >> 8) & 0xFF,
+  (value >> 16) & 0xFF,
+  (value >> 24) & 0xFF,
+];

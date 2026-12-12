@@ -80,28 +80,26 @@ void main() {
   });
 
   group('writeSegment', () {
-    test('a growing guess replaces the previous words instead of repeating them',
-        () {
-      const empty = TextEditingValue(
-        text: 'قائمة',
-        selection: TextSelection.collapsed(offset: 5),
-      );
-      final first = writeSegment(
-        empty,
-        words: 'واحد',
-        replace: false,
-      );
-      expect(first.value.text, 'قائمة واحد');
+    test(
+      'a growing guess replaces the previous words instead of repeating them',
+      () {
+        const empty = TextEditingValue(
+          text: 'قائمة',
+          selection: TextSelection.collapsed(offset: 5),
+        );
+        final first = writeSegment(empty, words: 'واحد', replace: false);
+        expect(first.value.text, 'قائمة واحد');
 
-      final second = writeSegment(
-        first.value,
-        words: 'واحد اتنين',
-        start: first.start,
-        previous: first.inserted,
-        replace: true,
-      );
-      expect(second.value.text, 'قائمة واحد اتنين');
-    });
+        final second = writeSegment(
+          first.value,
+          words: 'واحد اتنين',
+          start: first.start,
+          previous: first.inserted,
+          replace: true,
+        );
+        expect(second.value.text, 'قائمة واحد اتنين');
+      },
+    );
 
     test('a new phrase is inserted after the previous one', () {
       const empty = TextEditingValue(

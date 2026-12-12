@@ -48,7 +48,7 @@ class SpeakerPrep {
 /// volume, where the microphone can hear it.
 class SpeakerAudio {
   SpeakerAudio({MethodChannel channel = const MethodChannel(channelName)})
-      : _channel = channel;
+    : _channel = channel;
 
   static const String channelName =
       'com.ahmedshaban.voicenotesflutter/speaker_audio';
@@ -61,10 +61,10 @@ class SpeakerAudio {
     try {
       final answer = await _channel.invokeMapMethod<String, Object?>('prepare');
       if (answer == null) return SpeakerPrep.unknown;
-      final external = (answer['external'] as List<Object?>? ??
-              const <Object?>[])
-          .whereType<String>()
-          .toList(growable: false);
+      final external =
+          (answer['external'] as List<Object?>? ?? const <Object?>[])
+              .whereType<String>()
+              .toList(growable: false);
       return SpeakerPrep(
         volume: (answer['volume'] as num?)?.toInt() ?? -1,
         maxVolume: (answer['maxVolume'] as num?)?.toInt() ?? -1,

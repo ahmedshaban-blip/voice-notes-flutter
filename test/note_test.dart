@@ -10,13 +10,13 @@ void main() {
   final updated = DateTime(2026, 12, 2, 9, 15);
 
   Note sample() => Note(
-        id: 'n1',
-        title: 'قائمة',
-        body: 'حليب\nخبز',
-        pinned: true,
-        created: created,
-        updated: updated,
-      );
+    id: 'n1',
+    title: 'قائمة',
+    body: 'حليب\nخبز',
+    pinned: true,
+    created: created,
+    updated: updated,
+  );
 
   test('json round trip keeps every field', () {
     final restored = Note.fromJson(sample().toJson());

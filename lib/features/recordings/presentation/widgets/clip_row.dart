@@ -94,7 +94,10 @@ class ClipRow extends StatelessWidget {
               const SizedBox(width: Space.s8),
               Flexible(
                 child: Text(
-                  l10n.clipIndexLine(index, clipStamp(context, recording.created)),
+                  l10n.clipIndexLine(
+                    index,
+                    clipStamp(context, recording.created),
+                  ),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: AppText.metaBase.copyWith(color: colors.ink2),

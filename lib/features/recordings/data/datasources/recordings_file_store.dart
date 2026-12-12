@@ -28,7 +28,12 @@ abstract interface class RecordingsFileStore {
 
   /// Null when the audio is there and readable, or the problem in one of the
   /// three words the row shows.
-  Future<String?> problemFor(String fileName, {required String missing, required String empty, required String Function(Object) unreadable});
+  Future<String?> problemFor(
+    String fileName, {
+    required String missing,
+    required String empty,
+    required String Function(Object) unreadable,
+  });
 }
 
 /// `recordings.json` next to `notes.json`, audio in an `audio/` folder beside

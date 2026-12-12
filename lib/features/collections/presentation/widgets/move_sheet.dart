@@ -61,7 +61,8 @@ Future<void> showMoveSheet(
                   trailing: note.collectionId == null
                       ? Icon(Icons.check_rounded, size: 18, color: colors.ink)
                       : null,
-                  onTap: () => Navigator.of(sheetContext).pop(collectionNoneValue),
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(collectionNoneValue),
                 ),
                 for (final collection in controller.collections)
                   SheetAction(
@@ -75,7 +76,8 @@ Future<void> showMoveSheet(
                 SheetAction(
                   icon: Icons.create_new_folder_outlined,
                   label: l10n.newCollectionEllipsis,
-                  onTap: () => Navigator.of(sheetContext).pop(collectionNewValue),
+                  onTap: () =>
+                      Navigator.of(sheetContext).pop(collectionNewValue),
                 ),
               ],
             ),

@@ -1,33 +1,40 @@
 part of 'notes_cubit.dart';
 
 mixin _RecordingsActions on Cubit<NotesState>, _Selectors {
-
   /// Adds a finished recording to the index and writes it down straight away:
   /// a crash right after a dictation must not orphan the audio.
   Future<void> addRecording(Recording recording) async {
-    emit(state.copyWith(
-      recordings: <Recording>[...state.recordings, recording],
-    ));
-    await recordingsRepository
-        .save(RecordingsIndex(recordings: state.recordings));
+    emit(
+      state.copyWith(recordings: <Recording>[...state.recordings, recording]),
+    );
+    await recordingsRepository.save(
+      RecordingsIndex(recordings: state.recordings),
+    );
   }
 
   Future<void> removeRecording(String id) async {
-    final mine =
-        state.recordings.where((r) => r.id == id).toList(growable: false);
+    final mine = state.recordings
+        .where((r) => r.id == id)
+        .toList(growable: false);
     if (mine.isEmpty) return;
-    emit(state.copyWith(
-      recordings: state.recordings.where((r) => r.id != id).toList(growable: false),
-    ));
+    emit(
+      state.copyWith(
+        recordings: state.recordings
+            .where((r) => r.id != id)
+            .toList(growable: false),
+      ),
+    );
     await recordingsRepository.deleteFiles(mine.map((r) => r.fileName));
-    await recordingsRepository
-        .save(RecordingsIndex(recordings: state.recordings));
+    await recordingsRepository.save(
+      RecordingsIndex(recordings: state.recordings),
+    );
   }
 
   Future<void> _dropRecordingFiles(List<Recording> gone) async {
     await recordingsRepository.deleteFiles(gone.map((r) => r.fileName));
-    await recordingsRepository
-        .save(RecordingsIndex(recordings: state.recordings));
+    await recordingsRepository.save(
+      RecordingsIndex(recordings: state.recordings),
+    );
   }
 
   /// The recordings index as it is on disk, so a backup can pack it with the
@@ -50,11 +57,12 @@ mixin _RecordingsActions on Cubit<NotesState>, _Selectors {
       added.add(recording);
     }
     if (added.isEmpty) return 0;
-    emit(state.copyWith(
-      recordings: <Recording>[...state.recordings, ...added],
-    ));
-    await recordingsRepository
-        .save(RecordingsIndex(recordings: state.recordings));
+    emit(
+      state.copyWith(recordings: <Recording>[...state.recordings, ...added]),
+    );
+    await recordingsRepository.save(
+      RecordingsIndex(recordings: state.recordings),
+    );
     return added.length;
   }
 }

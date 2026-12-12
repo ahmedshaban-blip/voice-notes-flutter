@@ -1,7 +1,6 @@
 part of 'editor_pane.dart';
 
 extension _EditorNoteActions on _NoteEditorState {
-
   void _onTitleChanged(String value) {
     widget.controller.editNote(widget.note.id, title: value);
     _refresh(() {});

@@ -50,25 +50,25 @@ extension _PanelSheet on RecordingsPanel {
                           ClipRow(
                             recording: recordings[index],
                             index: index + 1,
-                            playing: loadedId == recordings[index].id &&
+                            playing:
+                                loadedId == recordings[index].id &&
                                 playingId == recordings[index].id,
                             position: loadedId == recordings[index].id
                                 ? position
                                 : Duration.zero,
-                            total: loadedId == recordings[index].id &&
+                            total:
+                                loadedId == recordings[index].id &&
                                     total > Duration.zero
                                 ? total
                                 : Duration(
-                                    milliseconds:
-                                        recordings[index].durationMs,
+                                    milliseconds: recordings[index].durationMs,
                                   ),
                             busy: busyId == recordings[index].id,
                             missing: missing.contains(recordings[index].id),
                             showTranscribe: canTranscribe,
                             note: notes[recordings[index].id],
                             onPlay: () => onPlay(recordings[index]),
-                            onTranscribe: () =>
-                                onTranscribe(recordings[index]),
+                            onTranscribe: () => onTranscribe(recordings[index]),
                             onDelete: () => onDelete(recordings[index]),
                           ),
                       ],

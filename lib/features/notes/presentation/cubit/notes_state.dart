@@ -66,33 +66,35 @@ sealed class NotesState {
     return switch (next) {
       NotesStatus.loading => NotesLoading(),
       NotesStatus.error => NotesFailed(
-          (saveError == _keep ? this.saveError : saveError as String?) ??
-              'Could not save',
-          notes: notes ?? this.notes,
-          collections: collections ?? this.collections,
-          recordings: recordings ?? this.recordings,
-          view: view ?? this.view,
-          query: query ?? this.query,
-          selectedId:
-              identical(selectedId, _keep) ? this.selectedId : selectedId as String?,
-          settings: settings ?? this.settings,
-          lastSavedAt: identical(lastSavedAt, _keep)
-              ? this.lastSavedAt
-              : lastSavedAt as DateTime?,
-        ),
+        (saveError == _keep ? this.saveError : saveError as String?) ??
+            'Could not save',
+        notes: notes ?? this.notes,
+        collections: collections ?? this.collections,
+        recordings: recordings ?? this.recordings,
+        view: view ?? this.view,
+        query: query ?? this.query,
+        selectedId: identical(selectedId, _keep)
+            ? this.selectedId
+            : selectedId as String?,
+        settings: settings ?? this.settings,
+        lastSavedAt: identical(lastSavedAt, _keep)
+            ? this.lastSavedAt
+            : lastSavedAt as DateTime?,
+      ),
       NotesStatus.ready => NotesReady(
-          notes: notes ?? this.notes,
-          collections: collections ?? this.collections,
-          recordings: recordings ?? this.recordings,
-          view: view ?? this.view,
-          query: query ?? this.query,
-          selectedId:
-              identical(selectedId, _keep) ? this.selectedId : selectedId as String?,
-          settings: settings ?? this.settings,
-          lastSavedAt: identical(lastSavedAt, _keep)
-              ? this.lastSavedAt
-              : lastSavedAt as DateTime?,
-        ),
+        notes: notes ?? this.notes,
+        collections: collections ?? this.collections,
+        recordings: recordings ?? this.recordings,
+        view: view ?? this.view,
+        query: query ?? this.query,
+        selectedId: identical(selectedId, _keep)
+            ? this.selectedId
+            : selectedId as String?,
+        settings: settings ?? this.settings,
+        lastSavedAt: identical(lastSavedAt, _keep)
+            ? this.lastSavedAt
+            : lastSavedAt as DateTime?,
+      ),
     };
   }
 }
@@ -101,8 +103,7 @@ const Object _keep = Object();
 
 /// Nothing has been read from the phone yet.
 final class NotesLoading extends NotesState {
-  const NotesLoading()
-      : super(status: NotesStatus.loading, lastSavedAt: null);
+  const NotesLoading() : super(status: NotesStatus.loading, lastSavedAt: null);
 }
 
 /// The notes are on screen.

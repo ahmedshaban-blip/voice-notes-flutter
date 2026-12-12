@@ -34,8 +34,7 @@ class _FakeSpeech extends SpeechService {
     required void Function(SpeechProblem problem) onProblem,
     void Function(double level)? onLevel,
     void Function(String status)? onStatus,
-  }) async =>
-      false;
+  }) async => false;
 
   @override
   Future<void> stop() async {}
@@ -54,8 +53,9 @@ class _SilentPlayer extends AudioPlayerService {
   }
 
   @override
-  Future<String?> play({Duration confirmWindow = const Duration(milliseconds: 2500)}) async =>
-      null;
+  Future<String?> play({
+    Duration confirmWindow = const Duration(milliseconds: 2500),
+  }) async => null;
 
   @override
   Future<void> stop() async {}
@@ -67,8 +67,8 @@ class _SilentPlayer extends AudioPlayerService {
 Future<void> _loadFonts() async {
   final plex = FontLoader('IBMPlexArabic');
   for (final weight in <String>['Regular', 'Medium', 'SemiBold', 'Bold']) {
-    final bytes =
-        File('assets/fonts/IBMPlexSansArabic-$weight.ttf').readAsBytesSync();
+    final bytes = File('assets/fonts/IBMPlexSansArabic-$weight.ttf')
+        .readAsBytesSync();
     plex.addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
   }
   await plex.load();
@@ -77,8 +77,8 @@ Future<void> _loadFonts() async {
   // without it those lines render as empty boxes.
   final mono = FontLoader('JetBrainsMono');
   for (final weight in <String>['Medium', 'Bold']) {
-    final bytes =
-        File('assets/fonts/JetBrainsMono-$weight.ttf').readAsBytesSync();
+    final bytes = File('assets/fonts/JetBrainsMono-$weight.ttf')
+        .readAsBytesSync();
     mono.addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
   }
   await mono.load();
@@ -87,8 +87,8 @@ Future<void> _loadFonts() async {
   // back to Plex above, exactly as they do on the phone.
   final headings = FontLoader('SpaceGrotesk');
   for (final weight in <String>['Medium', 'SemiBold', 'Bold']) {
-    final bytes =
-        File('assets/fonts/SpaceGrotesk-$weight.ttf').readAsBytesSync();
+    final bytes = File('assets/fonts/SpaceGrotesk-$weight.ttf')
+        .readAsBytesSync();
     headings.addFont(Future<ByteData>.value(ByteData.sublistView(bytes)));
   }
   await headings.load();
@@ -109,9 +109,9 @@ Future<void> _loadFonts() async {
 }
 
 List<Collection> _collections() => <Collection>[
-      Collection(id: 'c1', name: 'شغل', created: DateTime(2026, 11, 20)),
-      Collection(id: 'c2', name: 'Personal', created: DateTime(2026, 11, 22)),
-    ];
+  Collection(id: 'c1', name: 'شغل', created: DateTime(2026, 11, 20)),
+  Collection(id: 'c2', name: 'Personal', created: DateTime(2026, 11, 22)),
+];
 
 List<Note> _seed({bool grouped = false}) {
   final base = DateTime(2026, 12, 7, 9);
@@ -121,7 +121,8 @@ List<Note> _seed({bool grouped = false}) {
       id: 'a',
       collectionId: inCollection('c1'),
       title: 'اجتماع فريق الموبايل',
-      body: 'أكلم محمد عن الـ release بكرة الصبح. '
+      body:
+          'أكلم محمد عن الـ release بكرة الصبح. '
           'محتاجين نراجع الـ performance قبل ما نرفع النسخة على الـ store.',
       pinned: true,
       created: base.subtract(const Duration(days: 1)),
@@ -139,7 +140,8 @@ List<Note> _seed({bool grouped = false}) {
       id: 'c',
       collectionId: inCollection('c2'),
       title: 'أفكار للسيرة الذاتية',
-      body: 'أضيف مشروع Flutter الأخير، وأكتب عن الـ CI/CD pipeline اللي عملته.',
+      body:
+          'أضيف مشروع Flutter الأخير، وأكتب عن الـ CI/CD pipeline اللي عملته.',
       created: base.subtract(const Duration(days: 4)),
       updated: base.subtract(const Duration(days: 1)),
     ),
@@ -147,7 +149,8 @@ List<Note> _seed({bool grouped = false}) {
       id: 'd',
       collectionId: inCollection('c1'),
       title: 'Interview notes',
-      body: 'They asked about state management, testing and how I handle '
+      body:
+          'They asked about state management, testing and how I handle '
           'offline-first data. Follow up on Thursday.',
       created: base.subtract(const Duration(days: 6)),
       updated: base.subtract(const Duration(days: 2)),
@@ -175,7 +178,8 @@ List<Note> _seedRecent() {
       id: 'a',
       collectionId: 'c1',
       title: 'اجتماع فريق الموبايل',
-      body: 'أكلم محمد عن الـ release بكرة الصبح. '
+      body:
+          'أكلم محمد عن الـ release بكرة الصبح. '
           'محتاجين نراجع الـ performance قبل ما نرفع النسخة على الـ store.',
       created: daysAgo(2),
       updated: daysAgo(0, hour: 9),
@@ -192,14 +196,16 @@ List<Note> _seedRecent() {
       id: 'c',
       collectionId: 'c2',
       title: 'أفكار للسيرة الذاتية',
-      body: 'أضيف مشروع Flutter الأخير، وأكتب عن الـ CI/CD pipeline اللي عملته.',
+      body:
+          'أضيف مشروع Flutter الأخير، وأكتب عن الـ CI/CD pipeline اللي عملته.',
       created: daysAgo(9),
       updated: daysAgo(3, hour: 18),
     ),
     Note(
       id: 'd',
       title: 'Interview notes',
-      body: 'They asked about state management, testing and how I handle '
+      body:
+          'They asked about state management, testing and how I handle '
           'offline-first data. Follow up on Thursday.',
       created: daysAgo(20),
       updated: daysAgo(12, hour: 11),
@@ -273,7 +279,11 @@ void main() {
   });
 
   testWidgets('phone list with collections', (tester) async {
-    await _pump(tester, seed: _seed(grouped: true), collections: _collections());
+    await _pump(
+      tester,
+      seed: _seed(grouped: true),
+      collections: _collections(),
+    );
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/phone_collections_light.png'),
@@ -378,8 +388,10 @@ void main() {
     await tester.pumpAndSettle();
     // Scroll to the very end of the sheet, where the footer lives.
     for (var i = 0; i < 3; i++) {
-      await tester.drag(find.byType(SingleChildScrollView).last,
-          const Offset(0, -400));
+      await tester.drag(
+        find.byType(SingleChildScrollView).last,
+        const Offset(0, -400),
+      );
       await tester.pumpAndSettle();
     }
     await expectLater(
@@ -436,7 +448,13 @@ void main() {
   });
 
   testWidgets('phone editor arabic dark', (tester) async {
-    await _pump(tester, seed: _seed(), selectedId: 'a', dark: true, language: 'ar');
+    await _pump(
+      tester,
+      seed: _seed(),
+      selectedId: 'a',
+      dark: true,
+      language: 'ar',
+    );
     await expectLater(
       find.byType(MaterialApp),
       matchesGoldenFile('goldens/phone_editor_ar_dark.png'),

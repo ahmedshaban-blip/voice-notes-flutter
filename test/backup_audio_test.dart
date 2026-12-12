@@ -27,7 +27,9 @@ void main() {
   /// A phone's audio folder, pointed at a temp folder instead of the app's.
   FileRecordingsRepository phone(String name) {
     final directory = Directory('${root.path}/$name');
-    return FileRecordingsRepository(store: FileRecordingsStore(directory: () async => directory));
+    return FileRecordingsRepository(
+      store: FileRecordingsStore(directory: () async => directory),
+    );
   }
 
   Future<NotesCubit> phoneController(String name) async {
@@ -74,7 +76,12 @@ void main() {
       final note = controller.createNote();
       controller.editNote(note.id, title: 'With a clip', body: 'text');
       final bytes = clipBytes(4096);
-      await addClip(controller, noteId: note.id, fileName: 'r1.m4a', bytes: bytes);
+      await addClip(
+        controller,
+        noteId: note.id,
+        fileName: 'r1.m4a',
+        bytes: bytes,
+      );
       await controller.flush();
 
       final target = File('${root.path}/backup.zip');
@@ -115,7 +122,12 @@ void main() {
       final controller = await phoneController('phone');
       addTearDown(controller.close);
       final note = controller.createNote();
-      await addClip(controller, noteId: note.id, fileName: 'r1.m4a', bytes: clipBytes(512));
+      await addClip(
+        controller,
+        noteId: note.id,
+        fileName: 'r1.m4a',
+        bytes: clipBytes(512),
+      );
 
       final target = File('${root.path}/backup.zip');
       await BackupService(recordings: phone('phone')).writeArchive(
@@ -135,7 +147,12 @@ void main() {
       final controller = await phoneController('phone');
       addTearDown(controller.close);
       final note = controller.createNote();
-      await addClip(controller, noteId: note.id, fileName: 'r1.m4a', bytes: clipBytes(256));
+      await addClip(
+        controller,
+        noteId: note.id,
+        fileName: 'r1.m4a',
+        bytes: clipBytes(256),
+      );
       await controller.addRecording(
         Recording(
           id: 'r-gone',
@@ -169,7 +186,12 @@ void main() {
       final note = original.createNote();
       original.editNote(note.id, title: 'With a clip', body: 'text');
       final bytes = clipBytes(6000);
-      await addClip(original, noteId: note.id, fileName: 'r1.m4a', bytes: bytes);
+      await addClip(
+        original,
+        noteId: note.id,
+        fileName: 'r1.m4a',
+        bytes: bytes,
+      );
       await original.flush();
 
       final target = File('${root.path}/backup.zip');
@@ -181,7 +203,8 @@ void main() {
 
       // A fresh install: nothing on it yet.
       final restoredPhone = phone('restored');
-      final backup = await BackupService(recordings: restoredPhone).readArchive(target);
+      final backup = await BackupService(recordings: restoredPhone)
+          .readArchive(target);
       expect(backup.legacy, isFalse);
       expect(backup.audioFiles, 1);
       expect(backup.skippedAudio, 0);
@@ -215,7 +238,12 @@ void main() {
       final original = await phoneController('phone');
       addTearDown(original.close);
       final note = original.createNote();
-      await addClip(original, noteId: note.id, fileName: 'r1.m4a', bytes: clipBytes(300));
+      await addClip(
+        original,
+        noteId: note.id,
+        fileName: 'r1.m4a',
+        bytes: clipBytes(300),
+      );
 
       final target = File('${root.path}/backup.zip');
       await BackupService(recordings: phone('phone')).writeArchive(
@@ -265,23 +293,32 @@ void main() {
   group('older backups', () {
     test('a JSON backup from 1.0.19 still restores, notes only', () async {
       final legacy = File('${root.path}/voice-notes-2026-12-09.json');
-      await legacy.writeAsString(jsonEncode(<String, dynamic>{
-        'version': 2,
-        'notes': <Map<String, dynamic>>[
-          <String, dynamic>{
-            'id': 'n-old',
-            'title': 'Old note',
-            'body': 'from the old backup',
-            'pin': 0,
-            'created': 1765000000000,
-            'updated': 1765000000000,
+      await legacy.writeAsString(
+        jsonEncode(<String, dynamic>{
+          'version': 2,
+          'notes': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'n-old',
+              'title': 'Old note',
+              'body': 'from the old backup',
+              'pin': 0,
+              'created': 1765000000000,
+              'updated': 1765000000000,
+            },
+          ],
+          'collections': <Map<String, dynamic>>[
+            <String, dynamic>{
+              'id': 'c-old',
+              'name': 'Work',
+              'created': 1765000000000,
+            },
+          ],
+          'settings': <String, dynamic>{
+            'localeId': 'ar-EG',
+            'themeMode': 'dark',
           },
-        ],
-        'collections': <Map<String, dynamic>>[
-          <String, dynamic>{'id': 'c-old', 'name': 'Work', 'created': 1765000000000},
-        ],
-        'settings': <String, dynamic>{'localeId': 'ar-EG', 'themeMode': 'dark'},
-      }));
+        }),
+      );
 
       final service = BackupService(recordings: phone('restored'));
       final backup = await service.readArchive(legacy);
@@ -308,18 +345,12 @@ void main() {
       final legacy = File('${root.path}/notes.json');
       await legacy.writeAsString(
         '\uFEFF${jsonEncode(<Map<String, dynamic>>[
-          <String, dynamic>{
-            'id': 'n-web',
-            'title': 'From the web app',
-            'body': 'still here',
-            'pin': 1,
-            'created': 1765000000000,
-            'updated': 1765000000000,
-          },
+          <String, dynamic>{'id': 'n-web', 'title': 'From the web app', 'body': 'still here', 'pin': 1, 'created': 1765000000000, 'updated': 1765000000000},
         ])}',
       );
 
-      final backup = await BackupService(recordings: phone('restored')).readArchive(legacy);
+      final backup = await BackupService(recordings: phone('restored'))
+          .readArchive(legacy);
       expect(backup.legacy, isTrue);
       expect(backup.document.notes.single.pinned, isTrue);
       expect(backup.document.notes.single.body, 'still here');

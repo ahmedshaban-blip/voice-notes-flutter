@@ -22,7 +22,8 @@ class VisibleNotes {
       for (final note in notes)
         if (_inView(note, view) &&
             (needle.isEmpty ||
-                normalizeForSearch('${note.title} ${note.body}').contains(needle)))
+                normalizeForSearch('${note.title} ${note.body}')
+                    .contains(needle)))
           note,
     ];
     matched.sort((a, b) {

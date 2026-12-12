@@ -76,7 +76,9 @@ extension _EditorView on _NoteEditorState {
                         decoration: InputDecoration(
                           isCollapsed: true,
                           border: InputBorder.none,
-                          contentPadding: const EdgeInsets.symmetric(vertical: 18),
+                          contentPadding: const EdgeInsets.symmetric(
+                            vertical: 18,
+                          ),
                           hintText: _l10n.editorBodyHint,
                           hintStyle: AppText.body(colors)
                               .copyWith(color: colors.inkFaint),

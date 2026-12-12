@@ -82,10 +82,12 @@ class NoteEditor extends StatefulWidget {
 class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   /// Runs [fn] through setState. Extension parts call this.
   void _refresh(VoidCallback fn) => setState(fn);
-  late final TextEditingController _title =
-      TextEditingController(text: widget.note.title);
-  late final TextEditingController _body =
-      TextEditingController(text: widget.note.body);
+  late final TextEditingController _title = TextEditingController(
+    text: widget.note.title,
+  );
+  late final TextEditingController _body = TextEditingController(
+    text: widget.note.body,
+  );
   final FocusNode _bodyFocus = FocusNode();
   final ValueNotifier<double> _level = ValueNotifier<double>(0);
   // Built on first use: a note with no audio must never touch the plugins,
@@ -93,23 +95,26 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   ClipPlayer? _playerInstance;
   ClipPlayer? _transcribePlayerInstance;
   ClipTranscription? _transcriberInstance;
+
   /// The take that is running, if one is. The editor only draws it.
   late EditorClipRecorder _clipRecorder;
   bool _clipRecorderReady = false;
   ClipPlayer get _player =>
       _playerInstance ??= widget.player ?? AudioPlayerService();
+
   /// The player a transcribe uses. It is a player of its own because it must
   /// ignore the audio focus the recogniser's service asks for when it opens the
   /// microphone; the ordinary player keeps obeying it, so a phone call still
   /// pauses a clip that is only being listened to by him.
-  ClipPlayer get _transcribePlayer => _transcribePlayerInstance ??=
-      AudioPlayerService(
+  ClipPlayer get _transcribePlayer =>
+      _transcribePlayerInstance ??= AudioPlayerService(
         handleInterruptions: false,
         handleAudioSessionActivation: false,
       );
   ClipTranscription get _transcriber => _transcriberInstance ??=
       widget.transcriber ??
-          ClipTranscriber(speech: widget.speech, player: _transcribePlayer);
+      ClipTranscriber(speech: widget.speech, player: _transcribePlayer);
+
   /// Every recording kept for this note, newest first, and which one the
   /// player holds.
   List<Recording> _clips = const <Recording>[];
@@ -117,38 +122,50 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   String? _playingId;
   bool _audioBusy = false;
   String? _audioHint;
+
   /// The row whose action is running right now, so only that row shows
   /// "Working…" and the rest of the panel stays usable.
   String? _busyId;
+
   /// What a row should say about itself: why it could not play, what it is
   /// doing, why it stopped. Keyed by recording id.
   final Map<String, String> _rowNotes = <String, String>{};
+
   /// Recordings whose audio is no longer on this phone.
   Set<String> _missing = <String>{};
+
   /// The hard deadline for one transcribe, armed before the first await, so no
   /// stalled native call can leave a row on "Working…" for ever.
   Timer? _transcribeWatchdog;
+
   /// Watches the recordings the cubit holds, so a clip that arrives while the
   /// note is open shows up.
   StreamSubscription<NotesState>? _recordingsSub;
+
   /// True while a transcribe is running: dictation cannot start on top of it,
   /// and nothing it does is reported as a dictation failure.
   bool _transcribing = false;
+
   /// Whether this phone can read a recording, and why not when it cannot.
   TranscribeSupport? _transcribeSupport;
+
   /// One clip load wins: an older, slower answer never blanks a newer one.
   int _clipLoads = 0;
+
   /// One transcribe wins: a call that was ended by its watchdog must not clear
   /// the deadline of the run that replaced it.
   int _transcribeRuns = 0;
+
   /// The voice clip the standalone recorder is capturing right now.
   bool get _clipRecording => _clipRecorder.recording;
   Duration get _clipElapsed => _clipRecorder.elapsed;
   bool _listening = false;
   bool _wantsListening = false;
+
   /// Counts listening sessions, so a late callback from a session that already
   /// ended cannot write into the note a second time.
   int _session = 0;
+
   /// The dictation segment currently being written into the note: where it
   /// starts, what text sits there, and the words it represents.
   int? _segStart;
@@ -159,8 +176,10 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
   String? _status;
   int _silentRestarts = 0;
   Timer? _restartTimer;
+
   /// True while the delete confirmation bar is open under the top bar.
   bool _confirmDeleteOpen = false;
+
   /// The words for a clip whose file cannot be read. Captured once the context
   /// is ready, because initState loads the clips before that.
   FileProblemText _problemText = const FileProblemText();
@@ -170,15 +189,18 @@ class _NoteEditorState extends State<NoteEditor> with WidgetsBindingObserver {
     super.didChangeDependencies();
     _lifecycleDidChangeDependencies();
   }
+
   @override
   void initState() {
     super.initState();
     _lifecycleInitState();
   }
+
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     _lifecycleDidChangeAppLifecycleState(state);
   }
+
   @override
   void dispose() {
     _lifecycleDispose();

@@ -62,7 +62,10 @@ extension _Session on ClipTranscriber {
 
     // The sound starts only once the recogniser says it is listening: a clip
     // played into a session that has not opened yet is a clip nobody heard.
-    await listening.future.timeout(const Duration(seconds: 8), onTimeout: () {});
+    await listening.future.timeout(
+      const Duration(seconds: 8),
+      onTimeout: () {},
+    );
     if (stopped()) {
       await _speech.cancel();
       return _Attempt(played: Duration.zero, words: best, problem: problem);

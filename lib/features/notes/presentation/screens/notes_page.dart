@@ -73,21 +73,27 @@ class _NotesPageState extends State<NotesPage> {
   void _createNote() {
     widget.controller.createNote();
   }
+
   /// Runs [work] behind a small progress sheet, so a backup of a lot of audio
   /// says what it is doing instead of looking frozen.
   Future<T> _withProgress<T>(
     String title,
     Future<T> Function(void Function(BackupProgress progress) report) work,
   ) async {
-    final progress = ValueNotifier<BackupProgress>(BackupProgress(label: title));
+    final progress = ValueNotifier<BackupProgress>(
+      BackupProgress(label: title),
+    );
     var shown = false;
     if (mounted) {
       shown = true;
-      unawaited(showDialog<void>(
-        context: context,
-        barrierDismissible: false,
-        builder: (_) => _BackupProgressSheet(progress: progress, title: title),
-      ));
+      unawaited(
+        showDialog<void>(
+          context: context,
+          barrierDismissible: false,
+          builder: (_) =>
+              _BackupProgressSheet(progress: progress, title: title),
+        ),
+      );
     }
     try {
       return await work((value) => progress.value = value);
@@ -97,10 +103,10 @@ class _NotesPageState extends State<NotesPage> {
       }
     }
   }
+
   @override
   void dispose() {
     _noticeTimer?.cancel();
     super.dispose();
   }
 }
-

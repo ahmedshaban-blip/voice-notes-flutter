@@ -13,7 +13,7 @@ import 'package:voicenotesflutter/features/notes/domain/repositories/notes_repos
 /// overwritten. Where the bytes sit is the store's business.
 class FileNotesRepository implements NotesRepository {
   FileNotesRepository({NotesDocumentStore? store})
-      : _store = store ?? FileNotesDocumentStore();
+    : _store = store ?? FileNotesDocumentStore();
 
   final NotesDocumentStore _store;
 

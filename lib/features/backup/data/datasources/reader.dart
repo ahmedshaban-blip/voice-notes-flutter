@@ -3,6 +3,7 @@ part of 'backup_service.dart';
 mixin _Reader on Object {
   RecordingsRepository get recordings;
   RecordingsRepository get _audio;
+
   /// Reads a backup: a ZIP with the audio, or the JSON file the builds before
   /// 1.0.20 wrote. Throws [FormatException] when it is neither.
   Future<BackupRestore> readArchive(
@@ -26,7 +27,10 @@ mixin _Reader on Object {
         throw const FormatException('Not a notes backup');
       }
       final decoded = jsonDecode(
-        utf8.decode(await archive.readBytes(_manifestName), allowMalformed: true),
+        utf8.decode(
+          await archive.readBytes(_manifestName),
+          allowMalformed: true,
+        ),
       );
       if (decoded is! Map) throw const FormatException('Not a notes backup');
       final manifest = decoded.cast<String, dynamic>();
@@ -61,7 +65,10 @@ mixin _Reader on Object {
             final there = await target.exists() && await target.length() > 0;
             if (!there) {
               await target.parent.create(recursive: true);
-              await archive.extractTo('$_audioFolder/${recording.fileName}', target);
+              await archive.extractTo(
+                '$_audioFolder/${recording.fileName}',
+                target,
+              );
               unpacked++;
               bytes += await target.length();
             }

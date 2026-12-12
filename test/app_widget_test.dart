@@ -36,19 +36,22 @@ class FakeSpeechService extends SpeechService {
 }
 
 Note note(String id, String title, String body, {bool pinned = false}) => Note(
-      id: id,
-      title: title,
-      body: body,
-      pinned: pinned,
-      created: DateTime(2026, 12, 1, 10),
-      updated: DateTime(2026, 12, 6, 18, 20),
-    );
+  id: id,
+  title: title,
+  body: body,
+  pinned: pinned,
+  created: DateTime(2026, 12, 1, 10),
+  updated: DateTime(2026, 12, 6, 18, 20),
+);
 
 Future<NotesCubit> pumpApp(
   WidgetTester tester, {
   List<Note> seed = const <Note>[],
 }) async {
-  final controller = NotesCubit(store: MemoryNotesRepository(), recordingsRepository: MemoryRecordingsRepository());
+  final controller = NotesCubit(
+    store: MemoryNotesRepository(),
+    recordingsRepository: MemoryRecordingsRepository(),
+  );
   await controller.load();
   if (seed.isNotEmpty) {
     controller.importNotes(seed);
@@ -64,7 +67,10 @@ Future<NotesCubit> pumpApp(
 void main() {
   setUp(() {
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
-    binding.platformDispatcher.implicitView!.physicalSize = const Size(1080, 2340);
+    binding.platformDispatcher.implicitView!.physicalSize = const Size(
+      1080,
+      2340,
+    );
     binding.platformDispatcher.implicitView!.devicePixelRatio = 2.625;
   });
 
@@ -74,7 +80,9 @@ void main() {
     expect(find.text('New note'), findsOneWidget);
   });
 
-  testWidgets('settings sheet updates immediately when the theme changes', (tester) async {
+  testWidgets('settings sheet updates immediately when the theme changes', (
+    tester,
+  ) async {
     final controller = await pumpApp(tester);
     addTearDown(controller.close);
 
@@ -141,7 +149,9 @@ void main() {
     expect(find.text('Shopping'), findsNothing);
   });
 
-  testWidgets('pinning a note moves it into the pinned section', (tester) async {
+  testWidgets('pinning a note moves it into the pinned section', (
+    tester,
+  ) async {
     final controller = await pumpApp(
       tester,
       seed: <Note>[
@@ -185,7 +195,10 @@ void main() {
 
   testWidgets('wide layout shows list and editor together', (tester) async {
     final binding = TestWidgetsFlutterBinding.ensureInitialized();
-    binding.platformDispatcher.implicitView!.physicalSize = const Size(2400, 1600);
+    binding.platformDispatcher.implicitView!.physicalSize = const Size(
+      2400,
+      1600,
+    );
     binding.platformDispatcher.implicitView!.devicePixelRatio = 2;
 
     await pumpApp(tester, seed: <Note>[note('1', 'قائمة', 'أحمد اتصل')]);

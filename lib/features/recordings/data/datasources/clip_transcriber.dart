@@ -1,6 +1,5 @@
 import 'dart:async';
 
-
 import 'package:voicenotesflutter/features/recordings/data/datasources/speaker_audio.dart';
 import 'package:voicenotesflutter/features/dictation/domain/services/speech_engine.dart';
 import 'package:voicenotesflutter/features/recordings/domain/services/clip_player.dart';
@@ -15,8 +14,6 @@ export 'package:voicenotesflutter/features/recordings/domain/entities/clip_trans
 
 part 'session.dart';
 
-
-
 /// Whether this phone can turn a saved recording into words at all, and why
 /// not when it cannot.
 ///
@@ -28,9 +25,9 @@ class ClipTranscriber implements ClipTranscription {
     required SpeechEngine speech,
     required ClipPlayer player,
     SpeakerAudio? speaker,
-  })  : _speech = speech,
-        _player = player,
-        _speaker = speaker ?? SpeakerAudio();
+  }) : _speech = speech,
+       _player = player,
+       _speaker = speaker ?? SpeakerAudio();
 
   final SpeechEngine _speech;
   final ClipPlayer _player;
@@ -55,8 +52,6 @@ class ClipTranscriber implements ClipTranscription {
   /// Asked once: a phone does not grow a speech service while the app runs.
   @override
   Future<TranscribeSupport> support() => _support ??= _ask();
-
-
 
   /// Plays [path] out loud and writes the words it hears through [onWords],
   /// once per recogniser session.
@@ -103,8 +98,9 @@ class ClipTranscriber implements ClipTranscription {
       final total = _player.total > Duration.zero ? _player.total : expected;
 
       while (sessions < _maxSessions && !stopped()) {
-        final remaining =
-            total > Duration.zero ? total - _player.position : _window;
+        final remaining = total > Duration.zero
+            ? total - _player.position
+            : _window;
         if (total > Duration.zero &&
             remaining <= const Duration(milliseconds: 400)) {
           break;
@@ -113,9 +109,11 @@ class ClipTranscriber implements ClipTranscription {
             ? remaining
             : _window;
         sessions++;
-        onStatus?.call(sessions == 1
-            ? 'Playing the clip out loud so the phone can hear it…'
-            : 'Playing the rest of the clip (part ${sessions + 1})…');
+        onStatus?.call(
+          sessions == 1
+              ? 'Playing the clip out loud so the phone can hear it…'
+              : 'Playing the rest of the clip (part ${sessions + 1})…',
+        );
         final attempt = await _oneSession(
           window: window,
           localeId: localeId,
@@ -160,7 +158,8 @@ class ClipTranscriber implements ClipTranscription {
     if (heard > 0) return ClipTranscriptionResult.ok();
 
     final seconds = (played.inMilliseconds / 1000).toStringAsFixed(1);
-    final facts = 'played $seconds s in $sessions '
+    final facts =
+        'played $seconds s in $sessions '
         'part${sessions == 1 ? '' : 's'}, loudest level '
         '${loudest.toStringAsFixed(2)}, $partials partial '
         'result${partials == 1 ? '' : 's'}'
@@ -191,11 +190,9 @@ class ClipTranscriber implements ClipTranscription {
     } catch (_) {}
     await _speaker.restore();
   }
-
 }
 
 @immutable
-
 class _Attempt {
   const _Attempt({
     required this.played,

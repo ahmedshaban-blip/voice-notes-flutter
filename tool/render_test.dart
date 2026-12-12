@@ -29,14 +29,31 @@ Future<void> _loadFonts() async {
   await arabic.load();
 
   final mono = FontLoader('IBMPlexMono');
-  for (final f in <String>['IBMPlexMono-Regular.ttf', 'IBMPlexMono-Medium.ttf']) {
+  for (final f in <String>[
+    'IBMPlexMono-Regular.ttf',
+    'IBMPlexMono-Medium.ttf',
+  ]) {
     mono.addFont(rootBundle.load('assets/fonts/$f'));
   }
   await mono.load();
 }
 
-Note _note(String id, String title, String body, {bool pinned = false, String? collectionId, required DateTime updated}) =>
-    Note(id: id, title: title, body: body, pinned: pinned, collectionId: collectionId, created: updated, updated: updated);
+Note _note(
+  String id,
+  String title,
+  String body, {
+  bool pinned = false,
+  String? collectionId,
+  required DateTime updated,
+}) => Note(
+  id: id,
+  title: title,
+  body: body,
+  pinned: pinned,
+  collectionId: collectionId,
+  created: updated,
+  updated: updated,
+);
 
 void main() {
   testWidgets('render the list', (tester) async {
@@ -53,18 +70,24 @@ void main() {
       await controller.load();
       final work = controller.createCollection('Work');
       final ideas = controller.createCollection('Ideas');
-      controller.importDocument(NotesDocument(notes: NotesDocumentSeed.build(work, ideas, today, yesterday)));
+      controller.importDocument(
+        NotesDocument(
+          notes: NotesDocumentSeed.build(work, ideas, today, yesterday),
+        ),
+      );
       controller.setThemeMode(variant.$2);
       controller.setUiLanguage(variant.$3);
       for (var i = 0; i < 2; i++) {
-        await controller.addRecording(Recording(
-          id: 'r$i',
-          noteId: 'n1',
-          fileName: 'a$i.m4a',
-          durationMs: 14000,
-          created: today,
-          source: RecordingSource.standalone,
-        ));
+        await controller.addRecording(
+          Recording(
+            id: 'r$i',
+            noteId: 'n1',
+            fileName: 'a$i.m4a',
+            durationMs: 14000,
+            created: today,
+            source: RecordingSource.standalone,
+          ),
+        );
       }
 
       tester.view.physicalSize = const Size(1080, 2400);
@@ -80,7 +103,8 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      final boundary = key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
+      final boundary =
+          key.currentContext!.findRenderObject()! as RenderRepaintBoundary;
       final image = await boundary.toImage(pixelRatio: 1);
       final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
       final file = File('tool/out/${variant.$1}.png');
@@ -95,28 +119,56 @@ void main() {
   });
 }
 
-const List<(String, ThemeMode, String)> _variants = <(String, ThemeMode, String)>[
-  ('en-light', ThemeMode.light, 'en'),
-  ('ar-dark', ThemeMode.dark, 'ar'),
-  ('en-dark', ThemeMode.dark, 'en'),
-  ('ar-light', ThemeMode.light, 'ar'),
-];
+const List<(String, ThemeMode, String)> _variants =
+    <(String, ThemeMode, String)>[
+      ('en-light', ThemeMode.light, 'en'),
+      ('ar-dark', ThemeMode.dark, 'ar'),
+      ('en-dark', ThemeMode.dark, 'en'),
+      ('ar-light', ThemeMode.light, 'ar'),
+    ];
 
 /// The seed notes, kept out of the test body.
 abstract final class NotesDocumentSeed {
-  static List<Note> build(Collection work, Collection ideas, DateTime today, DateTime yesterday) => <Note>[
-        _note('n1', 'Ideas for the app',
-            'The voice clip should be a moving bar like the cassette, so you know exactly where you are.',
-            pinned: true, collectionId: ideas.id, updated: today),
-        _note('n2', "This week's plan",
-            'Design meeting Tuesday 11:00, then I review the Android build with Mahmoud before sending the APK.',
-            pinned: true, collectionId: work.id, updated: DateTime(today.year, today.month, today.day, 9, 12)),
-        _note('n3', 'Call with Yasmine',
-            'She wants the Arabic version first, before English, and the editor font needs to be a bit larger.',
-            collectionId: work.id, updated: yesterday),
-        _note('n4', 'Groceries', 'Coffee, milk, bread, Type-C charger',
-            updated: DateTime(today.year, today.month, today.day - 1)),
-        _note('n5', 'Hospital notes', 'Blood test and x-ray, follow-up in 18 days.',
-            updated: DateTime(today.year, today.month, today.day - 2)),
-      ];
+  static List<Note> build(
+    Collection work,
+    Collection ideas,
+    DateTime today,
+    DateTime yesterday,
+  ) => <Note>[
+    _note(
+      'n1',
+      'Ideas for the app',
+      'The voice clip should be a moving bar like the cassette, so you know exactly where you are.',
+      pinned: true,
+      collectionId: ideas.id,
+      updated: today,
+    ),
+    _note(
+      'n2',
+      "This week's plan",
+      'Design meeting Tuesday 11:00, then I review the Android build with Mahmoud before sending the APK.',
+      pinned: true,
+      collectionId: work.id,
+      updated: DateTime(today.year, today.month, today.day, 9, 12),
+    ),
+    _note(
+      'n3',
+      'Call with Yasmine',
+      'She wants the Arabic version first, before English, and the editor font needs to be a bit larger.',
+      collectionId: work.id,
+      updated: yesterday,
+    ),
+    _note(
+      'n4',
+      'Groceries',
+      'Coffee, milk, bread, Type-C charger',
+      updated: DateTime(today.year, today.month, today.day - 1),
+    ),
+    _note(
+      'n5',
+      'Hospital notes',
+      'Blood test and x-ray, follow-up in 18 days.',
+      updated: DateTime(today.year, today.month, today.day - 2),
+    ),
+  ];
 }

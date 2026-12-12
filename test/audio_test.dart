@@ -127,7 +127,7 @@ class FakePlayer extends AudioPlayerService {
 /// transcribe of a saved recording hears and when.
 class ScriptedTranscriber extends ClipTranscriber {
   ScriptedTranscriber({this.available = true, this.reason})
-      : super(speech: SpeechService(), player: AudioPlayerService());
+    : super(speech: SpeechService(), player: AudioPlayerService());
 
   final bool available;
   final String? reason;
@@ -165,7 +165,10 @@ class ScriptedTranscriber extends ClipTranscriber {
     if (waiting != null) return waiting.future;
     final why = failure;
     if (why != null) {
-      return ClipTranscriptionResult.failed(why, facts: 'played 0.0 s in 1 part');
+      return ClipTranscriptionResult.failed(
+        why,
+        facts: 'played 0.0 s in 1 part',
+      );
     }
     onWords(words);
     return const ClipTranscriptionResult.ok();
@@ -181,8 +184,7 @@ class LossyRecordings extends MemoryRecordingsRepository {
   Future<String?> fileProblem(
     String fileName, {
     FileProblemText text = const FileProblemText(),
-  }) async =>
-      text.missing;
+  }) async => text.missing;
 }
 
 class ScriptedSpeech extends SpeechService {
@@ -233,12 +235,12 @@ class ScriptedSpeech extends SpeechService {
 }
 
 Note note(String id, String title, {String body = ''}) => Note(
-      id: id,
-      title: title,
-      body: body,
-      created: DateTime(2026, 12, 7, 9),
-      updated: DateTime(2026, 12, 7, 9),
-    );
+  id: id,
+  title: title,
+  body: body,
+  created: DateTime(2026, 12, 7, 9),
+  updated: DateTime(2026, 12, 7, 9),
+);
 
 void main() {
   group('recordings index', () {
@@ -305,12 +307,12 @@ void main() {
     tearDown(() => controller.close());
 
     Recording recording(String id, String noteId, {int ms = 4000}) => Recording(
-          id: id,
-          noteId: noteId,
-          fileName: '$id.m4a',
-          durationMs: ms,
-          created: DateTime(2026, 12, 7, 20),
-        );
+      id: id,
+      noteId: noteId,
+      fileName: '$id.m4a',
+      durationMs: ms,
+      created: DateTime(2026, 12, 7, 20),
+    );
 
     test('adds a recording and keeps it in the index', () async {
       final a = controller.createNote();
@@ -322,13 +324,15 @@ void main() {
     test('the newest recording wins', () async {
       final a = controller.createNote();
       await controller.addRecording(recording('r1', a.id));
-      await controller.addRecording(Recording(
-        id: 'r2',
-        noteId: a.id,
-        fileName: 'r2.m4a',
-        durationMs: 9000,
-        created: DateTime(2026, 12, 7, 21),
-      ));
+      await controller.addRecording(
+        Recording(
+          id: 'r2',
+          noteId: a.id,
+          fileName: 'r2.m4a',
+          durationMs: 9000,
+          created: DateTime(2026, 12, 7, 21),
+        ),
+      );
       expect(controller.latestRecordingFor(a.id)?.id, 'r2');
       expect(controller.recordingsFor(a.id).length, 2);
     });
@@ -351,13 +355,15 @@ void main() {
       final a = controller.createNote();
       controller.editNote(a.id, title: 'Keep me', body: 'text');
       await controller.addRecording(recording('r1', a.id));
-      await controller.addRecording(Recording(
-        id: 'r2',
-        noteId: a.id,
-        fileName: 'r2.m4a',
-        durationMs: 1000,
-        created: DateTime(2026, 12, 7, 21),
-      ));
+      await controller.addRecording(
+        Recording(
+          id: 'r2',
+          noteId: a.id,
+          fileName: 'r2.m4a',
+          durationMs: 1000,
+          created: DateTime(2026, 12, 7, 21),
+        ),
+      );
 
       await controller.removeRecording('r2');
 
@@ -365,22 +371,25 @@ void main() {
       expect(controller.notes.single.title, 'Keep me');
     });
 
-    test('a reload drops audio whose note is gone, and keeps the rest', () async {
-      final a = controller.createNote();
-      await controller.addRecording(recording('r1', a.id));
-      await controller.flush();
-      expect(audio.index.recordings.length, 1);
+    test(
+      'a reload drops audio whose note is gone, and keeps the rest',
+      () async {
+        final a = controller.createNote();
+        await controller.addRecording(recording('r1', a.id));
+        await controller.flush();
+        expect(audio.index.recordings.length, 1);
 
-      // The note disappears from the notes file behind the app's back.
-      final fresh = NotesCubit(
-        store: MemoryNotesRepository(),
-        recordingsRepository: audio,
-      );
-      await fresh.load();
-      expect(fresh.recordings, isEmpty);
-      expect(audio.index.recordings, isEmpty);
-      fresh.close();
-    });
+        // The note disappears from the notes file behind the app's back.
+        final fresh = NotesCubit(
+          store: MemoryNotesRepository(),
+          recordingsRepository: audio,
+        );
+        await fresh.load();
+        expect(fresh.recordings, isEmpty);
+        expect(audio.index.recordings, isEmpty);
+        fresh.close();
+      },
+    );
 
     test('a note survives a missing audio file', () async {
       final a = controller.createNote();
@@ -388,7 +397,10 @@ void main() {
       await controller.addRecording(recording('r1', a.id));
       await controller.flush();
 
-      final fresh = NotesCubit(store: store, recordingsRepository: MemoryRecordingsRepository());
+      final fresh = NotesCubit(
+        store: store,
+        recordingsRepository: MemoryRecordingsRepository(),
+      );
       await fresh.load();
       expect(fresh.notes.single.title, 'Still here');
       expect(fresh.latestRecordingFor(a.id), isNull);
@@ -398,16 +410,17 @@ void main() {
 
   group('backup', () {
     test('the JSON backup carries notes and collections, not audio', () {
-      final document =
-          NotesCubit(
-            store: MemoryNotesRepository(),
-            recordingsRepository: MemoryRecordingsRepository(),
-          ).document;
+      final document = NotesCubit(
+        store: MemoryNotesRepository(),
+        recordingsRepository: MemoryRecordingsRepository(),
+      ).document;
       final encoded = document.toJson().toString();
       expect(encoded.contains('m4a'), isFalse);
       expect(encoded.contains('recordings'), isFalse);
       // The decoder reads a backup back without inventing audio.
-      final restored = decodeBackup('{"version":2,"notes":[],"collections":[]}');
+      final restored = decodeBackup(
+        '{"version":2,"notes":[],"collections":[]}',
+      );
       expect(restored.notes, isEmpty);
     });
   });
@@ -424,8 +437,10 @@ void main() {
       String body = '',
     }) async {
       final binding = TestWidgetsFlutterBinding.ensureInitialized();
-      binding.platformDispatcher.implicitView!.physicalSize =
-          const Size(1080, 2340);
+      binding.platformDispatcher.implicitView!.physicalSize = const Size(
+        1080,
+        2340,
+      );
       binding.platformDispatcher.implicitView!.devicePixelRatio = 2.625;
 
       final controller = NotesCubit(
@@ -437,14 +452,16 @@ void main() {
       controller.editNote(note.id, title: 'With audio', body: body);
       for (final recording in recordings) {
         // The seeds carry a placeholder note id; they belong to this note.
-        await controller.addRecording(Recording(
-          id: recording.id,
-          noteId: note.id,
-          fileName: recording.fileName,
-          durationMs: recording.durationMs,
-          created: recording.created,
-          source: recording.source,
-        ));
+        await controller.addRecording(
+          Recording(
+            id: recording.id,
+            noteId: note.id,
+            fileName: recording.fileName,
+            durationMs: recording.durationMs,
+            created: recording.created,
+            source: recording.source,
+          ),
+        );
       }
       controller.select(note.id);
 
@@ -461,19 +478,24 @@ void main() {
       return controller;
     }
 
-    Recording clip(String id, String noteId,
-            {int ms = 4000, DateTime? at, RecordingSource? source}) =>
-        Recording(
-          id: id,
-          noteId: noteId,
-          fileName: '$id.m4a',
-          durationMs: ms,
-          created: at ?? DateTime(2026, 12, 8, 7),
-          source: source ?? RecordingSource.standalone,
-        );
+    Recording clip(
+      String id,
+      String noteId, {
+      int ms = 4000,
+      DateTime? at,
+      RecordingSource? source,
+    }) => Recording(
+      id: id,
+      noteId: noteId,
+      fileName: '$id.m4a',
+      durationMs: ms,
+      created: at ?? DateTime(2026, 12, 8, 7),
+      source: source ?? RecordingSource.standalone,
+    );
 
-    testWidgets('every recording gets its own row and the row plays its file',
-        (tester) async {
+    testWidgets('every recording gets its own row and the row plays its file', (
+      tester,
+    ) async {
       final player = FakePlayer();
       final controller = await openNote(
         tester,
@@ -498,8 +520,9 @@ void main() {
       controller.close();
     });
 
-    testWidgets('the record button keeps a voice clip in the note',
-        (tester) async {
+    testWidgets('the record button keeps a voice clip in the note', (
+      tester,
+    ) async {
       final recorder = FakeRecorder();
       final controller = await openNote(
         tester,
@@ -521,12 +544,18 @@ void main() {
       expect(controller.recordings.length, 1);
       expect(controller.recordings.single.source, RecordingSource.standalone);
       expect(controller.recordings.single.durationMs, 4200);
-      expect(find.byKey(ValueKey<String>('clip-play-${controller.recordings.single.id}')),
-          findsOneWidget);
+      expect(
+        find.byKey(
+          ValueKey<String>('clip-play-${controller.recordings.single.id}'),
+        ),
+        findsOneWidget,
+      );
       controller.close();
     });
 
-    testWidgets('dictation writes the words and keeps no audio', (tester) async {
+    testWidgets('dictation writes the words and keeps no audio', (
+      tester,
+    ) async {
       final recorder = FakeRecorder();
       final speech = ScriptedSpeech();
       final controller = await openNote(
@@ -601,8 +630,9 @@ void main() {
       controller.close();
     });
 
-    testWidgets('a recorder that opens but never captures says so',
-        (tester) async {
+    testWidgets('a recorder that opens but never captures says so', (
+      tester,
+    ) async {
       final recorder = FakeRecorder()..silentStart = true;
       final controller = await openNote(
         tester,
@@ -620,8 +650,9 @@ void main() {
       controller.close();
     });
 
-    testWidgets('a recording the phone ends says why and keeps what it got',
-        (tester) async {
+    testWidgets('a recording the phone ends says why and keeps what it got', (
+      tester,
+    ) async {
       final recorder = FakeRecorder();
       final controller = await openNote(
         tester,
@@ -644,8 +675,9 @@ void main() {
       controller.close();
     });
 
-    testWidgets('a recording that captured nothing leaves no row',
-        (tester) async {
+    testWidgets('a recording that captured nothing leaves no row', (
+      tester,
+    ) async {
       final controller = await openNote(
         tester,
         recordings: const <Recording>[],
@@ -657,11 +689,16 @@ void main() {
 
       // No microphone permission: nothing is saved and the note says why.
       expect(controller.recordings, isEmpty);
-      expect(find.textContaining('Microphone permission is off'), findsOneWidget);
+      expect(
+        find.textContaining('Microphone permission is off'),
+        findsOneWidget,
+      );
       controller.close();
     });
 
-    testWidgets('transcribe plays the clip and keeps the words', (tester) async {
+    testWidgets('transcribe plays the clip and keeps the words', (
+      tester,
+    ) async {
       final player = FakePlayer();
       final transcriber = ScriptedTranscriber()
         ..words = 'words heard from the speaker';
@@ -676,7 +713,9 @@ void main() {
       await controller.addRecording(clip('r2', noteId, ms: 400));
       await tester.pumpAndSettle();
 
-      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r2')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('clip-transcribe-r2')),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 50));
 
@@ -687,7 +726,10 @@ void main() {
       await tester.pumpAndSettle();
 
       // The row and the status line say the words came from the recording.
-      expect(find.textContaining('Transcribed from the recording'), findsWidgets);
+      expect(
+        find.textContaining('Transcribed from the recording'),
+        findsWidgets,
+      );
 
       final body = controller.notes.single.body;
       expect(body, contains('keep this'));
@@ -698,10 +740,12 @@ void main() {
       controller.close();
     });
 
-    testWidgets('a transcribe that hears nothing says why on the row',
-        (tester) async {
+    testWidgets('a transcribe that hears nothing says why on the row', (
+      tester,
+    ) async {
       final transcriber = ScriptedTranscriber()
-        ..failure = 'The phone played the clip but the recogniser heard no words';
+        ..failure =
+            'The phone played the clip but the recogniser heard no words';
       final controller = await openNote(
         tester,
         recordings: <Recording>[clip('r1', 'seed', ms: 400)],
@@ -709,7 +753,9 @@ void main() {
         body: 'keep this',
       );
 
-      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('clip-transcribe-r1')),
+      );
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 900));
       await tester.pumpAndSettle();
@@ -725,29 +771,37 @@ void main() {
       controller.close();
     });
 
-    testWidgets('a phone that cannot read a recording is never offered the button',
-        (tester) async {
-      final transcriber = ScriptedTranscriber(available: false);
-      final controller = await openNote(
-        tester,
-        recordings: <Recording>[clip('r1', 'seed', ms: 400)],
-        transcriber: transcriber,
-      );
+    testWidgets(
+      'a phone that cannot read a recording is never offered the button',
+      (tester) async {
+        final transcriber = ScriptedTranscriber(available: false);
+        final controller = await openNote(
+          tester,
+          recordings: <Recording>[clip('r1', 'seed', ms: 400)],
+          transcriber: transcriber,
+        );
 
-      expect(find.byKey(const ValueKey<String>('clip-transcribe-r1')), findsNothing);
-      expect(find.textContaining('no speech recogniser'), findsOneWidget);
-      controller.close();
-    });
+        expect(
+          find.byKey(const ValueKey<String>('clip-transcribe-r1')),
+          findsNothing,
+        );
+        expect(find.textContaining('no speech recogniser'), findsOneWidget);
+        controller.close();
+      },
+    );
 
-    testWidgets('deleting one recording keeps the note and the others',
-        (tester) async {
+    testWidgets('deleting one recording keeps the note and the others', (
+      tester,
+    ) async {
       final controller = await openNote(
         tester,
         recordings: const <Recording>[],
         body: 'the words stay',
       );
       final noteId = controller.notes.single.id;
-      await controller.addRecording(clip('r1', noteId, at: DateTime(2026, 12, 7, 20)));
+      await controller.addRecording(
+        clip('r1', noteId, at: DateTime(2026, 12, 7, 20)),
+      );
       await controller.addRecording(clip('r2', noteId));
       await tester.pumpAndSettle();
 
@@ -760,8 +814,9 @@ void main() {
       controller.close();
     });
 
-    testWidgets('a play failure is written on the row, not swallowed',
-        (tester) async {
+    testWidgets('a play failure is written on the row, not swallowed', (
+      tester,
+    ) async {
       final player = FakePlayer()
         ..playProblem =
             'Playback did not start. Another app may be holding the audio output.';
@@ -774,13 +829,17 @@ void main() {
       await tester.tap(find.byKey(const ValueKey<String>('clip-play-r1')));
       await tester.pumpAndSettle();
 
-      expect(find.byKey(const ValueKey<String>('clip-note-r1')), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey<String>('clip-note-r1')),
+        findsOneWidget,
+      );
       expect(find.textContaining('Playback did not start'), findsOneWidget);
       controller.close();
     });
 
-    testWidgets('a transcribe that never answers ends with a reason',
-        (tester) async {
+    testWidgets('a transcribe that never answers ends with a reason', (
+      tester,
+    ) async {
       final transcriber = ScriptedTranscriber()
         ..pending = Completer<ClipTranscriptionResult>();
       final controller = await openNote(
@@ -789,7 +848,9 @@ void main() {
         transcriber: transcriber,
       );
 
-      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('clip-transcribe-r1')),
+      );
       await tester.pump();
       await tester.pump();
       expect(find.text('Working…'), findsOneWidget);
@@ -804,7 +865,9 @@ void main() {
       controller.close();
     });
 
-    testWidgets('a recording whose file is gone says so on its row',        (tester) async {
+    testWidgets('a recording whose file is gone says so on its row', (
+      tester,
+    ) async {
       final player = FakePlayer();
       final controller = await openNote(
         tester,
@@ -823,8 +886,9 @@ void main() {
       controller.close();
     });
 
-    testWidgets('a failed transcribe leaves the row able to play',
-        (tester) async {
+    testWidgets('a failed transcribe leaves the row able to play', (
+      tester,
+    ) async {
       final player = FakePlayer();
       final transcriber = ScriptedTranscriber()
         ..failure = 'The recogniser could not read the audio in this recording';
@@ -835,7 +899,9 @@ void main() {
         transcriber: transcriber,
       );
 
-      await tester.tap(find.byKey(const ValueKey<String>('clip-transcribe-r1')));
+      await tester.tap(
+        find.byKey(const ValueKey<String>('clip-transcribe-r1')),
+      );
       await tester.pumpAndSettle();
 
       expect(find.textContaining('could not read the audio'), findsWidgets);

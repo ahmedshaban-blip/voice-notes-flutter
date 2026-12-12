@@ -24,7 +24,13 @@ void main() {
     final repository = FileNotesRepository(store: store);
     final document = NotesDocument(
       notes: <Note>[
-        Note(id: 'a', title: 'اجتماع', body: 'بكرة الصبح', created: stamp, updated: stamp),
+        Note(
+          id: 'a',
+          title: 'اجتماع',
+          body: 'بكرة الصبح',
+          created: stamp,
+          updated: stamp,
+        ),
       ],
     );
 

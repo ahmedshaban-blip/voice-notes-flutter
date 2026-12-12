@@ -43,15 +43,15 @@ class Recording {
   String get label => isStandalone ? 'Voice clip' : 'Dictation audio';
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'id': id,
-        'noteId': noteId,
-        'file': fileName,
-        'ms': durationMs,
-        'created': created.millisecondsSinceEpoch,
-        // Older builds read this file too; they ignore a field they do not
-        // know, and a missing one here means dictation audio.
-        'source': isStandalone ? 'standalone' : 'dictation',
-      };
+    'id': id,
+    'noteId': noteId,
+    'file': fileName,
+    'ms': durationMs,
+    'created': created.millisecondsSinceEpoch,
+    // Older builds read this file too; they ignore a field they do not
+    // know, and a missing one here means dictation audio.
+    'source': isStandalone ? 'standalone' : 'dictation',
+  };
 
   factory Recording.fromJson(Map<String, dynamic> json) {
     final fileName = (json['file'] ?? '').toString();
@@ -64,7 +64,9 @@ class Recording {
       fileName: fileName,
       durationMs: json['ms'] is num ? (json['ms'] as num).toInt() : 0,
       created: json['created'] is num
-          ? DateTime.fromMillisecondsSinceEpoch((json['created'] as num).toInt())
+          ? DateTime.fromMillisecondsSinceEpoch(
+              (json['created'] as num).toInt(),
+            )
           : DateTime.now(),
       source: source == 'standalone'
           ? RecordingSource.standalone
@@ -99,9 +101,9 @@ class RecordingsIndex {
   final List<Recording> recordings;
 
   Map<String, dynamic> toJson() => <String, dynamic>{
-        'version': currentVersion,
-        'recordings': recordings.map((r) => r.toJson()).toList(growable: false),
-      };
+    'version': currentVersion,
+    'recordings': recordings.map((r) => r.toJson()).toList(growable: false),
+  };
 
   /// A missing or unreadable index is not an error: the audio files are still
   /// on disk, and the worst case is a note that shows no recording.
