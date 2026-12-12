@@ -8,7 +8,7 @@ import 'package:voicenotesflutter/core/localization/generated/app_localizations.
 import 'package:voicenotesflutter/features/notes/domain/entities/note.dart';
 import 'package:voicenotesflutter/features/notes/domain/entities/notes_document.dart';
 import 'package:voicenotesflutter/features/recordings/domain/entities/recording.dart';
-import 'package:voicenotesflutter/features/notes/presentation/pages/notes_page.dart';
+import 'package:voicenotesflutter/features/notes/presentation/screens/notes_page.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_service.dart';
 import 'package:voicenotesflutter/features/dictation/data/speech_service.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_cubit.dart';

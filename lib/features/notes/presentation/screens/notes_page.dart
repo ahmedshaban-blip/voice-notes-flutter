@@ -18,7 +18,7 @@ import 'package:voicenotesflutter/features/notes/presentation/widgets/status_lin
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:voicenotesflutter/features/notes/presentation/cubit/notes_state.dart';
 import 'package:voicenotesflutter/features/backup/data/backup_decode.dart';
-import 'package:voicenotesflutter/features/notes/presentation/pages/app_notice.dart';
+import 'package:voicenotesflutter/features/notes/presentation/screens/app_notice.dart';
 
 part 'notices.dart';
 part 'backup_actions.dart';
